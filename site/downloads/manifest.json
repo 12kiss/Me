@@ -1,0 +1,19 @@
+{
+  "product": "COLOMBE",
+  "version": "0.1.1",
+  "generated_at": "2026-12-15T14:05:18.226412+00:00",
+  "downloads": {
+    "android": {
+      "available": false,
+      "path": "downloads/android/COLOMBE.apk",
+      "size_bytes": null,
+      "sha256": null
+    },
+    "windows": {
+      "available": false,
+      "path": "downloads/windows/COLOMBE-Windows.zip",
+      "size_bytes": null,
+      "sha256": null
+    }
+  }
+}

@@ -1,0 +1,66 @@
+from pathlib import Path
+import re
+
+
+manifest = Path("android/app/src/main/AndroidManifest.xml")
+if not manifest.exists():
+    raise SystemExit("Android manifest not found; run flutter create first.")
+
+text = manifest.read_text(encoding="utf-8")
+permissions = [
+    '<uses-feature android:name="android.hardware.camera" android:required="false" />',
+    '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
+    '<uses-permission android:name="android.permission.CAMERA" />',
+    '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+    '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+    '<uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />',
+    '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+]
+for entry in permissions:
+    permission_name = re.search(r'android:name="([^"]+)"', entry).group(1)
+    if f'android:name="{permission_name}"' not in text:
+        match = re.search(r'<application\b', text)
+        if match is None:
+            raise SystemExit("Android manifest has no application element.")
+        text = text[: match.start()] + f"    {entry}\n" + text[match.start() :]
+manifest.write_text(text, encoding="utf-8")
+
+build_files = [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]
+build_file = next((path for path in build_files if path.exists()), None)
+if build_file is None:
+    raise SystemExit("Android app Gradle file not found.")
+gradle = build_file.read_text(encoding="utf-8")
+gradle, replacements = re.subn(
+    r"(minSdk\s*=\s*)flutter\.minSdkVersion",
+    r"\g<1>23",
+    gradle,
+)
+if replacements == 0:
+    gradle, replacements = re.subn(
+        r"(minSdkVersion\s+)flutter\.minSdkVersion",
+        r"\g<1>23",
+        gradle,
+    )
+if replacements == 0 and not re.search(r"minSdk(?:Version)?\s*(?:=\s*|\s+)23\b", gradle):
+    raise SystemExit("Could not set Android minSdk to 23; inspect the Flutter Gradle template.")
+if "proguard-rules.pro" not in gradle:
+    release_block = re.search(r"(?m)^(\s*)release\s*\{", gradle)
+    if release_block is None:
+        raise SystemExit("Could not locate the Android release build type.")
+    indent = release_block.group(1) + "    "
+    if build_file.suffix == ".kts":
+        rules_line = 'proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
+    else:
+        rules_line = "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+    gradle = gradle[: release_block.end()] + f"\n{indent}{rules_line}" + gradle[release_block.end() :]
+build_file.write_text(gradle, encoding="utf-8")
+
+rules = Path("android/app/proguard-rules.pro")
+rules.write_text(
+    "# Flutter WebRTC release keep rules\n"
+    "-keep class com.cloudwebrtc.webrtc.** { *; }\n"
+    "-keep class org.webrtc.** { *; }\n"
+    "-keep class org.jni_zero.** { *; }\n"
+    "-dontwarn org.jni_zero.JniZeroJni\n",
+    encoding="utf-8",
+)

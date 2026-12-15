@@ -1,0 +1,512 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config/supabase_config.dart';
+import 'ai_assistant_page.dart';
+import 'call_pages.dart';
+import 'content_pages.dart';
+import 'group_call_page.dart';
+import 'home_page.dart';
+import 'profile_page.dart';
+
+class _ProductModule {
+  final String title;
+  final String description;
+  final IconData icon;
+  final bool available;
+
+  const _ProductModule({
+    required this.title,
+    required this.description,
+    required this.icon,
+    this.available = false,
+  });
+}
+
+const _modules = <_ProductModule>[
+  _ProductModule(
+    title: 'Messages & groupes',
+    description: 'Conversations privées et groupe COLOMBE',
+    icon: Icons.forum_outlined,
+    available: true,
+  ),
+  _ProductModule(
+    title: 'Appels & réunions',
+    description: 'Appels audio, vidéo et réunions',
+    icon: Icons.video_call_outlined,
+    available: true,
+  ),
+  _ProductModule(
+    title: 'Partage d’écran',
+    description: 'Présenter et collaborer en direct',
+    icon: Icons.screen_share_outlined,
+    available: true,
+  ),
+  _ProductModule(
+    title: 'Cours & PDF',
+    description: 'Bibliothèque de cours et exercices',
+    icon: Icons.menu_book_outlined,
+    available: true,
+  ),
+  _ProductModule(
+    title: 'Agenda scolaire',
+    description: 'Organiser les études et les activités',
+    icon: Icons.calendar_month_outlined,
+    available: true,
+  ),
+  _ProductModule(
+    title: 'COLOMBE IA',
+    description: 'Un assistant pour apprendre et travailler',
+    icon: Icons.smart_toy_outlined,
+    available: true,
+  ),
+  _ProductModule(
+    title: 'Fichiers',
+    description: 'Envoyer, recevoir et retrouver des documents',
+    icon: Icons.folder_open_outlined,
+    available: true,
+  ),
+  _ProductModule(
+    title: 'Mode hors connexion',
+    description: 'Consulter les contenus sans Internet',
+    icon: Icons.cloud_download_outlined,
+    available: true,
+  ),
+];
+
+class FeatureHubPage extends StatefulWidget {
+  const FeatureHubPage({super.key});
+
+  @override
+  State<FeatureHubPage> createState() => _FeatureHubPageState();
+}
+
+class _FeatureHubPageState extends State<FeatureHubPage> {
+  final List<RealtimeChannel> _callInvitations = [];
+  final Set<String> _handledCalls = {};
+  bool _showingCallInvite = false;
+  bool _canManageLearning = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_listenForCallInvitations());
+    unawaited(_loadLearningRole());
+  }
+
+  Future<void> _loadLearningRole() async {
+    try {
+      final userId = supabase.auth.currentUser?.id;
+      if (userId == null) return;
+      final profile = await supabase
+          .from('profiles')
+          .select('app_role')
+          .eq('id', userId)
+          .single();
+      if (mounted) {
+        setState(
+          () => _canManageLearning =
+              profile['app_role'] == 'admin' ||
+              profile['app_role'] == 'teacher',
+        );
+      }
+    } catch (_) {
+      // Keep the management entry hidden unless the backend confirms the role.
+    }
+  }
+
+  Future<void> _listenForCallInvitations() async {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      final memberships = await supabase
+          .from('conversation_members')
+          .select('conversation_id, conversations!inner(kind)')
+          .eq('user_id', userId);
+      for (final row in memberships) {
+        final conversationId = row['conversation_id']?.toString();
+        if (conversationId == null) continue;
+        final channel = supabase.channel(
+          'colombe-invite-$conversationId-$userId',
+          opts: const RealtimeChannelConfig(private: true),
+        )..onBroadcast(event: 'call-invite', callback: _onCallInvitation);
+        _callInvitations.add(channel);
+        channel.subscribe();
+      }
+    } catch (_) {
+      // L’utilisateur peut toujours ouvrir les appels; les invitations restent désactivées si Realtime est indisponible.
+    }
+  }
+
+  Map<String, dynamic> _inviteData(Map<String, dynamic> message) {
+    final nested = message['payload'];
+    return nested is Map ? Map<String, dynamic>.from(nested) : message;
+  }
+
+  void _onCallInvitation(Map<String, dynamic> raw) {
+    final invite = _inviteData(raw);
+    final callId = invite['call_id']?.toString();
+    final conversationId = invite['conversation_id']?.toString();
+    final callerId = invite['from_user_id']?.toString();
+    final offer = invite['offer'];
+    if (callId == null ||
+        conversationId == null ||
+        callerId == null ||
+        callId.isEmpty ||
+        callerId == supabase.auth.currentUser?.id ||
+        offer is! Map ||
+        _handledCalls.contains(callId)) {
+      return;
+    }
+    _handledCalls.add(callId);
+    if (_showingCallInvite) return;
+    unawaited(
+      _showCallInvite(
+        callId,
+        conversationId,
+        callerId,
+        invite['conversation_title']?.toString() ?? 'Appel COLOMBE',
+        Map<String, dynamic>.from(invite),
+        invite['group_call'] == true,
+      ),
+    );
+  }
+
+  Future<void> _showCallInvite(
+    String callId,
+    String conversationId,
+    String callerId,
+    String title,
+    Map<String, dynamic> invite,
+    bool groupCall,
+  ) async {
+    if (!mounted) return;
+    _showingCallInvite = true;
+    final accept = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text(
+          groupCall ? 'Réunion vidéo entrante' : 'Appel vidéo entrant',
+        ),
+        content: Text('$title vous invite à rejoindre COLOMBE.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Refuser'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(context, true),
+            icon: Icon(
+              groupCall ? Icons.groups_outlined : Icons.video_call_outlined,
+            ),
+            label: const Text('Accepter'),
+          ),
+        ],
+      ),
+    );
+    if (accept == true && mounted) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => groupCall
+              ? GroupCallSessionPage(
+                  conversationId: conversationId,
+                  conversationTitle: title,
+                  callId: callId,
+                  outgoing: false,
+                  incomingInvite: invite,
+                )
+              : CallSessionPage(
+                  conversationId: conversationId,
+                  conversationTitle: title,
+                  callId: callId,
+                  outgoing: false,
+                  incomingOffer: Map<String, dynamic>.from(
+                    invite['offer'] as Map,
+                  ),
+                ),
+        ),
+      );
+    } else {
+      await _declineCall(callId, conversationId, callerId, groupCall);
+    }
+    _showingCallInvite = false;
+  }
+
+  Future<void> _declineCall(
+    String callId,
+    String conversationId,
+    String hostUserId,
+    bool groupCall,
+  ) async {
+    if (groupCall) {
+      try {
+        await supabase.rpc(
+          'leave_group_call',
+          params: {'p_conversation_id': conversationId, 'p_call_id': callId},
+        );
+      } catch (_) {
+        // The host may have ended or the invitation may have expired.
+      }
+      return;
+    }
+    final topic = 'colombe-call-$conversationId-$callId';
+    final channel = supabase.channel(
+      topic,
+      opts: const RealtimeChannelConfig(private: true),
+    );
+    final subscribed = Completer<void>();
+    channel.subscribe((status, error) {
+      if (status == RealtimeSubscribeStatus.subscribed &&
+          !subscribed.isCompleted) {
+        subscribed.complete();
+      } else if (error != null && !subscribed.isCompleted) {
+        subscribed.completeError(error);
+      }
+    });
+    try {
+      await subscribed.future.timeout(const Duration(seconds: 8));
+      await channel.sendBroadcastMessage(
+        event: 'signal',
+        payload: {
+          'type': 'decline',
+          'call_id': callId,
+          'from_user_id': supabase.auth.currentUser?.id,
+          'to_user_id': hostUserId,
+        },
+      );
+    } catch (_) {
+      // L'appelant expirera son invitation si l'envoi est impossible.
+    } finally {
+      await supabase.removeChannel(channel);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final channel in _callInvitations) {
+      unawaited(supabase.removeChannel(channel));
+    }
+    super.dispose();
+  }
+
+  Future<void> _openModule(BuildContext context, _ProductModule module) async {
+    if (module.available) {
+      final Widget page = switch (module.title) {
+        'Appels & réunions' => const CallLauncherPage(),
+        'Partage d’écran' => const CallLauncherPage(startWithScreenShare: true),
+        'COLOMBE IA' => const AiAssistantPage(),
+        'Cours & PDF' => const LearningResourcesPage(),
+        'Agenda scolaire' => const SchoolAgendaPage(),
+        'Fichiers' => const ConversationFilesPage(),
+        'Mode hors connexion' => const OfflineContentPage(),
+        _ => const HomePage(),
+      };
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _ModuleRoadmapPage(module: module)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('COLOMBE'),
+        actions: [
+          if (_canManageLearning)
+            IconButton(
+              tooltip: 'Gestion pédagogique',
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LearningAdminPage()),
+              ),
+            ),
+          IconButton(
+            tooltip: 'Mon profil',
+            icon: const Icon(Icons.person_outline),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ProfilePage()),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Déconnexion',
+            icon: const Icon(Icons.logout),
+            onPressed: () => supabase.auth.signOut(),
+          ),
+        ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 900
+              ? 4
+              : constraints.maxWidth >= 600
+              ? 3
+              : 2;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 28),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF073B9A), Color(0xFF087F70)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Communiquer · Apprendre · Collaborer',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Votre espace COLOMBE, du mobile à Windows.',
+                      style: TextStyle(color: Colors.white70, fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text('Vos outils', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _modules.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: constraints.maxWidth < 380 ? 0.92 : 1.05,
+                ),
+                itemBuilder: (context, index) {
+                  final module = _modules[index];
+                  return _ModuleCard(
+                    module: module,
+                    onTap: () => _openModule(context, module),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Appels individuels et réunions de groupe (4 personnes maximum) sont intégrés. TURN reste à configurer pour certains réseaux. L’assistant IA nécessite sa clé fournisseur côté serveur.',
+                style: TextStyle(color: Colors.black54, fontSize: 12),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ModuleCard extends StatelessWidget {
+  final _ProductModule module;
+  final VoidCallback onTap;
+
+  const _ModuleCard({required this.module, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = module.available ? const Color(0xFF087F70) : Colors.blueGrey;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      elevation: 1,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                backgroundColor: color.withValues(alpha: 0.12),
+                foregroundColor: color,
+                child: Icon(module.icon),
+              ),
+              const Spacer(),
+              Text(
+                module.title,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                module.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+              const SizedBox(height: 9),
+              Text(
+                module.available ? 'DISPONIBLE' : 'À CONSTRUIRE',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModuleRoadmapPage extends StatelessWidget {
+  final _ProductModule module;
+
+  const _ModuleRoadmapPage({required this.module});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(module.title)),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(module.icon, size: 56, color: const Color(0xFF087F70)),
+                const SizedBox(height: 16),
+                Text(
+                  module.title,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text(module.description, textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                const Text(
+                  'Ce module fait partie du plan COLOMBE, mais n’est pas encore connecté à un service opérationnel. Il sera activé après la mise en place de son stockage, de ses règles d’accès et de son parcours utilisateur.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.black54),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

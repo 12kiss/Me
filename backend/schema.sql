@@ -1,0 +1,5 @@
+-- Le schéma de production a déjà été déployé sur le projet Supabase COLOMBE.
+-- Projet : tcwztbxkuuogwjhtykyl
+-- Ne pas exécuter l'ancien schéma de démarrage : il ne correspond plus aux noms
+-- de colonnes de l'application. Voir README.md et migrations/ pour l'état du
+-- backend et la limite serveur de mille comptes.

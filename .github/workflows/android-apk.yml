@@ -1,0 +1,97 @@
+name: COLOMBE Android, Windows et site
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+      - name: Generate Android project
+        run: flutter create --platforms=android --org com.colombe .
+      - name: Configure Android camera, microphone and WebRTC
+        run: python tool/configure_android_webrtc.py
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Analyze Dart code
+        run: flutter analyze
+      - name: Generate launcher icon
+        run: dart run flutter_launcher_icons
+      - name: Build release APK
+        run: flutter build apk --release
+      - name: Prepare APK download
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/COLOMBE.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLOMBE-Android-APK
+          path: build/app/outputs/flutter-apk/COLOMBE.apk
+          if-no-files-found: error
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+      - name: Generate Windows project
+        run: flutter create --platforms=windows --org com.colombe .
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Analyze Dart code
+        run: flutter analyze
+      - name: Build Windows release
+        run: flutter build windows --release
+      - name: Package Windows application
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath build/COLOMBE-Windows.zip -Force
+      - name: Upload Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLOMBE-Windows-Application
+          path: build/COLOMBE-Windows.zip
+          if-no-files-found: error
+
+  publish-site:
+    needs: [ build-android, build-windows ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: COLOMBE-Android-APK
+          path: site/downloads/android
+      - name: Download Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: COLOMBE-Windows-Application
+          path: site/downloads/windows
+      - name: Build version and checksum manifest
+        run: python site/build_manifest.py
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Publish website
+        id: deployment
+        uses: actions/deploy-pages@v4
+
