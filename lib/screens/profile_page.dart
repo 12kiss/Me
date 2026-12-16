@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/app_update_service.dart';
 import '../utils/ui_helpers.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -23,11 +26,18 @@ class _ProfilePageState extends State<ProfilePage> {
   String _email = '';
   String? _avatarUrl;
   String _presenceStatus = 'available';
+  bool _checkingForUpdates = false;
+  bool _downloadingUpdate = false;
+  double? _updateProgress;
+  AppUpdateInfo? _updateInfo;
+  String _installedVersion = '—';
+  String? _updateMessage;
 
   @override
   void initState() {
     super.initState();
     _loadProfile();
+    _checkForUpdates();
   }
 
   @override
@@ -228,6 +238,79 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } finally {
       if (mounted) setState(() => _uploadingAvatar = false);
+    }
+  }
+
+  Future<void> _checkForUpdates() async {
+    if (_checkingForUpdates || !mounted) return;
+    setState(() {
+      _checkingForUpdates = true;
+      _updateMessage = null;
+    });
+    try {
+      final info = await AppUpdateService.checkForUpdates();
+      if (!mounted) return;
+      setState(() {
+        _updateInfo = info;
+        _installedVersion = info.currentVersion;
+        _updateMessage = info.isUpdateAvailable
+            ? 'La version ${info.latestVersion} est disponible.'
+            : 'Votre application est à jour.';
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _updateInfo = null;
+          _updateMessage = 'Vérification impossible. Réessayez quand Internet sera disponible.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _checkingForUpdates = false);
+    }
+  }
+
+  Future<void> _downloadAndInstallUpdate() async {
+    final info = _updateInfo;
+    if (info == null || !info.isUpdateAvailable || _downloadingUpdate) return;
+    setState(() {
+      _downloadingUpdate = true;
+      _updateProgress = 0;
+      _updateMessage = 'Téléchargement sécurisé de la mise à jour…';
+    });
+    try {
+      final file = await AppUpdateService.downloadUpdate(
+        info,
+        onProgress: (received, total) {
+          if (!mounted || total <= 0) return;
+          final progress = (received / total).clamp(0.0, 1.0);
+          if (_updateProgress == null ||
+              progress - _updateProgress! >= 0.02 ||
+              progress == 1) {
+            setState(() => _updateProgress = progress);
+          }
+        },
+      );
+      if (Platform.isAndroid) {
+        await AppUpdateService.openAndroidInstaller(file);
+        if (mounted) {
+          showMsg(
+            context,
+            'L’installateur Android s’ouvre. Confirmez la mise à jour si le système le demande.',
+          );
+        }
+      } else if (Platform.isWindows) {
+        await AppUpdateService.startWindowsUpdate(file);
+      }
+    } catch (_) {
+      if (mounted) {
+        showMsg(
+          context,
+          'La mise à jour n’a pas pu être installée. Réessayez depuis la page Profil.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingUpdate = false);
     }
   }
 
@@ -458,6 +541,112 @@ class _ProfilePageState extends State<ProfilePage> {
                     title: Text(defaultGroupName),
                     subtitle: Text(
                       'Membre autorisé · espace fermé (jusqu’à $maxAuthorizedMembers membres)',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Card(
+                  elevation: 0,
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: Colors.grey.shade200),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.system_update_alt, color: Color(0xFF087F70)),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Mise à jour de COLOMBE',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF075E54),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text('Version installée : $_installedVersion'),
+                        if (_updateInfo?.isUpdateAvailable ?? false)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'Nouvelle version ${_updateInfo!.latestVersion} disponible.',
+                              style: const TextStyle(
+                                color: Color(0xFF087F70),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        if (_updateMessage != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              _updateMessage!,
+                              style: const TextStyle(color: Colors.black54),
+                            ),
+                          ),
+                        if (_downloadingUpdate) ...[
+                          const SizedBox(height: 12),
+                          LinearProgressIndicator(value: _updateProgress),
+                          const SizedBox(height: 6),
+                          Text(
+                            _updateProgress == null
+                                ? 'Téléchargement…'
+                                : 'Téléchargement ${(_updateProgress! * 100).round()} %',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: _checkingForUpdates || _downloadingUpdate
+                              ? null
+                              : _checkForUpdates,
+                          icon: _checkingForUpdates
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.refresh),
+                          label: Text(
+                            _checkingForUpdates
+                                ? 'Recherche…'
+                                : 'Rechercher une mise à jour',
+                          ),
+                        ),
+                        if (_updateInfo?.isUpdateAvailable ?? false)
+                          FilledButton.icon(
+                            onPressed: _downloadingUpdate
+                                ? null
+                                : _downloadAndInstallUpdate,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF087F70),
+                            ),
+                            icon: const Icon(Icons.download),
+                            label: Text(
+                              _downloadingUpdate
+                                  ? 'Mise à jour en cours…'
+                                  : Platform.isWindows
+                                      ? 'Télécharger et redémarrer'
+                                      : 'Télécharger et installer',
+                            ),
+                          ),
+                        if (Platform.isAndroid)
+                          const Text(
+                            'Android demandera de confirmer l’installation.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 11, color: Colors.black54),
+                          ),
+                      ],
                     ),
                   ),
                 ),

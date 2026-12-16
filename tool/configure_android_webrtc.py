@@ -9,6 +9,7 @@ if not manifest.exists():
 text = manifest.read_text(encoding="utf-8")
 permissions = [
     '<uses-permission android:name="android.permission.INTERNET" />',
+    '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
     '<uses-feature android:name="android.hardware.camera" android:required="false" />',
     '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
     '<uses-permission android:name="android.permission.CAMERA" />',
