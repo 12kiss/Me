@@ -103,3 +103,14 @@ La clé publishable intégrée dans l'application est publique par conception; a
 Le site public COLOMBE est publié sur GitHub Pages à l’adresse https://12kiss.github.io/Me/. Le workflow GitHub Actions compile les versions Android et Windows, actualise les téléchargements du site, puis le redéploie.
 
 Le ZIP Windows contient le dossier d’exécution complet ; après extraction, lancer colombe.exe. Le binaire n’est pas signé.
+
+### Signature permanente Android (mises à jour directes)
+
+Pour qu’un APK remplace une installation précédente, toutes les versions doivent conserver la même clé de signature. Dans **GitHub → Settings → Secrets and variables → Actions**, ajouter les secrets du keystore COLOMBE :
+
+- `COLOMBE_ANDROID_KEYSTORE_BASE64` : contenu Base64 du fichier keystore
+- `COLOMBE_ANDROID_STORE_PASSWORD` : mot de passe du keystore
+- `COLOMBE_ANDROID_KEY_ALIAS` : alias de la clé
+- `COLOMBE_ANDROID_KEY_PASSWORD` : mot de passe de la clé
+
+Le workflow configure automatiquement la signature quand ces quatre secrets sont présents. Si aucun n’est configuré, le workflow conserve la configuration Flutter par défaut; ces APK ne peuvent pas garantir une mise à jour par-dessus une installation signée autrement.

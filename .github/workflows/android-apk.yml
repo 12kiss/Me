@@ -21,6 +21,13 @@ jobs:
         run: flutter create --platforms=android --org com.colombe .
       - name: Configure Android camera, microphone and WebRTC
         run: python tool/configure_android_webrtc.py
+      - name: Configure Android release signing
+        env:
+          COLOMBE_ANDROID_KEYSTORE_BASE64: ${{ secrets.COLOMBE_ANDROID_KEYSTORE_BASE64 }}
+          COLOMBE_ANDROID_STORE_PASSWORD: ${{ secrets.COLOMBE_ANDROID_STORE_PASSWORD }}
+          COLOMBE_ANDROID_KEY_ALIAS: ${{ secrets.COLOMBE_ANDROID_KEY_ALIAS }}
+          COLOMBE_ANDROID_KEY_PASSWORD: ${{ secrets.COLOMBE_ANDROID_KEY_PASSWORD }}
+        run: python tool/configure_android_signing.py
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze Dart code
