@@ -14,6 +14,10 @@ class _ChatSummary {
   final String? lastBody;
   final DateTime? lastAt;
   final bool hasUnread;
+  final String? profileId;
+  final String? avatarUrl;
+  final String? statusText;
+  final String? presenceStatus;
 
   const _ChatSummary({
     required this.id,
@@ -22,6 +26,10 @@ class _ChatSummary {
     this.lastBody,
     this.lastAt,
     this.hasUnread = false,
+    this.profileId,
+    this.avatarUrl,
+    this.statusText,
+    this.presenceStatus,
   });
 }
 
@@ -37,6 +45,9 @@ class _HomePageState extends State<HomePage> {
   _ChatSummary? _groupChat;
   List<_ChatSummary> _directChats = [];
   Map<String, String> _profiles = {};
+  Map<String, String> _profileAvatars = {};
+  Map<String, String> _profileStatuses = {};
+  Map<String, String> _profilePresence = {};
   RealtimeChannel? _messagesChannel;
 
   String get _myId => supabase.auth.currentUser!.id;
@@ -76,13 +87,24 @@ class _HomePageState extends State<HomePage> {
     try {
       final profileRows = await supabase
           .from('profiles')
-          .select('id, display_name');
+          .select('id, display_name, avatar_url, status_text, presence_status');
       final profileMap = <String, String>{};
+      final avatarMap = <String, String>{};
+      final statusMap = <String, String>{};
+      final presenceMap = <String, String>{};
       for (final p in profileRows) {
         final id = p['id']?.toString();
         final name = p['display_name']?.toString().trim();
-        if (id != null && name != null && name.isNotEmpty) {
-          profileMap[id] = name;
+        if (id != null) {
+          if (name != null && name.isNotEmpty) profileMap[id] = name;
+          final avatar = p['avatar_url']?.toString().trim();
+          final status = p['status_text']?.toString().trim();
+          final presence = p['presence_status']?.toString().trim();
+          if (avatar != null && avatar.isNotEmpty) avatarMap[id] = avatar;
+          if (status != null && status.isNotEmpty) statusMap[id] = status;
+          if (presence != null && presence.isNotEmpty) {
+            presenceMap[id] = presence;
+          }
         }
       }
 
@@ -105,6 +127,7 @@ class _HomePageState extends State<HomePage> {
           .toList();
 
       final otherMemberNameByConv = <String, String>{};
+      final otherMemberIdByConv = <String, String>{};
       if (convIds.isNotEmpty) {
         try {
           final coMembers = await supabase
@@ -116,8 +139,11 @@ class _HomePageState extends State<HomePage> {
           for (final cm in coMembers) {
             final cid = cm['conversation_id']?.toString();
             final uid = cm['user_id']?.toString();
-            if (cid != null && uid != null && profileMap.containsKey(uid)) {
-              otherMemberNameByConv[cid] = profileMap[uid]!;
+            if (cid != null && uid != null) {
+              otherMemberIdByConv[cid] = uid;
+              if (profileMap.containsKey(uid)) {
+                otherMemberNameByConv[cid] = profileMap[uid]!;
+              }
             }
           }
         } catch (_) {
@@ -204,6 +230,10 @@ class _HomePageState extends State<HomePage> {
               lastBody: lastBody,
               lastAt: lastAt,
               hasUnread: hasUnread,
+              profileId: otherMemberIdByConv[cid],
+              avatarUrl: avatarMap[otherMemberIdByConv[cid]],
+              statusText: statusMap[otherMemberIdByConv[cid]],
+              presenceStatus: presenceMap[otherMemberIdByConv[cid]],
             ),
           );
         }
@@ -221,6 +251,9 @@ class _HomePageState extends State<HomePage> {
       if (mounted) {
         setState(() {
           _profiles = profileMap;
+          _profileAvatars = avatarMap;
+          _profileStatuses = statusMap;
+          _profilePresence = presenceMap;
           _groupChat = groupSummary;
           _directChats = directs;
           _loading = false;
@@ -241,7 +274,11 @@ class _HomePageState extends State<HomePage> {
           conversationId: chat.id,
           title: chat.title,
           isGroup: chat.kind == 'group',
+          counterpartId: chat.profileId,
           initialProfiles: _profiles,
+          initialAvatars: _profileAvatars,
+          initialStatuses: _profileStatuses,
+          initialPresence: _profilePresence,
         ),
       ),
     );
@@ -284,7 +321,7 @@ class _HomePageState extends State<HomePage> {
     try {
       final users = await supabase
           .from('profiles')
-          .select('id, display_name')
+          .select('id, display_name, avatar_url, status_text, presence_status')
           .neq('id', _myId)
           .order('display_name');
 
@@ -346,7 +383,16 @@ class _HomePageState extends State<HomePage> {
 
       await _loadChats(silent: true);
       if (mounted) {
-        await _openChat(_ChatSummary(id: convId, kind: 'direct', title: name));
+        final chosenId = chosen['id']?.toString();
+        await _openChat(_ChatSummary(
+          id: convId,
+          kind: 'direct',
+          title: name,
+          profileId: chosenId,
+          avatarUrl: chosen['avatar_url']?.toString(),
+          statusText: chosen['status_text']?.toString(),
+          presenceStatus: chosen['presence_status']?.toString(),
+        ));
       }
     } catch (e) {
       if (mounted) {
@@ -356,28 +402,61 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildChatTile(_ChatSummary chat, {bool isGroup = false}) {
-    final subtitleText = (chat.lastBody?.trim().isNotEmpty ?? false)
-        ? chat.lastBody!.trim()
-        : (isGroup
-              ? 'Groupe privé · jusqu’à $maxAuthorizedMembers membres'
-              : 'Ouvrir la conversation');
+    final profileStatus = chat.statusText?.trim() ?? '';
+    final subtitleText = profileStatus.isNotEmpty
+        ? profileStatus
+        : (chat.lastBody?.trim().isNotEmpty ?? false)
+            ? chat.lastBody!.trim()
+            : (isGroup
+                ? 'Groupe privé · jusqu’à $maxAuthorizedMembers membres'
+                : 'Ouvrir la conversation');
+
+    final avatarColor = chat.presenceStatus == 'busy'
+        ? const Color(0xFFB3261E)
+        : chat.presenceStatus == 'away'
+            ? Colors.grey
+            : const Color(0xFF087F70);
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      leading: CircleAvatar(
-        radius: 24,
-        backgroundColor: isGroup
-            ? const Color(0xFF075E54)
-            : const Color(0xFF087F70),
-        child: isGroup
-            ? const Text(appEmoji, style: TextStyle(fontSize: 22))
-            : Text(
-                initialsFor(chat.title),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
+      leading: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: isGroup
+                ? const Color(0xFF075E54)
+                : const Color(0xFF087F70),
+            backgroundImage: !isGroup && chat.avatarUrl != null
+                ? NetworkImage(chat.avatarUrl!)
+                : null,
+            child: isGroup
+                ? const Text(appEmoji, style: TextStyle(fontSize: 22))
+                : chat.avatarUrl == null
+                    ? Text(
+                        initialsFor(chat.title),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      )
+                    : null,
+          ),
+          if (!isGroup)
+            Positioned(
+              right: -1,
+              bottom: -1,
+              child: Container(
+                width: 13,
+                height: 13,
+                decoration: BoxDecoration(
+                  color: avatarColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
                 ),
               ),
+            ),
+        ],
       ),
       title: Text(
         chat.title,
