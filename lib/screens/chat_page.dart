@@ -15,14 +15,22 @@ class ChatPage extends StatefulWidget {
   final String conversationId;
   final String title;
   final bool isGroup;
+  final String? counterpartId;
   final Map<String, String>? initialProfiles;
+  final Map<String, String>? initialAvatars;
+  final Map<String, String>? initialStatuses;
+  final Map<String, String>? initialPresence;
 
   const ChatPage({
     super.key,
     required this.conversationId,
     required this.title,
     this.isGroup = false,
+    this.counterpartId,
     this.initialProfiles,
+    this.initialAvatars,
+    this.initialStatuses,
+    this.initialPresence,
   });
 
   @override
@@ -40,6 +48,9 @@ class _ChatPageState extends State<ChatPage> {
   String? _messagesError;
   int _lastCount = 0;
   Map<String, String> _profiles = {};
+  Map<String, String> _avatars = {};
+  Map<String, String> _statuses = {};
+  Map<String, String> _presence = {};
   List<Map<String, dynamic>> _messages = [];
   List<PendingMessage> _pendingMessages = [];
   StreamSubscription<List<Map<String, dynamic>>>? _messagesSubscription;
@@ -51,6 +62,9 @@ class _ChatPageState extends State<ChatPage> {
   void initState() {
     super.initState();
     _profiles = Map<String, String>.from(widget.initialProfiles ?? {});
+    _avatars = Map<String, String>.from(widget.initialAvatars ?? {});
+    _statuses = Map<String, String>.from(widget.initialStatuses ?? {});
+    _presence = Map<String, String>.from(widget.initialPresence ?? {});
     _loadProfiles();
     unawaited(_restoreCacheAndSubscribe());
     _outboxRetryTimer = Timer.periodic(
@@ -151,19 +165,46 @@ class _ChatPageState extends State<ChatPage> {
         );
   }
 
+  String _profileStatusFor(String userId) {
+    final status = _statuses[userId]?.trim() ?? '';
+    if (status.isNotEmpty) return status;
+    return switch (_presence[userId]) {
+      'busy' => 'Occupé',
+      'away' => 'Absent',
+      _ => 'Disponible',
+    };
+  }
+
   Future<void> _loadProfiles() async {
     try {
-      final rows = await supabase.from('profiles').select('id, display_name');
+      final rows = await supabase
+          .from('profiles')
+          .select('id, display_name, avatar_url, status_text, presence_status');
       final map = <String, String>{};
+      final avatars = <String, String>{};
+      final statuses = <String, String>{};
+      final presence = <String, String>{};
       for (final row in rows) {
         final id = row['id']?.toString();
         final name = row['display_name']?.toString().trim();
-        if (id != null && name != null && name.isNotEmpty) {
-          map[id] = name;
+        if (id == null) continue;
+        if (name != null && name.isNotEmpty) map[id] = name;
+        final avatar = row['avatar_url']?.toString().trim();
+        final status = row['status_text']?.toString().trim();
+        final currentPresence = row['presence_status']?.toString().trim();
+        if (avatar != null && avatar.isNotEmpty) avatars[id] = avatar;
+        if (status != null && status.isNotEmpty) statuses[id] = status;
+        if (currentPresence != null && currentPresence.isNotEmpty) {
+          presence[id] = currentPresence;
         }
       }
-      if (mounted && map.isNotEmpty) {
-        setState(() => _profiles = map);
+      if (mounted) {
+        setState(() {
+          _profiles = map;
+          _avatars = avatars;
+          _statuses = statuses;
+          _presence = presence;
+        });
       }
     } catch (_) {
       // Conservation du cache local si indisponible
@@ -464,16 +505,24 @@ class _ChatPageState extends State<ChatPage> {
             CircleAvatar(
               radius: 18,
               backgroundColor: const Color(0xFF087F70),
+              backgroundImage: !widget.isGroup &&
+                      widget.counterpartId != null &&
+                      _avatars[widget.counterpartId] != null
+                  ? NetworkImage(_avatars[widget.counterpartId]!)
+                  : null,
               child: widget.isGroup
                   ? const Text(appEmoji, style: TextStyle(fontSize: 18))
-                  : Text(
-                      initialsFor(widget.title),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
+                  : widget.counterpartId == null ||
+                          _avatars[widget.counterpartId] == null
+                      ? Text(
+                          initialsFor(widget.title),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        )
+                      : null,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -492,6 +541,13 @@ class _ChatPageState extends State<ChatPage> {
                     const Text(
                       'Jusqu’à $maxAuthorizedMembers membres',
                       style: TextStyle(fontSize: 11, color: Colors.white70),
+                    )
+                  else if (widget.counterpartId != null)
+                    Text(
+                      _profileStatusFor(widget.counterpartId!),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: Colors.white70),
                     ),
                 ],
               ),
@@ -566,6 +622,8 @@ class _ChatPageState extends State<ChatPage> {
                     }
 
                     final senderName = _profiles[senderId] ?? 'Membre';
+                    final senderAvatar = _avatars[senderId];
+                    final senderStatus = _profileStatusFor(senderId);
 
                     return Column(
                       children: [
@@ -626,16 +684,55 @@ class _ChatPageState extends State<ChatPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (widget.isGroup && !mine) ...[
-                                  Text(
-                                    senderName,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF075E54),
-                                    ),
+                                if (!mine) ...[
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 11,
+                                        backgroundColor: const Color(0xFF087F70),
+                                        backgroundImage: senderAvatar == null
+                                            ? null
+                                            : NetworkImage(senderAvatar),
+                                        child: senderAvatar == null
+                                            ? Text(
+                                                initialsFor(senderName),
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 8,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              )
+                                            : null,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              senderName,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF075E54),
+                                              ),
+                                            ),
+                                            Text(
+                                              senderStatus,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.black54,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 4),
                                 ],
                                 Text(
                                   (m['body'] ?? '').toString(),
