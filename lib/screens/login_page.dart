@@ -263,7 +263,7 @@ class _LoginPageState extends State<LoginPage> {
                     const Text(
                       'Jusqu’à $maxAuthorizedMembers comptes peuvent être créés.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                      style: TextStyle(fontSize: 12, color: Colors.black54),
                     ),
                   ],
                 ),
