@@ -13,16 +13,21 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
+  final _displayNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
   bool _busy = false;
   bool _obscurePassword = true;
+  bool _creatingAccount = false;
 
   @override
   void dispose() {
+    _displayNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -33,6 +38,15 @@ class _LoginPageState extends State<LoginPage> {
     }
     if (msg.contains('email not confirmed')) {
       return 'Veuillez confirmer votre adresse e-mail avant de vous connecter.';
+    }
+    if (msg.contains('signups not allowed')) {
+      return 'Les inscriptions ne sont pas encore activées. Réessayez plus tard.';
+    }
+    if (msg.contains('already registered') || msg.contains('already been registered')) {
+      return 'Cette adresse e-mail possède déjà un compte. Connectez-vous.';
+    }
+    if (msg.contains('password should be at least')) {
+      return 'Choisissez un mot de passe plus long.';
     }
     return e.message;
   }
@@ -45,7 +59,23 @@ class _LoginPageState extends State<LoginPage> {
     final password = _passwordController.text;
 
     try {
-      await supabase.auth.signInWithPassword(email: email, password: password);
+      if (_creatingAccount) {
+        final response = await supabase.auth.signUp(
+          email: email,
+          password: password,
+          data: {'display_name': _displayNameController.text.trim()},
+        );
+        if (mounted) {
+          showMsg(
+            context,
+            response.session == null
+                ? 'Compte créé. Vérifiez votre e-mail pour confirmer l’adresse, puis connectez-vous.'
+                : 'Compte créé. Bienvenue sur COLOMBE !',
+          );
+        }
+      } else {
+        await supabase.auth.signInWithPassword(email: email, password: password);
+      }
     } on AuthException catch (e) {
       if (mounted) showMsg(context, _friendlyAuthError(e), isError: true);
     } catch (_) {
@@ -101,11 +131,34 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Votre espace de discussion privé',
+                      'Votre espace pour communiquer et apprendre',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.black54),
                     ),
                     const SizedBox(height: 28),
+                    if (_creatingAccount) ...[
+                      TextFormField(
+                        controller: _displayNameController,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        maxLength: 60,
+                        decoration: const InputDecoration(
+                          labelText: 'Nom affiché',
+                          prefixIcon: Icon(Icons.person_outline),
+                          border: OutlineInputBorder(),
+                          filled: true,
+                          fillColor: Colors.white,
+                          counterText: '',
+                        ),
+                        validator: (value) {
+                          if (_creatingAccount && (value?.trim().isEmpty ?? true)) {
+                            return 'Entrez le nom affiché dans votre profil.';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -149,12 +202,35 @@ class _LoginPageState extends State<LoginPage> {
                         fillColor: Colors.white,
                       ),
                       validator: (value) {
-                        if (value == null || value.length < 6) {
-                          return 'Minimum 6 caractères.';
+                        final minimum = _creatingAccount ? 8 : 6;
+                        if (value == null || value.length < minimum) {
+                          return 'Minimum $minimum caractères.';
                         }
                         return null;
                       },
                     ),
+                    if (_creatingAccount) ...[
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _confirmPasswordController,
+                        obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: const InputDecoration(
+                          labelText: 'Confirmer le mot de passe',
+                          prefixIcon: Icon(Icons.lock_outline),
+                          border: OutlineInputBorder(),
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                        validator: (value) {
+                          if (_creatingAccount && value != _passwordController.text) {
+                            return 'Les mots de passe ne correspondent pas.';
+                          }
+                          return null;
+                        },
+                      ),
+                    ],
                     const SizedBox(height: 22),
                     FilledButton(
                       onPressed: _busy ? null : _submit,
@@ -171,11 +247,21 @@ class _LoginPageState extends State<LoginPage> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Text('Se connecter'),
+                          : Text(_creatingAccount ? 'Créer mon compte' : 'Se connecter'),
                     ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Accès réservé : maximum $maxAuthorizedMembers comptes autorisés sur le serveur.',
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _creatingAccount = !_creatingAccount),
+                      child: Text(
+                        _creatingAccount
+                            ? 'J’ai déjà un compte · Se connecter'
+                            : 'Pas encore de compte ? Créer un compte',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Jusqu’à $maxAuthorizedMembers comptes peuvent être créés.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12, color: Colors.black54),
                     ),
@@ -189,3 +275,4 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 }
+
