@@ -155,21 +155,14 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _pickAndUploadAvatar() async {
     if (_uploadingAvatar) return;
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final files = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
-        withData: true,
       );
-      if (result == null || result.files.isEmpty) return;
+      if (files.isEmpty) return;
 
-      final file = result.files.single;
-      final bytes = file.bytes;
-      if (bytes == null) {
-        if (mounted) {
-          showMsg(context, 'Impossible de lire cette photo.', isError: true);
-        }
-        return;
-      }
+      final file = files.single;
+      final bytes = await file.readAsBytes();
       if (bytes.lengthInBytes > 5 * 1024 * 1024) {
         if (mounted) {
           showMsg(context, 'La photo doit faire 5 Mo maximum.', isError: true);
