@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
@@ -42,7 +43,7 @@ class AppUpdateService {
         .get(_manifestUrl, headers: const {'Cache-Control': 'no-cache'})
         .timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
-      throw HttpException('Le serveur de mise à jour ne répond pas.');
+      throw const HttpException('Le serveur de mise à jour ne répond pas.');
     }
 
     final manifest = jsonDecode(response.body) as Map<String, dynamic>;
@@ -102,8 +103,7 @@ class AppUpdateService {
   }) async {
     final directory = await getTemporaryDirectory();
     final extension = Platform.isAndroid ? 'apk' : 'zip';
-    final fileName = 'COLOMBE-' + info.latestVersion + '.' + extension;
-    final file = File(directory.path + Platform.pathSeparator + fileName);
+    final file = File('${directory.path}${Platform.pathSeparator}COLOMBE-${info.latestVersion}.$extension');
     final client = http.Client();
     final request = http.Request('GET', info.downloadUrl);
     try {
@@ -111,7 +111,7 @@ class AppUpdateService {
           .send(request)
           .timeout(const Duration(seconds: 45));
       if (response.statusCode != 200) {
-        throw HttpException('Le téléchargement a échoué (' + response.statusCode.toString() + ').');
+        throw HttpException('Le téléchargement a échoué (${response.statusCode}).');
       }
 
       final hashResults = AccumulatorSink<Digest>();
@@ -172,7 +172,7 @@ class AppUpdateService {
 
     final temporaryDirectory = await getTemporaryDirectory();
     final script = File(
-      temporaryDirectory.path + Platform.pathSeparator + 'colombe-updater-' + pid.toString() + '.ps1',
+      '${temporaryDirectory.path}${Platform.pathSeparator}colombe-updater-$pid.ps1',
     );
     const template = r'''param([switch]$Elevated)
 $ErrorActionPreference = 'Stop'
