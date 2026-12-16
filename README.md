@@ -10,13 +10,13 @@ L'application Flutter utilise le projet Supabase indépendant **COLOMBE** avec u
 - Les tables, fonctions, triggers et politiques RLS du projet lié ont été inspectés. Les avis de sécurité encore ouverts figurent dans `PLAN_IMPLEMENTATION.md`.
 - `backend/schema.sql` est un mémo, pas le schéma déployé. Les migrations exécutées sont conservées dans `backend/migrations/`.
 
-### Verrouiller les inscriptions
+### Inscription et connexion
 
-Les inscriptions publiques Supabase sont désactivées (`disable_signup=true`). L'application est en mode connexion uniquement; les comptes doivent être créés par l'administrateur. Masquer l'inscription dans le client ne remplace pas ce réglage serveur.
+Les inscriptions par e-mail sont ouvertes dans Supabase Auth. Chaque personne choisit son mot de passe dans l’application (8 caractères minimum) et confirme son adresse e-mail avant sa première connexion. Les nouveaux comptes reçoivent automatiquement un profil membre et l’accès au groupe commun. Le serveur limite les comptes à 1 000.
 
 ## Créer jusqu'à 1 000 comptes membres
 
-Dans le tableau de bord du projet : **Authentication → Users → Add user**. Les inscriptions publiques restent désactivées; un administrateur crée les comptes. Le trigger historique `colombe_limit_five_users` applique désormais une limite de 1 000 comptes, mise à jour dans [`20261205_product_modules.sql`](./backend/migrations/20261205_product_modules.sql). Les profils et l'adhésion au groupe commun sont créés par `on_colombe_user_created`.
+Depuis l’écran de connexion, choisir **Créer un compte**, saisir le nom, l’adresse e-mail et un mot de passe, puis confirmer l’adresse depuis l’e-mail reçu. Le trigger historique `colombe_limit_five_users` applique désormais une limite de 1 000 comptes, mise à jour dans [`20261205_product_modules.sql`](./backend/migrations/20261205_product_modules.sql). Les profils et l'adhésion au groupe commun sont créés par `on_colombe_user_created`.
 
 Lien direct : https://supabase.com/dashboard/project/tcwztbxkuuogwjhtykyl/auth/users
 
@@ -100,6 +100,6 @@ La clé publishable intégrée dans l'application est publique par conception; a
 
 ## Site de téléchargement
 
-Le dossier site contient le site COLOMBE en français. Le workflow GitHub Actions compile l’APK Android et le paquet Windows, les place sous site/downloads, puis publie le site sur GitHub Pages. Activez Settings > Pages > Build and deployment > GitHub Actions dans le dépôt, puis lancez le workflow. Sans dépôt GitHub configuré et sans exécution réussie du workflow, aucun site public ni binaire téléchargeable n’est encore disponible.
+Le site public COLOMBE est publié sur GitHub Pages à l’adresse https://12kiss.github.io/Me/. Le workflow GitHub Actions compile les versions Android et Windows, actualise les téléchargements du site, puis le redéploie.
 
 Le ZIP Windows contient le dossier d’exécution complet ; après extraction, lancer colombe.exe. Le binaire n’est pas signé.
