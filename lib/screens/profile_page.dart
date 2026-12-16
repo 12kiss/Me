@@ -1,4 +1,6 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../utils/ui_helpers.dart';
@@ -12,10 +14,15 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   final _nameController = TextEditingController();
+  final _statusController = TextEditingController();
   bool _loading = true;
   bool _saving = false;
+  bool _savingStatus = false;
+  bool _uploadingAvatar = false;
   String _displayName = '';
   String _email = '';
+  String? _avatarUrl;
+  String _presenceStatus = 'available';
 
   @override
   void initState() {
@@ -26,6 +33,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void dispose() {
     _nameController.dispose();
+    _statusController.dispose();
     super.dispose();
   }
 
@@ -37,7 +45,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final row = await supabase
           .from('profiles')
-          .select('display_name')
+          .select('display_name, avatar_url, status_text, presence_status')
           .eq('id', user.id)
           .maybeSingle();
 
@@ -45,11 +53,17 @@ class _ProfilePageState extends State<ProfilePage> {
       final name = (row?['display_name']?.toString().trim().isNotEmpty ?? false)
           ? row!['display_name'].toString().trim()
           : (metaName.isNotEmpty ? metaName : _email.split('@').first);
+      final avatarUrl = row?['avatar_url']?.toString();
+      final statusText = row?['status_text']?.toString() ?? '';
+      final presenceStatus = row?['presence_status']?.toString() ?? 'available';
 
       if (mounted) {
         setState(() {
           _displayName = name;
           _nameController.text = name;
+          _avatarUrl = avatarUrl;
+          _statusController.text = statusText;
+          _presenceStatus = presenceStatus;
           _loading = false;
         });
       }
@@ -58,6 +72,9 @@ class _ProfilePageState extends State<ProfilePage> {
         setState(() {
           _displayName = _email.split('@').first;
           _nameController.text = _displayName;
+          _avatarUrl = null;
+          _statusController.clear();
+          _presenceStatus = 'available';
           _loading = false;
         });
       }
@@ -94,6 +111,133 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  String get _presenceLabel => switch (_presenceStatus) {
+    'busy' => 'Occupé',
+    'away' => 'Absent',
+    _ => 'Disponible',
+  };
+
+  Future<void> _saveStatus() async {
+    if (_savingStatus) return;
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+
+    setState(() => _savingStatus = true);
+    try {
+      await supabase.from('profiles').update({
+        'status_text': _statusController.text.trim().isEmpty
+            ? null
+            : _statusController.text.trim(),
+        'presence_status': _presenceStatus,
+      }).eq('id', user.id);
+
+      if (mounted) showMsg(context, 'Statut mis à jour.');
+    } catch (_) {
+      if (mounted) {
+        showMsg(context, 'Impossible de modifier le statut.', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _savingStatus = false);
+    }
+  }
+
+  String? _oldAvatarPath(String? url, String userId) {
+    if (url == null) return null;
+    final uri = Uri.tryParse(url);
+    final parts = uri?.pathSegments;
+    if (parts == null) return null;
+    final bucketIndex = parts.indexOf('profile-photos');
+    if (bucketIndex < 0 || bucketIndex + 2 != parts.length) return null;
+    final path = parts.sublist(bucketIndex + 1).join('/');
+    return path.startsWith('$userId/') ? path : null;
+  }
+
+  Future<void> _pickAndUploadAvatar() async {
+    if (_uploadingAvatar) return;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.single;
+      final bytes = file.bytes;
+      if (bytes == null) {
+        if (mounted) {
+          showMsg(context, 'Impossible de lire cette photo.', isError: true);
+        }
+        return;
+      }
+      if (bytes.lengthInBytes > 5 * 1024 * 1024) {
+        if (mounted) {
+          showMsg(context, 'La photo doit faire 5 Mo maximum.', isError: true);
+        }
+        return;
+      }
+
+      final extension = (file.extension ?? '').toLowerCase();
+      final contentType = switch (extension) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => null,
+      };
+      if (contentType == null) {
+        if (mounted) {
+          showMsg(context, 'Choisissez une image JPG, PNG ou WebP.', isError: true);
+        }
+        return;
+      }
+
+      final user = supabase.auth.currentUser;
+      if (user == null) return;
+      setState(() => _uploadingAvatar = true);
+
+      final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$extension';
+      final storage = supabase.storage.from('profile-photos');
+      await storage.uploadBinary(
+        path,
+        bytes,
+        fileOptions: FileOptions(contentType: contentType),
+      );
+      final newUrl = storage.getPublicUrl(path);
+      try {
+        await supabase
+            .from('profiles')
+            .update({'avatar_url': newUrl})
+            .eq('id', user.id);
+      } catch (_) {
+        await storage.remove([path]);
+        rethrow;
+      }
+
+      final oldPath = _oldAvatarPath(_avatarUrl, user.id);
+      if (oldPath != null && oldPath != path) {
+        try {
+          await storage.remove([oldPath]);
+        } catch (_) {
+          // L’ancienne photo reste affichée jusqu’à la prochaine mise à jour.
+        }
+      }
+      if (mounted) {
+        setState(() => _avatarUrl = newUrl);
+        showMsg(context, 'Photo de profil mise à jour.');
+      }
+    } on StorageException catch (error) {
+      if (mounted) {
+        showMsg(context, 'Téléversement refusé : ${error.message}', isError: true);
+      }
+    } catch (_) {
+      if (mounted) {
+        showMsg(context, 'Impossible de mettre à jour la photo.', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingAvatar = false);
+    }
+  }
+
   Future<void> _signOut() async {
     await supabase.auth.signOut();
     if (mounted) {
@@ -112,19 +256,33 @@ class _ProfilePageState extends State<ProfilePage> {
               children: [
                 Center(
                   child: CircleAvatar(
-                    radius: 44,
+                    radius: 48,
                     backgroundColor: const Color(0xFF075E54),
-                    child: Text(
-                      initialsFor(_displayName),
-                      style: const TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
+                    backgroundImage: _avatarUrl == null
+                        ? null
+                        : NetworkImage(_avatarUrl!),
+                    child: _uploadingAvatar
+                        ? const CircularProgressIndicator(color: Colors.white)
+                        : _avatarUrl == null
+                            ? Text(
+                                initialsFor(_displayName),
+                                style: const TextStyle(
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : null,
                   ),
                 ),
-                const SizedBox(height: 14),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: _uploadingAvatar ? null : _pickAndUploadAvatar,
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: const Text('Changer la photo'),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Text(
                   _displayName,
                   textAlign: TextAlign.center,
@@ -139,6 +297,28 @@ class _ProfilePageState extends State<ProfilePage> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.black54),
                 ),
+                const SizedBox(height: 8),
+                Text(
+                  _presenceLabel,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: _presenceStatus == 'busy'
+                        ? const Color(0xFFB3261E)
+                        : _presenceStatus == 'away'
+                            ? Colors.black54
+                            : const Color(0xFF087F70),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (_statusController.text.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      _statusController.text.trim(),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.black54),
+                    ),
+                  ),
                 const SizedBox(height: 24),
                 Card(
                   elevation: 0,
@@ -191,6 +371,85 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                Card(
+                  elevation: 0,
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: Colors.grey.shade200),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Statut et disponibilité',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF075E54),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: _presenceStatus,
+                          decoration: const InputDecoration(
+                            labelText: 'Disponibilité',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'available',
+                              child: Text('Disponible'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'busy',
+                              child: Text('Occupé'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'away',
+                              child: Text('Absent'),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _presenceStatus = value);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _statusController,
+                          maxLength: 80,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: const InputDecoration(
+                            labelText: 'Message de statut',
+                            hintText: 'Ex. : Disponible pour étudier',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: _savingStatus ? null : _saveStatus,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF087F70),
+                          ),
+                          icon: _savingStatus
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.check),
+                          label: const Text('Enregistrer le statut'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 Card(
                   elevation: 0,
                   color: Colors.white,
