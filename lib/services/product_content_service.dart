@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -566,6 +567,34 @@ class ProductContentService {
     required String objectPath,
   }) async {
     final bytes = await download(objectPath);
+    if (kIsWeb) {
+      if (bytes.length > 2 * 1024 * 1024) {
+        throw StateError('La copie web est limitée à 2 Mo par fichier.');
+      }
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'web:$_offlineKey:${_safeName(id)}';
+      if (!await prefs.setString(key, base64Encode(bytes))) {
+        throw StateError('Stockage du navigateur indisponible.');
+      }
+      final saved = await listOfflineContent();
+      final next = [
+        for (final item in saved)
+          if (item.id != id) item,
+        OfflineContent(
+          id: id,
+          title: title,
+          fileName: fileName,
+          contentType: contentType,
+          localPath: key,
+          savedAt: DateTime.now().toUtc(),
+        ),
+      ];
+      await prefs.setString(
+        _offlineKey,
+        jsonEncode(next.map((item) => item.toMap()).toList()),
+      );
+      return;
+    }
     final root = await getApplicationSupportDirectory();
     final directory = Directory(
       '${root.path}${Platform.pathSeparator}colombe_offline',
@@ -608,7 +637,11 @@ class ProductContentService {
             (value) =>
                 OfflineContent.fromMap(Map<String, dynamic>.from(value as Map)),
           )
-          .where((item) => File(item.localPath).existsSync())
+          .where(
+            (item) => kIsWeb
+                ? prefs.containsKey(item.localPath)
+                : File(item.localPath).existsSync(),
+          )
           .toList();
       return items;
     } catch (_) {
@@ -617,14 +650,25 @@ class ProductContentService {
   }
 
   static Future<void> removeOfflineContent(OfflineContent item) async {
-    final file = File(item.localPath);
-    if (await file.exists()) await file.delete();
     final prefs = await SharedPreferences.getInstance();
+    if (kIsWeb) {
+      await prefs.remove(item.localPath);
+    } else {
+      final file = File(item.localPath);
+      if (await file.exists()) await file.delete();
+    }
     final remaining = (await listOfflineContent())
         .where((saved) => saved.id != item.id)
         .map((saved) => saved.toMap())
         .toList();
     await prefs.setString(_offlineKey, jsonEncode(remaining));
+  }
+
+  static Future<Uint8List?> readWebOffline(OfflineContent item) async {
+    if (!kIsWeb) return null;
+    final prefs = await SharedPreferences.getInstance();
+    final data = prefs.getString(item.localPath);
+    return data == null ? null : base64Decode(data);
   }
 
   static String contentTypeFor(String fileName) {

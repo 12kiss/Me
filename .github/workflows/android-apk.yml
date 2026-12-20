@@ -71,8 +71,27 @@ jobs:
           path: build/COLOMBE-Windows.zip
           if-no-files-found: error
 
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+      - run: flutter pub get
+      - name: Build web application
+        env:
+          WEB_BASE_HREF: ${{ vars.COLOMBE_WEB_BASE_HREF }}
+        run: flutter build web --base-href "${WEB_BASE_HREF:-/Me/app/}" --no-wasm-dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COLOMBE-Web-App
+          path: build/web
+          if-no-files-found: error
+
   publish-site:
-    needs: [ build-android, build-windows ]
+    needs: [ build-android, build-windows, build-web ]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -92,6 +111,11 @@ jobs:
         with:
           name: COLOMBE-Windows-Application
           path: site/downloads/windows
+      - name: Download web application
+        uses: actions/download-artifact@v4
+        with:
+          name: COLOMBE-Web-App
+          path: site/app
       - name: Build version and checksum manifest
         run: python site/build_manifest.py
       - name: Upload website

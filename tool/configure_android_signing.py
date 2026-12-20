@@ -47,7 +47,7 @@ def main() -> None:
                 "storePassword=" + values["COLOMBE_ANDROID_STORE_PASSWORD"],
                 "keyPassword=" + values["COLOMBE_ANDROID_KEY_PASSWORD"],
                 "keyAlias=" + values["COLOMBE_ANDROID_KEY_ALIAS"],
-                "storeFile=app/colombe-upload-keystore.jks",
+                "storeFile=colombe-upload-keystore.jks",
                 "",
             ]
         ),

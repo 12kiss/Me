@@ -10,6 +10,8 @@ import 'content_pages.dart';
 import 'group_call_page.dart';
 import 'home_page.dart';
 import 'profile_page.dart';
+import 'school_workspace_page.dart';
+import '../services/language_service.dart';
 
 class _ProductModule {
   final String title;
@@ -26,6 +28,12 @@ class _ProductModule {
 }
 
 const _modules = <_ProductModule>[
+  _ProductModule(
+    title: 'Établissements',
+    description: 'Adhésions, classes et espace pédagogique',
+    icon: Icons.school_outlined,
+    available: true,
+  ),
   _ProductModule(
     title: 'Messages & groupes',
     description: 'Conversations privées et groupe COLOMBE',
@@ -296,6 +304,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   Future<void> _openModule(BuildContext context, _ProductModule module) async {
     if (module.available) {
       final Widget page = switch (module.title) {
+        'Établissements' => const SchoolWorkspacePage(),
         'Appels & réunions' => const CallLauncherPage(),
         'Partage d’écran' => const CallLauncherPage(startWithScreenShare: true),
         'COLOMBE IA' => const AiAssistantPage(),
@@ -384,7 +393,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Vos outils', style: Theme.of(context).textTheme.titleLarge),
+              Text(translate(context, 'Vos outils'), style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 12),
               GridView.builder(
                 shrinkWrap: true,
@@ -443,19 +452,19 @@ class _ModuleCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                module.title,
+                translate(context, module.title),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 5),
               Text(
-                module.description,
+                translate(context, module.description),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: Colors.black54),
               ),
               const SizedBox(height: 9),
               Text(
-                module.available ? 'DISPONIBLE' : 'À CONSTRUIRE',
+                translate(context, module.available ? 'DISPONIBLE' : 'À CONSTRUIRE'),
                 style: TextStyle(
                   color: color,
                   fontSize: 10,
