@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/supabase_config.dart';
 import 'screens/feature_hub_page.dart';
 import 'screens/login_page.dart';
+import 'screens/security_page.dart';
+import 'services/language_service.dart';
+import 'services/theme_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -11,42 +16,158 @@ Future<void> main() async {
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
   );
+  await LanguageService.load();
+  await ThemeService.load();
   runApp(const ColombeApp());
 }
 
-final ThemeData appTheme = ThemeData(
-  useMaterial3: true,
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: const Color(0xFF087F70),
-    brightness: Brightness.light,
-  ),
-  scaffoldBackgroundColor: const Color(0xFFF5F7F6),
-  appBarTheme: const AppBarTheme(
-    backgroundColor: Color(0xFF075E54),
-    foregroundColor: Colors.white,
-    elevation: 0,
-  ),
-);
-
-class ColombeApp extends StatelessWidget {
+class ColombeApp extends StatefulWidget {
   const ColombeApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: appName,
-      debugShowCheckedModeBanner: false,
-      theme: appTheme,
-      home: StreamBuilder<AuthState>(
-        stream: supabase.auth.onAuthStateChange,
-        builder: (context, snapshot) {
-          final session = supabase.auth.currentSession;
-          if (session == null) {
-            return const LoginPage();
+  State<ColombeApp> createState() => _ColombeAppState();
+}
+
+class _ColombeAppState extends State<ColombeApp> {
+  StreamSubscription<AuthState>? _authSubscription;
+  bool _recovering = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSubscription = supabase.auth.onAuthStateChange.listen(
+      (event) {
+        if (!mounted) return;
+        setState(() {
+          if (event.event == AuthChangeEvent.passwordRecovery) {
+            _recovering = true;
           }
-          return const FeatureHubPage();
-        },
+          if (event.session == null) _recovering = false;
+        });
+      },
+      onError: (Object error) {
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Locale>(
+      valueListenable: LanguageService.locale,
+      builder: (context, locale, _) => ValueListenableBuilder<ColombeTheme>(
+        valueListenable: ThemeService.selected,
+        builder: (context, selectedTheme, _) => MaterialApp(
+          title: appName,
+          locale: locale,
+          supportedLocales: const [Locale('fr'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          debugShowCheckedModeBanner: false,
+          theme: selectedTheme.theme,
+          home: supabase.auth.currentSession == null
+              ? const LoginPage()
+              : _recovering
+              ? _RecoveryPage(
+                  onComplete: () => setState(() => _recovering = false),
+                )
+              : supabase.auth.mfa
+                            .getAuthenticatorAssuranceLevel()
+                            .currentLevel ==
+                        AuthenticatorAssuranceLevels.aal1 &&
+                    supabase.auth.mfa
+                            .getAuthenticatorAssuranceLevel()
+                            .nextLevel ==
+                        AuthenticatorAssuranceLevels.aal2
+              ? SecurityPage(onComplete: () => setState(() {}))
+              : const FeatureHubPage(),
+        ),
       ),
     );
   }
+}
+
+class _RecoveryPage extends StatefulWidget {
+  const _RecoveryPage({required this.onComplete});
+  final VoidCallback onComplete;
+  @override
+  State<_RecoveryPage> createState() => _RecoveryPageState();
+}
+
+class _RecoveryPageState extends State<_RecoveryPage> {
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_password.text.length < 8 || _password.text != _confirm.text) {
+      setState(
+        () => _error =
+            'Saisissez deux mots de passe identiques de 8 caractères minimum.',
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await supabase.auth.updateUser(UserAttributes(password: _password.text));
+      if (mounted) widget.onComplete();
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Modification impossible. Demandez un nouveau lien si nécessaire.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Nouveau mot de passe')),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _password,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Mot de passe'),
+              ),
+              TextField(
+                controller: _confirm,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Confirmer'),
+              ),
+              if (_error != null) Text(_error!),
+              FilledButton(
+                onPressed: _busy ? null : _save,
+                child: const Text('Enregistrer'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

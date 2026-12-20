@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/language_service.dart';
+import '../services/theme_service.dart';
 import '../utils/ui_helpers.dart';
 
 class LoginPage extends StatefulWidget {
@@ -21,6 +23,32 @@ class _LoginPageState extends State<LoginPage> {
   bool _busy = false;
   bool _obscurePassword = true;
   bool _creatingAccount = false;
+
+  Future<void> _resetPassword() async {
+    final email = _emailController.text.trim();
+    if (!email.contains('@')) {
+      showMsg(context, 'Saisissez votre adresse e-mail.', isError: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await supabase.auth.resetPasswordForEmail(email);
+      if (mounted) {
+        showMsg(
+          context,
+          'Si ce compte existe, un lien de récupération a été envoyé.',
+        );
+      }
+    } on AuthException catch (e) {
+      if (mounted) showMsg(context, _friendlyAuthError(e), isError: true);
+    } catch (_) {
+      if (mounted) {
+        showMsg(context, 'Envoi impossible. Réessayez.', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -42,7 +70,8 @@ class _LoginPageState extends State<LoginPage> {
     if (msg.contains('signups not allowed')) {
       return 'Les inscriptions ne sont pas encore activées. Réessayez plus tard.';
     }
-    if (msg.contains('already registered') || msg.contains('already been registered')) {
+    if (msg.contains('already registered') ||
+        msg.contains('already been registered')) {
       return 'Cette adresse e-mail possède déjà un compte. Connectez-vous.';
     }
     if (msg.contains('password should be at least')) {
@@ -74,7 +103,10 @@ class _LoginPageState extends State<LoginPage> {
           );
         }
       } else {
-        await supabase.auth.signInWithPassword(email: email, password: password);
+        await supabase.auth.signInWithPassword(
+          email: email,
+          password: password,
+        );
       }
     } on AuthException catch (e) {
       if (mounted) showMsg(context, _friendlyAuthError(e), isError: true);
@@ -106,16 +138,27 @@ class _LoginPageState extends State<LoginPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Container(
-                      width: 88,
-                      height: 88,
+                      width: double.infinity,
+                      height: 142,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF075E54).withValues(alpha: 0.10),
-                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors:
+                              Theme.of(context)
+                                  .extension<ColombePalette>()
+                                  ?.header ??
+                              ColombeTheme.midnight.theme
+                                  .extension<ColombePalette>()!
+                                  .header,
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(28),
                       ),
-                      child: const Text(
-                        appEmoji,
-                        style: TextStyle(fontSize: 48),
+                      child: Image.asset(
+                        'assets/colombe_icon.png',
+                        width: 76,
+                        height: 76,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -126,7 +169,7 @@ class _LoginPageState extends State<LoginPage> {
                         fontSize: 30,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.2,
-                        color: Color(0xFF075E54),
+                        color: Color(0xFF102657),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -142,16 +185,17 @@ class _LoginPageState extends State<LoginPage> {
                         textCapitalization: TextCapitalization.words,
                         textInputAction: TextInputAction.next,
                         maxLength: 60,
-                        decoration: const InputDecoration(
-                          labelText: 'Nom affiché',
-                          prefixIcon: Icon(Icons.person_outline),
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: translate(context, 'Nom affiché'),
+                          prefixIcon: const Icon(Icons.person_outline),
+                          border: const OutlineInputBorder(),
                           filled: true,
                           fillColor: Colors.white,
                           counterText: '',
                         ),
                         validator: (value) {
-                          if (_creatingAccount && (value?.trim().isEmpty ?? true)) {
+                          if (_creatingAccount &&
+                              (value?.trim().isEmpty ?? true)) {
                             return 'Entrez le nom affiché dans votre profil.';
                           }
                           return null;
@@ -163,10 +207,10 @@ class _LoginPageState extends State<LoginPage> {
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Adresse e-mail',
-                        prefixIcon: Icon(Icons.email_outlined),
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: translate(context, 'Adresse e-mail'),
+                        prefixIcon: const Icon(Icons.email_outlined),
+                        border: const OutlineInputBorder(),
                         filled: true,
                         fillColor: Colors.white,
                       ),
@@ -185,7 +229,7 @@ class _LoginPageState extends State<LoginPage> {
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
-                        labelText: 'Mot de passe',
+                        labelText: translate(context, 'Mot de passe'),
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           icon: Icon(
@@ -224,7 +268,8 @@ class _LoginPageState extends State<LoginPage> {
                           fillColor: Colors.white,
                         ),
                         validator: (value) {
-                          if (_creatingAccount && value != _passwordController.text) {
+                          if (_creatingAccount &&
+                              value != _passwordController.text) {
                             return 'Les mots de passe ne correspondent pas.';
                           }
                           return null;
@@ -235,7 +280,6 @@ class _LoginPageState extends State<LoginPage> {
                     FilledButton(
                       onPressed: _busy ? null : _submit,
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF075E54),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
                       child: _busy
@@ -247,24 +291,42 @@ class _LoginPageState extends State<LoginPage> {
                                 color: Colors.white,
                               ),
                             )
-                          : Text(_creatingAccount ? 'Créer mon compte' : 'Se connecter'),
+                          : Text(
+                              translate(
+                                context,
+                                _creatingAccount
+                                    ? 'Créer mon compte'
+                                    : 'Se connecter',
+                              ),
+                            ),
                     ),
                     TextButton(
                       onPressed: _busy
                           ? null
-                          : () => setState(() => _creatingAccount = !_creatingAccount),
+                          : () => setState(
+                              () => _creatingAccount = !_creatingAccount,
+                            ),
                       child: Text(
-                        _creatingAccount
-                            ? 'J’ai déjà un compte · Se connecter'
-                            : 'Pas encore de compte ? Créer un compte',
+                        translate(
+                          context,
+                          _creatingAccount
+                              ? 'J’ai déjà un compte · Se connecter'
+                              : 'Pas encore de compte ? Créer un compte',
+                        ),
                       ),
                     ),
+                    if (!_creatingAccount)
+                      TextButton(
+                        onPressed: _busy ? null : _resetPassword,
+                        child: Text(translate(context, 'Mot de passe oublié')),
+                      ),
                     const SizedBox(height: 8),
                     const Text(
                       'Jusqu’à $maxAuthorizedMembers comptes peuvent être créés.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12, color: Colors.black54),
                     ),
+                    const ThemePicker(),
                   ],
                 ),
               ),
@@ -275,4 +337,3 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 }
-

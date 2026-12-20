@@ -10,6 +10,9 @@ import 'content_pages.dart';
 import 'group_call_page.dart';
 import 'home_page.dart';
 import 'profile_page.dart';
+import 'school_workspace_page.dart';
+import '../services/language_service.dart';
+import '../services/theme_service.dart';
 
 class _ProductModule {
   final String title;
@@ -26,6 +29,12 @@ class _ProductModule {
 }
 
 const _modules = <_ProductModule>[
+  _ProductModule(
+    title: 'Établissements',
+    description: 'Adhésions, classes et espace pédagogique',
+    icon: Icons.school_outlined,
+    available: true,
+  ),
   _ProductModule(
     title: 'Messages & groupes',
     description: 'Conversations privées et groupe COLOMBE',
@@ -296,6 +305,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   Future<void> _openModule(BuildContext context, _ProductModule module) async {
     if (module.available) {
       final Widget page = switch (module.title) {
+        'Établissements' => const SchoolWorkspacePage(),
         'Appels & réunions' => const CallLauncherPage(),
         'Partage d’écran' => const CallLauncherPage(startWithScreenShare: true),
         'COLOMBE IA' => const AiAssistantPage(),
@@ -357,34 +367,50 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF073B9A), Color(0xFF087F70)],
+                  gradient: LinearGradient(
+                    colors:
+                        Theme.of(context).extension<ColombePalette>()?.header ??
+                        ColombeTheme.midnight.theme
+                            .extension<ColombePalette>()!
+                            .header,
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Communiquer · Apprendre · Collaborer',
+                    Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.secondary,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Bienvenue dans COLOMBE',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Votre espace COLOMBE, du mobile à Windows.',
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Communiquer · Apprendre · Collaborer',
                       style: TextStyle(color: Colors.white70, fontSize: 14),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Vos outils', style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                translate(context, 'Vos outils'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 12),
               GridView.builder(
                 shrinkWrap: true,
@@ -394,7 +420,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                   crossAxisCount: columns,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: constraints.maxWidth < 380 ? 0.92 : 1.05,
+                  mainAxisExtent: 194,
                 ),
                 itemBuilder: (context, index) {
                   final module = _modules[index];
@@ -425,10 +451,25 @@ class _ModuleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = module.available ? const Color(0xFF087F70) : Colors.blueGrey;
+    const palette = [
+      Color(0xFF315CE7),
+      Color(0xFF5264D9),
+      Color(0xFF078C82),
+      Color(0xFF7754D8),
+      Color(0xFFD46C28),
+      Color(0xFF386BC9),
+      Color(0xFFA46B24),
+      Color(0xFF168C9D),
+      Color(0xFF8058CA),
+    ];
+    final index = _modules.indexOf(module);
+    final color = module.available && index >= 0
+        ? Color.lerp(Theme.of(context).colorScheme.primary, palette[index], 0.35)!
+        : Colors.blueGrey;
     return Card(
       clipBehavior: Clip.antiAlias,
-      elevation: 1,
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -436,26 +477,49 @@ class _ModuleCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                backgroundColor: color.withValues(alpha: 0.12),
-                foregroundColor: color,
-                child: Icon(module.icon),
+              Container(
+                width: double.infinity,
+                height: 54,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      color,
+                      Color.lerp(color, const Color(0xFF102657), 0.5)!,
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Icon(module.icon, color: Colors.white, size: 28),
+                    const Spacer(),
+                    const Icon(
+                      Icons.arrow_outward,
+                      color: Colors.white70,
+                      size: 17,
+                    ),
+                  ],
+                ),
               ),
-              const Spacer(),
+              const SizedBox(height: 10),
               Text(
-                module.title,
+                translate(context, module.title),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 5),
               Text(
-                module.description,
+                translate(context, module.description),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: Colors.black54),
               ),
               const SizedBox(height: 9),
               Text(
-                module.available ? 'DISPONIBLE' : 'À CONSTRUIRE',
+                translate(
+                  context,
+                  module.available ? 'DISPONIBLE' : 'À CONSTRUIRE',
+                ),
                 style: TextStyle(
                   color: color,
                   fontSize: 10,

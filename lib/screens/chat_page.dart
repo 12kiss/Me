@@ -52,6 +52,9 @@ class _ChatPageState extends State<ChatPage> {
   Map<String, String> _statuses = {};
   Map<String, String> _presence = {};
   List<Map<String, dynamic>> _messages = [];
+  List<Map<String, dynamic>> _olderMessages = [];
+  bool _loadingOlder = false;
+  bool _hasOlder = true;
   List<PendingMessage> _pendingMessages = [];
   StreamSubscription<List<Map<String, dynamic>>>? _messagesSubscription;
   Timer? _outboxRetryTimer;
@@ -120,13 +123,27 @@ class _ChatPageState extends State<ChatPage> {
         .from('messages')
         .stream(primaryKey: ['id'])
         .eq('conversation_id', widget.conversationId)
-        .order('created_at', ascending: true)
+        .order('created_at', ascending: false)
+        .limit(100)
         .listen(
           (rows) {
             final messages = _deduplicateAndSort(rows);
             if (!mounted) return;
             setState(() {
+              if (_olderMessages.isNotEmpty && messages.isNotEmpty) {
+                _olderMessages = _deduplicateAndSort([
+                  ..._olderMessages,
+                  ..._messages.where(
+                    (m) =>
+                        (m['created_at'] ?? '').toString().compareTo(
+                          messages.first['created_at'].toString(),
+                        ) <
+                        0,
+                  ),
+                ]);
+              }
               _messages = messages;
+              if (messages.length < 100) _hasOlder = false;
               _messagesLoading = false;
               _messagesError = null;
             });
@@ -252,9 +269,183 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   List<Map<String, dynamic>> get _visibleMessages => _deduplicateAndSort([
+    ..._olderMessages,
     ..._messages,
     ..._pendingMessages.map((message) => message.toMessageRow()),
   ]);
+
+  Future<void> _loadOlder() async {
+    final current = _visibleMessages;
+    if (_loadingOlder || current.isEmpty) return;
+    final before = current.first['created_at']?.toString();
+    if (before == null) return;
+    setState(() => _loadingOlder = true);
+    try {
+      final rows = await supabase
+          .from('messages')
+          .select()
+          .eq('conversation_id', widget.conversationId)
+          .lt('created_at', before)
+          .order('created_at', ascending: false)
+          .limit(100);
+      if (mounted) {
+        setState(() {
+          _olderMessages = _deduplicateAndSort([..._olderMessages, ...rows]);
+          _hasOlder = rows.length == 100;
+        });
+      }
+    } catch (_) {
+      if (mounted) showMsg(context, 'Historique indisponible.', isError: true);
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
+    }
+  }
+
+  Future<void> _safetyAction(String action) async {
+    try {
+      if (action == 'block' && widget.counterpartId != null) {
+        final existing = await supabase
+            .from('user_blocks')
+            .select()
+            .eq('blocker_id', _myId)
+            .eq('blocked_id', widget.counterpartId!)
+            .maybeSingle();
+        if (!mounted) return;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(
+              existing == null
+                  ? 'Bloquer ce contact ?'
+                  : 'Débloquer ce contact ?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Confirmer'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+        if (existing == null) {
+          await supabase.from('user_blocks').insert({
+            'blocker_id': _myId,
+            'blocked_id': widget.counterpartId,
+          });
+        } else {
+          await supabase
+              .from('user_blocks')
+              .delete()
+              .eq('blocker_id', _myId)
+              .eq('blocked_id', widget.counterpartId!);
+        }
+      } else if (action == 'report') {
+        final reason = TextEditingController();
+        final result = await showDialog<String>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Signaler la conversation'),
+            content: TextField(
+              controller: reason,
+              maxLength: 1000,
+              decoration: const InputDecoration(labelText: 'Motif'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, reason.text.trim()),
+                child: const Text('Envoyer'),
+              ),
+            ],
+          ),
+        );
+        reason.dispose();
+        if (result == null || result.isEmpty) return;
+        await supabase.from('message_reports').insert({
+          'reporter_id': _myId,
+          'conversation_id': widget.conversationId,
+          'reason': result,
+        });
+      } else if (action == 'search') {
+        final query = TextEditingController();
+        final term = await showDialog<String>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Rechercher un message'),
+            content: TextField(
+              controller: query,
+              decoration: const InputDecoration(labelText: 'Texte'),
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(context, query.text.trim()),
+                child: const Text('Chercher'),
+              ),
+            ],
+          ),
+        );
+        query.dispose();
+        if (term == null || term.isEmpty) return;
+        final escaped = term
+            .replaceAll(r'\', r'\\')
+            .replaceAll('%', r'\%')
+            .replaceAll('_', r'\_');
+        final hits = await supabase
+            .from('messages')
+            .select('body,created_at')
+            .eq('conversation_id', widget.conversationId)
+            .ilike('body', '%$escaped%')
+            .order('created_at', ascending: false)
+            .limit(50);
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Résultats'),
+            content: SizedBox(
+              width: 400,
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  if (hits.isEmpty) const Text('Aucun résultat'),
+                  for (final hit in hits)
+                    ListTile(
+                      title: Text(hit['body'].toString()),
+                      subtitle: Text(hit['created_at'].toString()),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Fermer'),
+              ),
+            ],
+          ),
+        );
+      }
+      if (mounted && action != 'search') {
+        showMsg(context, 'Action enregistrée.');
+      }
+    } catch (_) {
+      if (mounted) {
+        showMsg(
+          context,
+          'Action impossible. Vérifiez la connexion.',
+          isError: true,
+        );
+      }
+    }
+  }
 
   Future<void> _flushOutbox() async {
     if (_flushingOutbox || !mounted) return;
@@ -494,6 +685,18 @@ class _ChatPageState extends State<ChatPage> {
       appBar: AppBar(
         titleSpacing: 0,
         actions: [
+          PopupMenuButton<String>(
+            onSelected: _safetyAction,
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'search', child: Text('Rechercher')),
+              if (!widget.isGroup && widget.counterpartId != null)
+                const PopupMenuItem(
+                  value: 'block',
+                  child: Text('Bloquer ou débloquer'),
+                ),
+              const PopupMenuItem(value: 'report', child: Text('Signaler')),
+            ],
+          ),
           IconButton(
             tooltip: 'Fichiers partagés',
             icon: const Icon(Icons.folder_open_outlined),
@@ -505,7 +708,8 @@ class _ChatPageState extends State<ChatPage> {
             CircleAvatar(
               radius: 18,
               backgroundColor: const Color(0xFF087F70),
-              backgroundImage: !widget.isGroup &&
+              backgroundImage:
+                  !widget.isGroup &&
                       widget.counterpartId != null &&
                       _avatars[widget.counterpartId] != null
                   ? NetworkImage(_avatars[widget.counterpartId]!)
@@ -513,16 +717,16 @@ class _ChatPageState extends State<ChatPage> {
               child: widget.isGroup
                   ? const Text(appEmoji, style: TextStyle(fontSize: 18))
                   : widget.counterpartId == null ||
-                          _avatars[widget.counterpartId] == null
-                      ? Text(
-                          initialsFor(widget.title),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        )
-                      : null,
+                        _avatars[widget.counterpartId] == null
+                  ? Text(
+                      initialsFor(widget.title),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    )
+                  : null,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -547,7 +751,10 @@ class _ChatPageState extends State<ChatPage> {
                       _profileStatusFor(widget.counterpartId!),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, color: Colors.white70),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.white70,
+                      ),
                     ),
                 ],
               ),
@@ -595,9 +802,20 @@ class _ChatPageState extends State<ChatPage> {
                     horizontal: 12,
                     vertical: 10,
                   ),
-                  itemCount: rows.length,
+                  itemCount: rows.length + (_hasOlder ? 1 : 0),
                   itemBuilder: (context, index) {
-                    final m = rows[index];
+                    if (_hasOlder && index == 0) {
+                      return TextButton(
+                        onPressed: _loadingOlder ? null : _loadOlder,
+                        child: Text(
+                          _loadingOlder
+                              ? 'Chargement…'
+                              : 'Charger les messages précédents',
+                        ),
+                      );
+                    }
+                    final rowIndex = index - (_hasOlder ? 1 : 0);
+                    final m = rows[rowIndex];
                     final senderId = m['sender_id']?.toString() ?? '';
                     final mine = senderId == _myId;
                     final time = DateTime.tryParse(
@@ -606,11 +824,11 @@ class _ChatPageState extends State<ChatPage> {
 
                     bool showDateHeader = false;
                     if (time != null) {
-                      if (index == 0) {
+                      if (rowIndex == 0) {
                         showDateHeader = true;
                       } else {
                         final prevTime = DateTime.tryParse(
-                          rows[index - 1]['created_at']?.toString() ?? '',
+                          rows[rowIndex - 1]['created_at']?.toString() ?? '',
                         )?.toLocal();
                         if (prevTime == null ||
                             prevTime.year != time.year ||
@@ -690,7 +908,9 @@ class _ChatPageState extends State<ChatPage> {
                                     children: [
                                       CircleAvatar(
                                         radius: 11,
-                                        backgroundColor: const Color(0xFF087F70),
+                                        backgroundColor: const Color(
+                                          0xFF087F70,
+                                        ),
                                         backgroundImage: senderAvatar == null
                                             ? null
                                             : NetworkImage(senderAvatar),
@@ -708,7 +928,8 @@ class _ChatPageState extends State<ChatPage> {
                                       const SizedBox(width: 6),
                                       Flexible(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               senderName,

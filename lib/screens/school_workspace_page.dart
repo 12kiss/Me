@@ -1,0 +1,1297 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:pdf/widgets.dart' as pdf;
+import 'package:url_launcher/url_launcher.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config/supabase_config.dart';
+import '../services/language_service.dart';
+import 'school_chat_page.dart';
+import 'platform_console_page.dart';
+import 'security_page.dart';
+
+typedef SchoolRow = Map<String, dynamic>;
+
+String _id(SchoolRow row) => row['id'].toString();
+String _label(SchoolRow row) =>
+    (row['name'] ?? row['title'] ?? row['display_name'] ?? row['id'])
+        .toString();
+
+class _Field {
+  const _Field(
+    this.key,
+    this.label, {
+    this.options,
+    this.optional = false,
+    this.initial = '',
+  });
+  final String key;
+  final String label;
+  final Map<String, String>? options;
+  final bool optional;
+  final String initial;
+}
+
+Future<Map<String, String>?> _form(
+  BuildContext context,
+  String title,
+  List<_Field> fields,
+) {
+  return showDialog<Map<String, String>>(
+    context: context,
+    builder: (_) => _SchoolForm(title: title, fields: fields),
+  );
+}
+
+class _SchoolForm extends StatefulWidget {
+  const _SchoolForm({required this.title, required this.fields});
+  final String title;
+  final List<_Field> fields;
+  @override
+  State<_SchoolForm> createState() => _SchoolFormState();
+}
+
+class _SchoolFormState extends State<_SchoolForm> {
+  final _formKey = GlobalKey<FormState>();
+  final _values = <String, String>{};
+  final _controllers = <String, TextEditingController>{};
+  @override
+  void initState() {
+    super.initState();
+    for (final field in widget.fields) {
+      _values[field.key] = field.initial;
+      if (field.options == null) {
+        _controllers[field.key] = TextEditingController(text: field.initial);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(translate(context, widget.title)),
+    content: SizedBox(
+      width: 420,
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final field in widget.fields)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: field.options == null
+                      ? TextFormField(
+                          controller: _controllers[field.key],
+                          decoration: InputDecoration(
+                            labelText: translate(context, field.label),
+                            border: const OutlineInputBorder(),
+                          ),
+                          validator: (value) =>
+                              !field.optional &&
+                                  (value == null || value.trim().isEmpty)
+                              ? 'Champ obligatoire'
+                              : null,
+                        )
+                      : DropdownButtonFormField<String>(
+                          initialValue:
+                              field.options!.containsKey(field.initial)
+                              ? field.initial
+                              : null,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: translate(context, field.label),
+                            border: const OutlineInputBorder(),
+                          ),
+                          items: [
+                            if (field.optional)
+                              const DropdownMenuItem(
+                                value: '',
+                                child: Text('Aucun'),
+                              ),
+                            for (final entry in field.options!.entries)
+                              DropdownMenuItem(
+                                value: entry.key,
+                                child: Text(
+                                  translate(context, entry.value),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) =>
+                              _values[field.key] = value ?? '',
+                          validator: (value) =>
+                              !field.optional &&
+                                  (value == null || value.isEmpty)
+                              ? 'Choisissez une valeur'
+                              : null,
+                        ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(translate(context, 'Annuler')),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (!_formKey.currentState!.validate()) return;
+          for (final entry in _controllers.entries) {
+            _values[entry.key] = entry.value.text.trim();
+          }
+          Navigator.pop(context, Map<String, String>.from(_values));
+        },
+        child: Text(translate(context, 'Valider')),
+      ),
+    ],
+  );
+}
+
+class SchoolWorkspacePage extends StatefulWidget {
+  const SchoolWorkspacePage({super.key});
+  @override
+  State<SchoolWorkspacePage> createState() => _SchoolWorkspacePageState();
+}
+
+class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
+  bool _loading = true;
+  bool _platform = false;
+  String? _error;
+  String? _school;
+  String _search = '';
+  List<SchoolRow> _schools = [], _memberships = [], _requests = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final uid = supabase.auth.currentUser!.id;
+      final results = await Future.wait<dynamic>(
+        [
+          () async => await supabase.from('schools').select().order('name'),
+          () async => await supabase
+              .from('school_memberships')
+              .select()
+              .eq('user_id', uid),
+          () async => await supabase
+              .from('school_membership_requests')
+              .select()
+              .eq('user_id', uid),
+          () async => await supabase.rpc('colombe_platform_status'),
+        ].map((call) => call()),
+      );
+      if (!mounted) return;
+      setState(() {
+        _schools = List<SchoolRow>.from(results[0] as List);
+        _memberships = List<SchoolRow>.from(results[1] as List);
+        _requests = List<SchoolRow>.from(results[2] as List);
+        _platform = results[3] == true;
+        if (!_memberships.any((m) => m['school_id'] == _school)) {
+          _school = _memberships.isEmpty
+              ? null
+              : _memberships.first['school_id'].toString();
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Espace scolaire indisponible. Vérifiez la migration et la connexion.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _run(Future<dynamic> Function() action) async {
+    try {
+      await action();
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Action impossible : $e')));
+      }
+    }
+  }
+
+  Future<void> _createSchool() async {
+    final data = await _form(context, 'Créer un établissement', const [
+      _Field('country', 'Code pays ISO (ex. CD)'),
+      _Field('countryName', 'Nom du pays'),
+      _Field('name', 'Nom de l’établissement'),
+      _Field('address', 'Adresse', optional: true),
+      _Field('timezone', 'Fuseau horaire', initial: 'UTC'),
+      _Field('admin', 'UUID du premier administrateur'),
+    ]);
+    if (data == null) return;
+    await _run(
+      () => supabase.rpc(
+        'colombe_create_school',
+        params: {
+          'p_country': data['country'],
+          'p_country_name': data['countryName'],
+          'p_name': data['name'],
+          'p_address': data['address'],
+          'p_timezone': data['timezone'],
+          'p_admin': data['admin'],
+        },
+      ),
+    );
+  }
+
+  Future<void> _createPlan() async {
+    final data = await _form(context, 'Créer un tarif approuvé', const [
+      _Field('name', 'Nom du plan'),
+      _Field('currency', 'Devise ISO'),
+      _Field('amount', 'Montant en unités mineures'),
+      _Field('days', 'Durée en jours'),
+    ]);
+    if (data == null) return;
+    await _run(
+      () => supabase.rpc(
+        'colombe_configure_plan',
+        params: {
+          'p_name': data['name'],
+          'p_currency': data['currency'],
+          'p_amount': int.parse(data['amount']!),
+          'p_days': int.parse(data['days']!),
+          'p_enabled': true,
+        },
+      ),
+    );
+  }
+
+  Future<void> _subscription(String school) async {
+    final plans = List<SchoolRow>.from(
+      await supabase.from('school_plans').select().eq('enabled', true),
+    );
+    if (!mounted) return;
+    final data = await _form(context, 'Gérer l’abonnement', [
+      _Field(
+        'plan',
+        'Plan',
+        options: {for (final p in plans) _id(p): _label(p)},
+        optional: true,
+      ),
+      const _Field(
+        'status',
+        'État',
+        options: {
+          'pending': 'En attente',
+          'trial': 'Essai',
+          'active': 'Actif',
+          'expired': 'Expiré',
+        },
+      ),
+      const _Field(
+        'until',
+        'Fin ISO 8601 (ex. 2027-01-31T23:59:00Z)',
+        optional: true,
+      ),
+    ]);
+    if (data == null) return;
+    await _run(
+      () => supabase.rpc(
+        'colombe_set_subscription',
+        params: {
+          'p_school': school,
+          'p_plan': data['plan']!.isEmpty ? null : data['plan'],
+          'p_status': data['status'],
+          'p_until': data['until']!.isEmpty ? null : data['until'],
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final schoolsById = {for (final s in _schools) _id(s): s};
+    final active = _memberships
+        .where((m) => m['school_id'] == _school)
+        .firstOrNull;
+    final matches = _schools.where(
+      (s) => ('${_label(s)} ${s['country_code']}').toLowerCase().contains(
+        _search.toLowerCase(),
+      ),
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Établissements'),
+        actions: [
+          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(child: Text(_error!))
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (_platform || _memberships.any((m) => m['role'] == 'admin'))
+                  OutlinedButton(
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const SecurityPage()),
+                      );
+                      if (mounted) await _load();
+                    },
+                    child: const Text('Sécurité administrateur'),
+                  ),
+                if (_memberships.isNotEmpty) ...[
+                  Text(
+                    'Établissement actif',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  DropdownButtonFormField<String>(
+                    initialValue: _school,
+                    isExpanded: true,
+                    items: [
+                      for (final m in _memberships)
+                        DropdownMenuItem(
+                          value: m['school_id'].toString(),
+                          child: Text(_label(schoolsById[m['school_id']] ?? m)),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() => _school = value),
+                  ),
+                  FilledButton.icon(
+                    onPressed: active == null
+                        ? null
+                        : () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => SchoolConsolePage(
+                                  school: _school!,
+                                  role: active['role'].toString(),
+                                  name: _label(schoolsById[_school] ?? active),
+                                ),
+                              ),
+                            );
+                            if (mounted) await _load();
+                          },
+                    icon: const Icon(Icons.school_outlined),
+                    label: const Text('Ouvrir mon espace'),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                if (_platform) ...[
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton(
+                        onPressed: _createSchool,
+                        child: const Text('Créer un établissement'),
+                      ),
+                      OutlinedButton(
+                        onPressed: _createPlan,
+                        child: const Text('Créer un tarif'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PlatformConsolePage(),
+                          ),
+                        ),
+                        child: const Text('Console COLOMBE'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                Text(
+                  'Rechercher un établissement',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                TextField(
+                  decoration: const InputDecoration(
+                    hintText: 'Nom ou code pays',
+                  ),
+                  onChanged: (v) => setState(() => _search = v),
+                ),
+                for (final s in matches)
+                  ListTile(
+                    title: Text(_label(s)),
+                    subtitle: Text(s['country_code'].toString()),
+                    trailing: _platform
+                        ? IconButton(
+                            tooltip: 'Abonnement',
+                            onPressed: () => _subscription(_id(s)),
+                            icon: const Icon(Icons.receipt_long),
+                          )
+                        : null,
+                    onTap: () async {
+                      final membership = _memberships.any(
+                        (m) => m['school_id'] == _id(s),
+                      );
+                      final request = _requests
+                          .where((r) => r['school_id'] == _id(s))
+                          .firstOrNull;
+                      if (membership || request != null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              membership
+                                  ? 'Adhésion validée'
+                                  : 'Demande : ${request!['status']}',
+                            ),
+                          ),
+                        );
+                      } else {
+                        final classes = List<SchoolRow>.from(
+                          await supabase.rpc(
+                            'colombe_directory_classes',
+                            params: {'p_school': _id(s)},
+                          ),
+                        );
+                        if (!context.mounted) return;
+                        final data = await _form(
+                          context,
+                          'Demander une adhésion',
+                          [
+                            _Field(
+                              'class',
+                              'Classe souhaitée',
+                              options: {
+                                for (final c in classes) _id(c): _label(c),
+                              },
+                              optional: true,
+                            ),
+                          ],
+                        );
+                        if (data != null) {
+                          await _run(
+                            () => supabase.rpc(
+                              'colombe_request_school',
+                              params: {
+                                'p_school': _id(s),
+                                'p_class': data['class']!.isEmpty
+                                    ? null
+                                    : data['class'],
+                              },
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                if (_schools.isEmpty)
+                  const Text('Aucun établissement enregistré pour le moment.'),
+              ],
+            ),
+    );
+  }
+}
+
+class SchoolConsolePage extends StatefulWidget {
+  const SchoolConsolePage({
+    super.key,
+    required this.school,
+    required this.role,
+    required this.name,
+  });
+  final String school, role, name;
+  @override
+  State<SchoolConsolePage> createState() => _SchoolConsolePageState();
+}
+
+class _SchoolConsolePageState extends State<SchoolConsolePage> {
+  final _data = <String, List<SchoolRow>>{};
+  final _names = <String, String>{};
+  bool _loading = true;
+  String? _error;
+  bool get _admin => widget.role == 'admin';
+  bool get _teacher => widget.role == 'teacher';
+  String get _school => widget.school;
+  List<SchoolRow> rows(String table) => _data[table] ?? [];
+  Map<String, String> options(String table) => {
+    for (final r in rows(table)) _id(r): _label(r),
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final tables = [
+        'school_years',
+        'school_terms',
+        'school_classes',
+        'school_subjects',
+        'school_items',
+        'school_submissions',
+        'school_notifications',
+        'school_attendance',
+        'school_report_cards',
+        'school_enrollments',
+        if (_admin) ...[
+          'school_memberships',
+          'school_membership_requests',
+          'school_teacher_assignments',
+          'school_payments',
+          'school_subscriptions',
+        ],
+      ];
+      final result = await Future.wait([
+        for (final table in tables)
+          supabase.from(table).select().eq('school_id', _school),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _data.clear();
+        for (var i = 0; i < tables.length; i++) {
+          _data[tables[i]] = List<SchoolRow>.from(result[i]);
+        }
+      });
+      final ids = <String>{
+        for (final r in rows('school_enrollments')) r['user_id'].toString(),
+        for (final r in rows('school_memberships')) r['user_id'].toString(),
+        for (final r in rows('school_membership_requests'))
+          r['user_id'].toString(),
+      };
+      if (ids.isNotEmpty) {
+        final profiles = await supabase
+            .from('profiles')
+            .select('id,display_name')
+            .inFilter('id', ids.toList());
+        if (mounted) {
+          setState(() {
+            _names
+              ..clear()
+              ..addEntries(
+                profiles.map(
+                  (p) => MapEntry(
+                    p['id'].toString(),
+                    p['display_name'].toString(),
+                  ),
+                ),
+              );
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Chargement impossible : $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _run(Future<dynamic> Function() action) async {
+    try {
+      await action();
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Action impossible : $e')));
+      }
+    }
+  }
+
+  Future<void> _insert(
+    String table,
+    String title,
+    List<_Field> fields, {
+    SchoolRow extra = const {},
+  }) async {
+    final data = await _form(context, title, fields);
+    if (data == null) return;
+    await _run(() async {
+      final values = <String, dynamic>{'school_id': _school, ...extra};
+      for (final entry in data.entries) {
+        values[entry.key] = entry.value.isEmpty ? null : entry.value;
+      }
+      if (values['max_points'] != null) {
+        values['max_points'] = num.parse(values['max_points'].toString());
+      }
+      await supabase.from(table).insert(values);
+    });
+  }
+
+  Future<void> _item() async {
+    final data = await _form(context, 'Publier ou préparer un contenu', [
+      const _Field(
+        'kind',
+        'Type',
+        options: {
+          'lesson': 'Leçon',
+          'assignment': 'Devoir',
+          'resource': 'Ressource',
+          'announcement': 'Annonce',
+          'timetable': 'Horaire',
+        },
+      ),
+      const _Field('title', 'Titre'),
+      const _Field('body', 'Contenu', optional: true),
+      _Field(
+        'class_id',
+        'Classe',
+        options: options('school_classes'),
+        optional: _admin,
+      ),
+      _Field(
+        'subject_id',
+        'Matière',
+        options: options('school_subjects'),
+        optional: _admin,
+      ),
+      const _Field('resource_url', 'Lien HTTPS ou document', optional: true),
+      const _Field('starts_at', 'Début ISO 8601', optional: true),
+      const _Field('due_at', 'Échéance ISO 8601', optional: true),
+      const _Field('max_points', 'Barème du devoir', optional: true),
+      const _Field(
+        'published',
+        'Publication',
+        options: {'false': 'Brouillon', 'true': 'Publié'},
+        initial: 'false',
+      ),
+    ]);
+    if (data == null) return;
+    await _run(() async {
+      final values = <String, dynamic>{
+        'school_id': _school,
+        'created_by': supabase.auth.currentUser!.id,
+      };
+      for (final entry in data.entries) {
+        if (entry.key == 'published') {
+          values[entry.key] = entry.value == 'true';
+        } else if (entry.key == 'max_points') {
+          values[entry.key] = entry.value.isEmpty
+              ? null
+              : num.parse(entry.value);
+        } else if (entry.value.isNotEmpty) {
+          values[entry.key] = entry.value;
+        }
+      }
+      await supabase.from('school_items').insert(values);
+    });
+  }
+
+  Future<void> _review(SchoolRow request) async {
+    final data = await _form(context, 'Examiner la demande', const [
+      _Field(
+        'decision',
+        'Décision',
+        options: {'accept': 'Accepter', 'refuse': 'Refuser'},
+      ),
+      _Field(
+        'role',
+        'Rôle si accepté',
+        options: {
+          'student': 'Élève',
+          'teacher': 'Enseignant',
+          'admin': 'Administrateur',
+        },
+        initial: 'student',
+      ),
+    ]);
+    if (data == null) return;
+    await _run(
+      () => supabase.rpc(
+        'colombe_review_request',
+        params: {
+          'p_request': _id(request),
+          'p_accept': data['decision'] == 'accept',
+          'p_role': data['role'],
+        },
+      ),
+    );
+  }
+
+  Future<void> _attachFile(SchoolRow item) async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: [
+        'pdf',
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'mp4',
+        'docx',
+        'pptx',
+      ],
+    );
+    if (files.isEmpty || !mounted) return;
+    final file = files.single;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    await _run(() async {
+      if (bytes.lengthInBytes > 26214400) {
+        throw Exception('Taille maximale de 25 Mo.');
+      }
+      final types = {
+        'pdf': 'application/pdf',
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg',
+        'png': 'image/png',
+        'webp': 'image/webp',
+        'mp4': 'video/mp4',
+        'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      };
+      final mime = types[file.extension?.toLowerCase()];
+      if (mime == null) throw Exception('Format non pris en charge.');
+      final safeName = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final path =
+          '$_school/${_id(item)}/${supabase.auth.currentUser!.id}/${DateTime.now().microsecondsSinceEpoch}_$safeName';
+      final bucket = supabase.storage.from('school-files');
+      await bucket.uploadBinary(
+        path,
+        bytes,
+        fileOptions: FileOptions(contentType: mime),
+      );
+      try {
+        await supabase
+            .from('school_items')
+            .update({'object_path': path})
+            .eq('id', _id(item))
+            .select()
+            .single();
+      } catch (_) {
+        await bucket.remove([path]);
+        rethrow;
+      }
+    });
+  }
+
+  Future<void> _downloadFile(String path) async {
+    await _run(() async {
+      final bytes = await supabase.storage.from('school-files').download(path);
+      await FilePicker.saveFile(fileName: path.split('/').last, bytes: bytes);
+    });
+  }
+
+  Future<void> _openItem(SchoolRow item) async {
+    if (!mounted) return;
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_label(item)),
+        content: SingleChildScrollView(
+          child: Text(
+            (item['body'] ?? '').toString() +
+                (item['resource_url'] == null
+                    ? ''
+                    : '\n${item['resource_url']}'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Fermer'),
+          ),
+          if (item['object_path'] != null)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'download'),
+              child: const Text('Télécharger le fichier'),
+            ),
+          if (_admin || _teacher)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'attach'),
+              child: const Text('Joindre un fichier'),
+            ),
+          if (_admin || _teacher)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'edit'),
+              child: const Text('Modifier'),
+            ),
+          if (widget.role == 'student' && item['kind'] == 'assignment')
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'submit'),
+              child: const Text('Répondre'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'attach') return _attachFile(item);
+    if (action == 'download') {
+      return _downloadFile(item['object_path'] as String);
+    }
+    if (action == 'edit') {
+      final data = await _form(context, 'Modifier le contenu', [
+        _Field('title', 'Titre', initial: _label(item)),
+        _Field(
+          'body',
+          'Contenu',
+          optional: true,
+          initial: (item['body'] ?? '').toString(),
+        ),
+        _Field(
+          'resource_url',
+          'Lien HTTPS',
+          optional: true,
+          initial: (item['resource_url'] ?? '').toString(),
+        ),
+        _Field(
+          'published',
+          'Publication',
+          options: const {'false': 'Brouillon', 'true': 'Publié'},
+          initial: item['published'].toString(),
+        ),
+      ]);
+      if (data != null) {
+        await _run(
+          () => supabase
+              .from('school_items')
+              .update({
+                'title': data['title'],
+                'body': data['body'],
+                'resource_url': data['resource_url']!.isEmpty
+                    ? null
+                    : data['resource_url'],
+                'published': data['published'] == 'true',
+                'updated_at': DateTime.now().toUtc().toIso8601String(),
+              })
+              .eq('id', _id(item))
+              .select()
+              .single(),
+        );
+      }
+      return;
+    }
+    if (action != 'submit') return;
+    final data = await _form(context, 'Réponse au devoir', const [
+      _Field('answer', 'Réponse'),
+    ]);
+    if (data == null) return;
+    final existing = rows('school_submissions')
+        .where(
+          (r) =>
+              r['item_id'] == _id(item) &&
+              r['student_id'] == supabase.auth.currentUser!.id,
+        )
+        .firstOrNull;
+    await _run(() async {
+      if (existing != null) {
+        await supabase
+            .from('school_submissions')
+            .update({'answer': data['answer']})
+            .eq('id', _id(existing))
+            .select()
+            .single();
+      } else {
+        await supabase.from('school_submissions').insert({
+          'school_id': _school,
+          'item_id': _id(item),
+          'student_id': supabase.auth.currentUser!.id,
+          'answer': data['answer'],
+        });
+      }
+    });
+  }
+
+  Future<void> _grade(SchoolRow submission) async {
+    final data = await _form(context, 'Corriger la remise', const [
+      _Field('score', 'Note'),
+      _Field('feedback', 'Commentaire', optional: true),
+    ]);
+    if (data == null) return;
+    await _run(
+      () => supabase.rpc(
+        'colombe_grade',
+        params: {
+          'p_submission': _id(submission),
+          'p_score': num.parse(data['score']!),
+          'p_feedback': data['feedback'],
+        },
+      ),
+    );
+  }
+
+  Future<void> _payment() async {
+    final plans = List<SchoolRow>.from(
+      await supabase.from('school_plans').select().eq('enabled', true),
+    );
+    if (!mounted) return;
+    final data = await _form(context, 'Demander une facture', [
+      _Field(
+        'plan',
+        'Plan',
+        options: {
+          for (final p in plans)
+            _id(
+              p,
+            ): '${_label(p)} · ${p['amount_minor']} ${p['currency']} (unités mineures)',
+        },
+      ),
+      const _Field(
+        'provider',
+        'Moyen',
+        options: {
+          'orange_money': 'Orange Money',
+          'airtel_money': 'Airtel Money',
+          'mpesa': 'M-Pesa',
+          'card': 'Carte',
+        },
+      ),
+    ]);
+    if (data == null) return;
+    await _run(() async {
+      final payment = await supabase.rpc(
+        'colombe_request_payment',
+        params: {
+          'p_school': _school,
+          'p_plan': data['plan'],
+          'p_provider': data['provider'],
+        },
+      );
+      try {
+        final result = await supabase.functions.invoke(
+          'colombe-payment-checkout',
+          body: {'payment_id': payment},
+        );
+        final url = Uri.tryParse(
+          (result.data as Map)['checkout_url'].toString(),
+        );
+        if (url != null && url.scheme == 'https') {
+          await launchUrl(url, mode: LaunchMode.externalApplication);
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Demande enregistrée. Le prestataire de test doit être configuré.',
+              ),
+            ),
+          );
+        }
+      }
+    });
+  }
+
+  Map<String, String> get _students => {
+    for (final r in rows('school_enrollments'))
+      r['user_id'].toString():
+          _names[r['user_id'].toString()] ?? r['user_id'].toString(),
+  };
+
+  Future<void> _attendance() =>
+      _insert('school_attendance', 'Enregistrer une présence', [
+        _Field('class_id', 'Classe', options: options('school_classes')),
+        _Field('student_id', 'Élève', options: _students),
+        const _Field('day', 'Date AAAA-MM-JJ'),
+        const _Field(
+          'status',
+          'Présence',
+          options: {'present': 'Présent', 'absent': 'Absent', 'late': 'Retard'},
+        ),
+        const _Field('justification', 'Justification', optional: true),
+      ]);
+
+  Future<void> _report() async {
+    final data = await _form(context, 'Valider et publier un bulletin', [
+      _Field('class', 'Classe', options: options('school_classes')),
+      _Field('student', 'Élève', options: _students),
+      _Field('term', 'Période', options: options('school_terms')),
+    ]);
+    if (data == null) return;
+    await _run(
+      () => supabase.rpc(
+        'colombe_publish_report',
+        params: {
+          'p_school': _school,
+          'p_class': data['class'],
+          'p_student': data['student'],
+          'p_term': data['term'],
+        },
+      ),
+    );
+  }
+
+  Future<void> _exportReport(SchoolRow report) async {
+    try {
+      final document = pdf.Document();
+      document.addPage(
+        pdf.Page(
+          build: (_) => pdf.Column(
+            crossAxisAlignment: pdf.CrossAxisAlignment.start,
+            children: [
+              pdf.Text('COLOMBE — ${widget.name}'),
+              pdf.SizedBox(height: 16),
+              pdf.Text('Bulletin · ${report['student_id']}'),
+              pdf.SizedBox(height: 12),
+              pdf.Text((report['summary'] ?? '').toString()),
+              pdf.Text('Validé le ${report['validated_at'] ?? ''}'),
+            ],
+          ),
+        ),
+      );
+      await FilePicker.saveFile(
+        fileName: 'bulletin-COLOMBE.pdf',
+        bytes: await document.save(),
+        mimeType: 'application/pdf',
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Export PDF impossible.')));
+      }
+    }
+  }
+
+  void _openClassChat(SchoolRow row) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SchoolChatPage(
+          school: _school,
+          classId: _id(row),
+          title: _label(row),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _notification(SchoolRow row) async {
+    await _run(() async {
+      await supabase
+          .from('school_notifications')
+          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('id', _id(row));
+    });
+    final item = rows('school_items')
+        .where((r) => r['id'] == row['item_id'])
+        .firstOrNull;
+    if (item != null && mounted) await _openItem(item);
+  }
+
+  Widget _section(
+    String title,
+    List<SchoolRow> data, {
+    VoidCallback? add,
+    void Function(SchoolRow)? tap,
+    String Function(SchoolRow)? label,
+  }) => ExpansionTile(
+    title: Text('$title (${data.length})'),
+    trailing: add == null
+        ? null
+        : IconButton(
+            tooltip: 'Ajouter',
+            onPressed: add,
+            icon: const Icon(Icons.add),
+          ),
+    children: [
+      if (data.isEmpty) const ListTile(title: Text('Aucun élément')),
+      for (final row in data)
+        ListTile(
+          title: Text(label?.call(row) ?? _label(row)),
+          onTap: tap == null ? null : () => tap(row),
+        ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(widget.name),
+      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+    ),
+    body: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _error != null
+        ? Center(child: Text(_error!))
+        : ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              Text(
+                'Rôle · ${widget.role}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              _section(
+                'Notifications',
+                rows('school_notifications'),
+                tap: _notification,
+                label: (r) => r['read_at'] == null
+                    ? 'Nouvelle publication'
+                    : 'Publication lue',
+              ),
+              _section(
+                'Discussion de classe',
+                rows('school_classes'),
+                tap: _openClassChat,
+              ),
+              _section(
+                'Cours, devoirs et annonces',
+                rows('school_items'),
+                add: _admin || _teacher ? _item : null,
+                tap: _openItem,
+                label: (r) =>
+                    '${_label(r)} · ${r['published'] == true ? 'Publié' : 'Brouillon'}',
+              ),
+              _section(
+                'Remises',
+                rows('school_submissions'),
+                tap: _admin || _teacher ? _grade : null,
+                label: (r) =>
+                    (r['answer'] ?? '').toString() +
+                    (r['score'] == null ? '' : ' · ${r['score']}'),
+              ),
+              _section(
+                'Bulletins',
+                rows('school_report_cards'),
+                add: _admin ? _report : null,
+                tap: _exportReport,
+                label: (r) => (r['summary'] ?? '').toString(),
+              ),
+              _section(
+                'Présences',
+                rows('school_attendance'),
+                add: _admin || _teacher ? _attendance : null,
+                label: (r) => '${r['day']} · ${r['status']}',
+              ),
+              if (_admin) ...[
+                _section(
+                  'Demandes',
+                  rows('school_membership_requests'),
+                  tap: _review,
+                  label: (r) =>
+                      '${_names[r['user_id'].toString()] ?? r['user_id'].toString()} · ${r['status']}',
+                ),
+                _section(
+                  'Années',
+                  rows('school_years'),
+                  add: () => _insert('school_years', 'Année', const [
+                    _Field('name', 'Nom'),
+                    _Field('starts_on', 'Début AAAA-MM-JJ'),
+                    _Field('ends_on', 'Fin AAAA-MM-JJ'),
+                  ]),
+                ),
+                _section(
+                  'Périodes',
+                  rows('school_terms'),
+                  add: () => _insert('school_terms', 'Période', [
+                    _Field(
+                      'year_id',
+                      'Année',
+                      options: options('school_years'),
+                    ),
+                    const _Field('name', 'Nom'),
+                    const _Field('starts_on', 'Début AAAA-MM-JJ'),
+                    const _Field('ends_on', 'Fin AAAA-MM-JJ'),
+                  ]),
+                ),
+                _section(
+                  'Classes',
+                  rows('school_classes'),
+                  add: () => _insert('school_classes', 'Classe', [
+                    _Field(
+                      'year_id',
+                      'Année',
+                      options: options('school_years'),
+                    ),
+                    const _Field('name', 'Nom'),
+                  ]),
+                ),
+                _section(
+                  'Matières',
+                  rows('school_subjects'),
+                  add: () => _insert('school_subjects', 'Matière', const [
+                    _Field('name', 'Nom'),
+                  ]),
+                ),
+                _section(
+                  'Membres',
+                  rows('school_memberships'),
+                  label: (r) => '${r['user_id']} · ${r['role']}',
+                ),
+                _section(
+                  'Inscriptions en classe',
+                  rows('school_enrollments'),
+                  label: (r) => '${r['user_id']} · ${r['class_id']}',
+                  add: () => _insert('school_enrollments', 'Inscription', [
+                    _Field(
+                      'class_id',
+                      'Classe',
+                      options: options('school_classes'),
+                    ),
+                    _Field(
+                      'user_id',
+                      'Élève',
+                      options: {
+                        for (final r in rows('school_memberships'))
+                          if (r['role'] == 'student')
+                            r['user_id'].toString(): r['user_id'].toString(),
+                      },
+                    ),
+                  ]),
+                ),
+                _section(
+                  'Affectations',
+                  rows('school_teacher_assignments'),
+                  label: (r) => '${r['user_id']} · ${r['class_id']}',
+                  add: () => _insert(
+                    'school_teacher_assignments',
+                    'Affectation',
+                    [
+                      _Field(
+                        'class_id',
+                        'Classe',
+                        options: options('school_classes'),
+                      ),
+                      _Field(
+                        'subject_id',
+                        'Matière',
+                        options: options('school_subjects'),
+                      ),
+                      _Field(
+                        'user_id',
+                        'Enseignant',
+                        options: {
+                          for (final r in rows('school_memberships'))
+                            if (r['role'] == 'teacher')
+                              r['user_id'].toString(): r['user_id'].toString(),
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                _section(
+                  'Paiements',
+                  rows('school_payments'),
+                  add: _payment,
+                  label: (r) => '${r['provider']} · ${r['status']}',
+                ),
+              ],
+            ],
+          ),
+  );
+}

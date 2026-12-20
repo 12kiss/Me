@@ -32,3 +32,31 @@
 .role-card p { margin:0; color:var(--muted); font-size:.9rem; line-height:1.6; }
 .feature-note { max-width:980px; margin:20px auto 0; color:var(--muted); text-align:center; font-size:.82rem; line-height:1.55; }
 @media(max-width:800px) { .role-grid { grid-template-columns:1fr; } .roles-panel { padding:24px; } }
+
+/* Les trois palettes partagent la même structure et le logo COLOMBE. */
+:root, :root[data-theme="midnight"] {
+  --navy:#14234f; --blue:#4055c8; --gold:#ffcf52; --ink:#17264b;
+  --muted:#53617c; --surface:#f3f5ff; --line:#d8def2;
+  --hero-start:#14234f; --hero-end:#5441b5;
+}
+:root[data-theme="academy"] {
+  --navy:#174681; --blue:#1755a6; --gold:#b8d8ff; --ink:#17314f;
+  --muted:#53657c; --surface:#f7faff; --line:#d8e5f5;
+  --hero-start:#174681; --hero-end:#2877c8;
+}
+:root[data-theme="community"] {
+  --navy:#103c46; --blue:#00796f; --gold:#f3b65a; --ink:#163b40;
+  --muted:#506b6d; --surface:#f1f9f6; --line:#cde6de;
+  --hero-start:#103c46; --hero-end:#00796f;
+}
+.hero { background:radial-gradient(circle at 75% 48%,#ffffff24 0,transparent 32%),linear-gradient(118deg,var(--hero-start),var(--hero-end)); }
+.closing { background:linear-gradient(110deg,var(--hero-start),var(--hero-end)); }
+.feature-icon,.role-tag { color:var(--navy); background:var(--surface); }
+.roles-panel { background:var(--surface); }
+.theme-control { display:flex; align-items:center; gap:6px; color:var(--navy); }
+.theme-control select { color:var(--navy); background:white; border:1px solid var(--line); border-radius:9px; padding:6px; font:inherit; }
+:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
+@media(max-width:800px) {
+  .site-header { height:auto; min-height:66px; flex-wrap:wrap; gap:10px; padding-block:10px; }
+  nav { flex-wrap:wrap; gap:12px; }
+}
