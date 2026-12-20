@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../services/language_service.dart';
 import 'school_chat_page.dart';
+import 'platform_console_page.dart';
+import 'security_page.dart';
 
 typedef SchoolRow = Map<String, dynamic>;
 
@@ -349,6 +351,17 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (_platform || _memberships.any((m) => m['role'] == 'admin'))
+                  OutlinedButton(
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const SecurityPage()),
+                      );
+                      if (mounted) await _load();
+                    },
+                    child: const Text('Sécurité administrateur'),
+                  ),
                 if (_memberships.isNotEmpty) ...[
                   Text(
                     'Établissement actif',
@@ -398,6 +411,15 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                       OutlinedButton(
                         onPressed: _createPlan,
                         child: const Text('Créer un tarif'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PlatformConsolePage(),
+                          ),
+                        ),
+                        child: const Text('Console COLOMBE'),
                       ),
                     ],
                   ),

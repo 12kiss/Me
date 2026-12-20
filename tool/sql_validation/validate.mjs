@@ -37,6 +37,7 @@ if (!migrations.length) migrations.push(
   new URL('../../backend/migrations/20261220_profile_photo_fix.sql', import.meta.url),
   new URL('../../backend/migrations/20261220_message_safety.sql', import.meta.url),
   new URL('../../backend/migrations/20261220_school_files.sql', import.meta.url),
+  new URL('../../backend/migrations/20261220_platform_console.sql', import.meta.url),
 );
 for (const path of migrations) {
   await db.exec(await readFile(path, 'utf8'));
@@ -50,12 +51,16 @@ await db.query('insert into private.colombe_platform_admins(user_id) values ($1)
 const login = async id => {
   await db.exec('reset role');
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);
+  await db.exec(`select set_config('request.jwt.claims','{"aal":"aal2"}',false)`);
   await db.exec('set role authenticated');
 };
 await login(ids[0]);
 const schoolA = (await db.query("select public.colombe_create_school('CD','RDC','École A','','UTC',$1) as id",[ids[1]])).rows[0].id;
 const schoolB = (await db.query("select public.colombe_create_school('CD','RDC','École B','','UTC',$1) as id",[ids[2]])).rows[0].id;
 await login(ids[1]);
+await db.exec(`select set_config('request.jwt.claims','{"aal":"aal1"}',false)`);
+await assert.rejects(() => db.query("insert into public.school_years(school_id,name,starts_on,ends_on) values ($1,'Denied','2027-01-01','2027-12-31')",[schoolA]));
+await db.exec(`select set_config('request.jwt.claims','{"aal":"aal2"}',false)`);
 await assert.rejects(() => db.query("select public.colombe_create_school('CD','RDC','Forbidden','','UTC',$1)",[ids[1]]));
 const year = (await db.query("insert into public.school_years(school_id,name,starts_on,ends_on) values ($1,'2027','2027-01-01','2027-12-31') returning id",[schoolA])).rows[0].id;
 await assert.rejects(() => db.query("insert into public.school_years(school_id,name,starts_on,ends_on) values ($1,'Forbidden','2027-01-01','2027-12-31')",[schoolB]));
@@ -116,5 +121,13 @@ await login(ids[3]);
 await db.query('delete from public.user_blocks where blocker_id=$1',[ids[3]]);
 await db.query("insert into public.messages(conversation_id,sender_id,body) values ($1,$2,'Bonjour')",[conversation,ids[3]]);
 await db.query("insert into public.message_reports(reporter_id,conversation_id,reason) values ($1,$2,'Signalement test')",[ids[3],conversation]);
+await assert.rejects(() => db.query('select public.colombe_platform_console()'));
+const reportId = (await db.query('select id from public.message_reports')).rows[0].id;
+await assert.rejects(() => db.query('select public.colombe_review_report($1)',[reportId]));
+await login(ids[0]);
+const consoleData = (await db.query('select public.colombe_platform_console() as data')).rows[0].data;
+assert.equal(consoleData.counts.pending_reports,1);
+await db.query('select public.colombe_review_report($1)',[reportId]);
+assert.equal((await db.query('select public.colombe_platform_console() as data')).rows[0].data.counts.pending_reports,0);
 console.log('Isolation, roles, photos, grading, sandbox payments and message safety passed');
 await db.close();

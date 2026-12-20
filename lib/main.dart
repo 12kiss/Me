@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/supabase_config.dart';
 import 'screens/feature_hub_page.dart';
 import 'screens/login_page.dart';
+import 'screens/security_page.dart';
 import 'services/language_service.dart';
 
 Future<void> main() async {
@@ -85,6 +86,13 @@ class _ColombeAppState extends State<ColombeApp> {
             ? _RecoveryPage(
                 onComplete: () => setState(() => _recovering = false),
               )
+            : supabase.auth.mfa.getAuthenticatorAssuranceLevel().currentLevel ==
+                      AuthenticatorAssuranceLevels.aal1 &&
+                  supabase.auth.mfa
+                          .getAuthenticatorAssuranceLevel()
+                          .nextLevel ==
+                      AuthenticatorAssuranceLevels.aal2
+            ? SecurityPage(onComplete: () => setState(() {}))
             : const FeatureHubPage(),
       ),
     );

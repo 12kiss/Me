@@ -11,7 +11,8 @@ Le prestataire, ses identifiants et la disponibilité d’Orange Money, Airtel M
 ## Validation restante
 
 - Tester les migrations et les règles RLS sur un véritable projet Supabase de test, avec deux écoles et des comptes distincts.
-- Compléter la console globale des incidents et signalements, l’authentification renforcée des administrateurs, les procédures de confidentialité et les exports/suppressions de comptes.
+- Valider la double authentification TOTP sur Supabase de test. Les actions administratives exigent le niveau de session aal2.
+- Compléter la gestion des incidents et des comptes dans la console globale, les procédures de confidentialité et les exports/suppressions de comptes.
 - Compléter les traductions des écrans et vérifier les formats locaux et l’accessibilité.
 - Vérifier les parcours de fichiers scolaires, les notifications sur appareil, les paiements avec le prestataire et la restauration.
 - Mesurer la charge, la latence, le stockage et les quotas pour l’objectif de 1 000 utilisateurs. Cette capacité reste à valider.

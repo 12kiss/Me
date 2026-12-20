@@ -244,13 +244,20 @@ create trigger check_enrollment_role before insert or update on public.school_en
 create trigger check_teacher_role before insert or update on public.school_teacher_assignments
   for each row execute function private.check_school_membership_role();
 
+create function private.admin_aal2() returns boolean language sql stable
+set search_path = '' as $$
+  select coalesce((nullif(current_setting('request.jwt.claims',true),'')::jsonb ->> 'aal') = 'aal2',false)
+$$;
+revoke all on function private.admin_aal2() from public, anon;
+grant execute on function private.admin_aal2() to authenticated;
 create function private.is_platform_admin() returns boolean language sql stable security definer
 set search_path = '' as $$
-  select exists(select 1 from private.colombe_platform_admins where user_id = (select auth.uid()))
+  select private.admin_aal2() and exists(select 1 from private.colombe_platform_admins where user_id = (select auth.uid()))
 $$;
 create function private.school_role(s uuid, roles text[]) returns boolean language sql stable security definer
 set search_path = '' as $$
-  select exists(select 1 from public.school_memberships where school_id=s and user_id=(select auth.uid()) and role=any(roles))
+  select exists(select 1 from public.school_memberships where school_id=s and user_id=(select auth.uid())
+    and role=any(roles) and (role <> 'admin' or private.admin_aal2()))
 $$;
 create function private.school_active(s uuid) returns boolean language sql stable security definer
 set search_path = '' as $$
@@ -528,7 +535,7 @@ begin
   insert into private.colombe_school_audit(actor_id,school_id,action) values(auth.uid(),p_school,'subscription.changed');
 end $$;
 create function public.colombe_platform_status() returns boolean language sql stable security definer
-set search_path='' as $$ select private.is_platform_admin() $$;
+set search_path='' as $$ select exists(select 1 from private.colombe_platform_admins where user_id=(select auth.uid())) $$;
 create function public.colombe_configure_plan(p_name text, p_currency text, p_amount bigint, p_days integer, p_enabled boolean)
 returns uuid language plpgsql security definer set search_path='' as $$
 declare p uuid;

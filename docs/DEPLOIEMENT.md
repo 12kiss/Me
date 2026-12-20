@@ -23,6 +23,7 @@ Après sauvegarde et vérification de la restauration, appliquer les migrations 
 2. `backend/migrations/20261220_profile_photo_fix.sql`
 3. `backend/migrations/20261220_message_safety.sql`
 4. `backend/migrations/20261220_school_files.sql`
+5. `backend/migrations/20261220_platform_console.sql`
 
 Avec une connexion PostgreSQL de test autorisée, utiliser `psql "$env:TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f <fichier>` pour chaque fichier. Vérifier la cible avant chaque exécution. Conserver un journal des migrations appliquées. Ne pas rejouer une migration déjà appliquée.
 
