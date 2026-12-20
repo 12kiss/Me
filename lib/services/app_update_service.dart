@@ -27,9 +27,9 @@ class AppUpdateInfo {
 }
 
 class AppUpdateService {
-  static final Uri _siteRoot = Uri.parse('https://12kiss.github.io/Me/');
+  static final Uri _siteRoot = Uri.parse('https://colombeapp.com/');
   static final Uri _manifestUrl =
-      Uri.parse('https://12kiss.github.io/Me/downloads/manifest.json');
+      Uri.parse('https://colombeapp.com/downloads/manifest.json');
 
   static Future<AppUpdateInfo> checkForUpdates() async {
     final platform = Platform.isAndroid
