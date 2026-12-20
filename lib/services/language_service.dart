@@ -25,6 +25,10 @@ String translate(BuildContext context, String french) =>
     : french;
 
 const _english = <String, String>{
+  'Thème': 'Theme',
+  'Bleu nuit premium': 'Midnight blue',
+  'Académie moderne': 'Modern academy',
+  'Communauté africaine': 'African community',
   'Établissements': 'Schools',
   'Adhésions, classes et espace pédagogique':
       'Memberships, classes and learning',
