@@ -81,6 +81,22 @@ async function refreshDownloads() {
     }
   }
 }
+const themeSelect = document.querySelector("#theme-select");
+if (themeSelect) {
+  const themes = ["midnight", "academy", "community"];
+  let saved = "midnight";
+  try { saved = localStorage.getItem("colombe-theme") || saved; } catch {}
+  const applyTheme = (value) => {
+    const theme = themes.includes(value) ? value : "midnight";
+    document.documentElement.dataset.theme = theme;
+    themeSelect.value = theme;
+  };
+  applyTheme(saved);
+  themeSelect.addEventListener("change", () => {
+    applyTheme(themeSelect.value);
+    try { localStorage.setItem("colombe-theme", themeSelect.value); } catch {}
+  });
+}
 document.documentElement.classList.add("js-enabled");
 document.querySelector("#year").textContent = new Date().getFullYear();
 for (const element of document.querySelectorAll(".feature-card, .download-card")) element.classList.add("reveal");
