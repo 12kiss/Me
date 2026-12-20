@@ -1,0 +1,63 @@
+name: COLOMBE builds de test
+on:
+  push:
+    branches: [implementation/colombe-cahier-des-charges]
+    paths: ['.github/workflows/preview-builds.yml']
+permissions:
+  contents: write
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Créer une livraison privée en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TAG: colombe-preview-${{ github.run_id }}
+        run: |
+          gh release create "$TAG" --draft --target "$SHA" --title "COLOMBE test $TAG" --notes "Versions de test de la branche scolaire. APK signé avec une clé de développement, incompatible avec certaines mises à jour. Supabase de production inchangé."
+  android:
+    needs: draft
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+      - run: flutter create --platforms=android --org com.colombe .
+      - run: python tool/configure_android_webrtc.py
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build apk --release
+      - name: Envoyer APK de test au brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: colombe-preview-${{ github.run_id }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk COLOMBE-Android-test.apk
+          gh release upload "$TAG" COLOMBE-Android-test.apk
+  windows:
+    needs: draft
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+      - run: flutter create --platforms=windows --org com.colombe .
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Envoyer Windows de test au brouillon
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: colombe-preview-${{ github.run_id }}
+        run: |
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath COLOMBE-Windows-test.zip -Force
+          gh release upload $env:TAG COLOMBE-Windows-test.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
