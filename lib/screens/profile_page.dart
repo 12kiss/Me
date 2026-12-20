@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/app_update_service.dart';
+import '../services/language_service.dart';
 import '../utils/ui_helpers.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -37,7 +39,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _loadProfile();
-    _checkForUpdates();
+    if (!kIsWeb) _checkForUpdates();
   }
 
   @override
@@ -157,7 +159,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final parts = uri?.pathSegments;
     if (parts == null) return null;
     final bucketIndex = parts.indexOf('profile-photos');
-    if (bucketIndex < 0 || bucketIndex + 2 != parts.length) return null;
+    if (bucketIndex < 0 || bucketIndex + 3 != parts.length) return null;
     final path = parts.sublist(bucketIndex + 1).join('/');
     return path.startsWith('$userId/') ? path : null;
   }
@@ -324,7 +326,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil utilisateur')),
+      appBar: AppBar(title: Text(translate(context, 'Profil utilisateur'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -396,6 +398,19 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                 const SizedBox(height: 24),
+                ValueListenableBuilder<Locale>(
+                  valueListenable: LanguageService.locale,
+                  builder: (context, locale, _) => ListTile(
+                    leading: const Icon(Icons.language),
+                    title: Text(translate(context, 'Langue')),
+                    trailing: DropdownButton<String>(
+                      value: locale.languageCode,
+                      items: [for (final language in LanguageService.languages.entries)
+                        DropdownMenuItem(value: language.key, child: Text(language.value))],
+                      onChanged: (code) { if (code != null) LanguageService.setLanguage(code); },
+                    ),
+                  ),
+                ),
                 Card(
                   elevation: 0,
                   color: Colors.white,
@@ -545,7 +560,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                Card(
+                if (!kIsWeb) Card(
                   elevation: 0,
                   color: Colors.white,
                   shape: RoundedRectangleBorder(
