@@ -1,0 +1,31 @@
+name: Publier COLOMBE 0.1.6
+on:
+  push:
+    branches: ['release-assets/0.1.6']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Télécharger les compilations vérifiées
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download 50626289138 --name COLOMBE-Android --dir android
+          gh run download 50626289138 --name COLOMBE-Windows --dir windows
+          test -s android/app-release.apk
+          test -s windows/COLOMBE-Windows.zip
+          mv android/app-release.apk COLOMBE.apk
+          mv windows/COLOMBE-Windows.zip COLOMBE-Windows.zip
+      - name: Publier les fichiers de version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view v0.1.6 >/dev/null 2>&1; then
+            echo "Release already exists"; exit 1
+          fi
+          gh release create v0.1.6 COLOMBE.apk COLOMBE-Windows.zip --target 0edd1b34338442bcfd13fb9890ba5a68429583cb --title "COLOMBE 0.1.6" --notes "Trois thèmes : Bleu nuit, Académie et Communauté. Windows : extraire l’archive avant de lancer COLOMBE."
