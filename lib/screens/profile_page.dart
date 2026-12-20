@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../services/app_update_service.dart';
 import '../services/language_service.dart';
+import '../services/theme_service.dart';
 import '../utils/ui_helpers.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -398,6 +399,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                 const SizedBox(height: 24),
+                const ThemePicker(),
                 ValueListenableBuilder<Locale>(
                   valueListenable: LanguageService.locale,
                   builder: (context, locale, _) => ListTile(
