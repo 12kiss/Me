@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/language_service.dart';
+import '../services/theme_service.dart';
 import '../utils/ui_helpers.dart';
 
 class LoginPage extends StatefulWidget {
@@ -137,16 +138,27 @@ class _LoginPageState extends State<LoginPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Container(
-                      width: 88,
-                      height: 88,
+                      width: double.infinity,
+                      height: 142,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF075E54).withValues(alpha: 0.10),
-                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors:
+                              Theme.of(context)
+                                  .extension<ColombePalette>()
+                                  ?.header ??
+                              ColombeTheme.midnight.theme
+                                  .extension<ColombePalette>()!
+                                  .header,
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(28),
                       ),
-                      child: const Text(
-                        appEmoji,
-                        style: TextStyle(fontSize: 48),
+                      child: Image.asset(
+                        'assets/colombe_icon.png',
+                        width: 76,
+                        height: 76,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -157,7 +169,7 @@ class _LoginPageState extends State<LoginPage> {
                         fontSize: 30,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.2,
-                        color: Color(0xFF075E54),
+                        color: Color(0xFF102657),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -268,7 +280,6 @@ class _LoginPageState extends State<LoginPage> {
                     FilledButton(
                       onPressed: _busy ? null : _submit,
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF075E54),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
                       child: _busy
@@ -315,6 +326,7 @@ class _LoginPageState extends State<LoginPage> {
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12, color: Colors.black54),
                     ),
+                    const ThemePicker(),
                   ],
                 ),
               ),
