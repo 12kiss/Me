@@ -8,6 +8,7 @@ import 'screens/feature_hub_page.dart';
 import 'screens/login_page.dart';
 import 'screens/security_page.dart';
 import 'services/language_service.dart';
+import 'services/theme_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,22 +17,9 @@ Future<void> main() async {
     publishableKey: supabasePublishableKey,
   );
   await LanguageService.load();
+  await ThemeService.load();
   runApp(const ColombeApp());
 }
-
-final ThemeData appTheme = ThemeData(
-  useMaterial3: true,
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: const Color(0xFF1748A5),
-    brightness: Brightness.light,
-  ),
-  scaffoldBackgroundColor: const Color(0xFFF3F6FC),
-  appBarTheme: const AppBarTheme(
-    backgroundColor: Color(0xFF102B63),
-    foregroundColor: Colors.white,
-    elevation: 0,
-  ),
-);
 
 class ColombeApp extends StatefulWidget {
   const ColombeApp({super.key});
@@ -73,27 +61,32 @@ class _ColombeAppState extends State<ColombeApp> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<Locale>(
       valueListenable: LanguageService.locale,
-      builder: (context, locale, _) => MaterialApp(
-        title: appName,
-        locale: locale,
-        supportedLocales: const [Locale('fr'), Locale('en')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        debugShowCheckedModeBanner: false,
-        theme: appTheme,
-        home: supabase.auth.currentSession == null
-            ? const LoginPage()
-            : _recovering
-            ? _RecoveryPage(
-                onComplete: () => setState(() => _recovering = false),
-              )
-            : supabase.auth.mfa.getAuthenticatorAssuranceLevel().currentLevel ==
-                      AuthenticatorAssuranceLevels.aal1 &&
-                  supabase.auth.mfa
-                          .getAuthenticatorAssuranceLevel()
-                          .nextLevel ==
-                      AuthenticatorAssuranceLevels.aal2
-            ? SecurityPage(onComplete: () => setState(() {}))
-            : const FeatureHubPage(),
+      builder: (context, locale, _) => ValueListenableBuilder<ColombeTheme>(
+        valueListenable: ThemeService.selected,
+        builder: (context, selectedTheme, _) => MaterialApp(
+          title: appName,
+          locale: locale,
+          supportedLocales: const [Locale('fr'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          debugShowCheckedModeBanner: false,
+          theme: selectedTheme.theme,
+          home: supabase.auth.currentSession == null
+              ? const LoginPage()
+              : _recovering
+              ? _RecoveryPage(
+                  onComplete: () => setState(() => _recovering = false),
+                )
+              : supabase.auth.mfa
+                            .getAuthenticatorAssuranceLevel()
+                            .currentLevel ==
+                        AuthenticatorAssuranceLevels.aal1 &&
+                    supabase.auth.mfa
+                            .getAuthenticatorAssuranceLevel()
+                            .nextLevel ==
+                        AuthenticatorAssuranceLevels.aal2
+              ? SecurityPage(onComplete: () => setState(() {}))
+              : const FeatureHubPage(),
+        ),
       ),
     );
   }
