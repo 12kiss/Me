@@ -5,9 +5,11 @@ import '../config/supabase_config.dart';
 import '../services/language_service.dart';
 import '../services/theme_service.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/colombe_brand.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
+  static bool openSchoolAfterLogin = false;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -23,6 +25,105 @@ class _LoginPageState extends State<LoginPage> {
   bool _busy = false;
   bool _obscurePassword = true;
   bool _creatingAccount = false;
+  bool _showForm = false;
+
+  void _openForm({bool school = false}) {
+    LoginPage.openSchoolAfterLogin = school;
+    setState(() {
+      _showForm = true;
+      _creatingAccount = school;
+    });
+  }
+
+  Widget _welcome() => Scaffold(
+    body: ColombeWelcomeBackground(
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(26),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 390),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 30),
+                  const Center(child: ColombeDove(size: 112)),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'COLOMBE',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 38,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Communiquer. Apprendre.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 19),
+                  ),
+                  const SizedBox(height: 56),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF48DAE0),
+                      foregroundColor: const Color(0xFF092131),
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    onPressed: _openForm,
+                    icon: const Icon(Icons.chat_bubble_outline_rounded),
+                    label: const Text(
+                      'Messagerie',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white70),
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    onPressed: () => _openForm(school: true),
+                    icon: const Icon(Icons.school_outlined),
+                    label: const Text(
+                      'Rejoindre une école',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 34),
+                  TextButton(
+                    onPressed: _openForm,
+                    child: const Text(
+                      'Se connecter',
+                      style: TextStyle(
+                        color: Colors.white,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   Future<void> _resetPassword() async {
     final email = _emailController.text.trim();
@@ -125,6 +226,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_showForm) return _welcome();
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -137,6 +239,17 @@ class _LoginPageState extends State<LoginPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => setState(() {
+                          _showForm = false;
+                          LoginPage.openSchoolAfterLogin = false;
+                        }),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        label: const Text('Retour à l’accueil'),
+                      ),
+                    ),
                     Container(
                       width: double.infinity,
                       height: 190,
@@ -155,16 +268,12 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         borderRadius: BorderRadius.circular(28),
                       ),
-                      child: Column(
+                      child: const Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Image.asset(
-                            'assets/colombe_icon.png',
-                            width: 68,
-                            height: 68,
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
+                          ColombeDove(size: 68),
+                          SizedBox(height: 10),
+                          Text(
                             appName,
                             style: TextStyle(
                               color: Colors.white,
@@ -173,8 +282,8 @@ class _LoginPageState extends State<LoginPage> {
                               letterSpacing: 2,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          const Text(
+                          SizedBox(height: 4),
+                          Text(
                             'Communiquer · Apprendre',
                             style: TextStyle(
                               color: Color(0xFF65E3E3),
@@ -188,7 +297,7 @@ class _LoginPageState extends State<LoginPage> {
                     const Text(
                       'Votre espace pour communiquer et apprendre',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54),
+                      style: TextStyle(color: Colors.white70),
                     ),
                     const SizedBox(height: 28),
                     if (_creatingAccount) ...[
@@ -202,7 +311,6 @@ class _LoginPageState extends State<LoginPage> {
                           prefixIcon: const Icon(Icons.person_outline),
                           border: const OutlineInputBorder(),
                           filled: true,
-                          fillColor: Colors.white,
                           counterText: '',
                         ),
                         validator: (value) {
@@ -224,7 +332,6 @@ class _LoginPageState extends State<LoginPage> {
                         prefixIcon: const Icon(Icons.email_outlined),
                         border: const OutlineInputBorder(),
                         filled: true,
-                        fillColor: Colors.white,
                       ),
                       validator: (value) {
                         final v = value?.trim() ?? '';
@@ -255,7 +362,6 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         border: const OutlineInputBorder(),
                         filled: true,
-                        fillColor: Colors.white,
                       ),
                       validator: (value) {
                         final minimum = _creatingAccount ? 8 : 6;
@@ -277,7 +383,6 @@ class _LoginPageState extends State<LoginPage> {
                           prefixIcon: Icon(Icons.lock_outline),
                           border: OutlineInputBorder(),
                           filled: true,
-                          fillColor: Colors.white,
                         ),
                         validator: (value) {
                           if (_creatingAccount &&

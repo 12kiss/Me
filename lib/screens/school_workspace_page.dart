@@ -10,6 +10,7 @@ import '../widgets/school_overview.dart';
 import 'school_chat_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
+import 'school_directory_page.dart';
 
 typedef SchoolRow = Map<String, dynamic>;
 
@@ -246,6 +247,61 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
     }
   }
 
+  Future<bool> _requestFromDirectory(
+    BuildContext context,
+    SchoolRow school,
+  ) async {
+    try {
+      final classes = List<SchoolRow>.from(
+        await supabase.rpc(
+          'colombe_directory_classes',
+          params: {'p_school': _id(school)},
+        ),
+      );
+      if (!context.mounted) return false;
+      final data = await _form(context, 'Demander une adhésion', [
+        _Field(
+          'class',
+          'Classe souhaitée',
+          options: {for (final c in classes) _id(c): _label(c)},
+          optional: true,
+        ),
+      ]);
+      if (data == null) return false;
+      await supabase.rpc(
+        'colombe_request_school',
+        params: {
+          'p_school': _id(school),
+          'p_class': data['class']!.isEmpty ? null : data['class'],
+        },
+      );
+      if (mounted) await _load();
+      return true;
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Demande impossible : $e')));
+      }
+      return false;
+    }
+  }
+
+  Future<void> _openDirectory() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SchoolDirectoryPage(
+          countries: _countries,
+          schools: _schools,
+          requests: _requests,
+          memberships: _memberships,
+          onRequest: _requestFromDirectory,
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   Future<void> _createSchool() async {
     final data = await _form(context, 'Créer un établissement', const [
       _Field('country', 'Code pays ISO (ex. CD)'),
@@ -362,6 +418,12 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                FilledButton.icon(
+                  onPressed: _openDirectory,
+                  icon: const Icon(Icons.school_outlined),
+                  label: const Text('Choisir un pays et une école'),
+                ),
+                const SizedBox(height: 16),
                 if (_platform || _memberships.any((m) => m['role'] == 'admin'))
                   OutlinedButton(
                     onPressed: () async {

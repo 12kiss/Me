@@ -13,6 +13,7 @@ import 'profile_page.dart';
 import 'school_workspace_page.dart';
 import '../services/language_service.dart';
 import '../services/theme_service.dart';
+import '../widgets/colombe_brand.dart';
 
 class _ProductModule {
   final String title;
@@ -86,7 +87,8 @@ const _modules = <_ProductModule>[
 ];
 
 class FeatureHubPage extends StatefulWidget {
-  const FeatureHubPage({super.key});
+  const FeatureHubPage({super.key, this.initialSection = 0});
+  final int initialSection;
 
   @override
   State<FeatureHubPage> createState() => _FeatureHubPageState();
@@ -101,6 +103,8 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   @override
   void initState() {
     super.initState();
+    _section = widget.initialSection;
+    _visited.add(_section);
     unawaited(_listenForCallInvitations());
     unawaited(_loadLearningRole());
   }
@@ -193,27 +197,94 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   ) async {
     if (!mounted) return;
     _showingCallInvite = true;
-    final accept = await showDialog<bool>(
+    final accept = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(
-          groupCall ? 'Réunion vidéo entrante' : 'Appel vidéo entrant',
-        ),
-        content: Text('$title vous invite à rejoindre COLOMBE.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Refuser'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(context, true),
-            icon: Icon(
-              groupCall ? Icons.groups_outlined : Icons.video_call_outlined,
+      pageBuilder: (context, _, __) => Scaffold(
+        body: ColombeWelcomeBackground(
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const ColombeBrand(size: 38),
+                      const SizedBox(height: 52),
+                      CircleAvatar(
+                        radius: 64,
+                        backgroundColor: const Color(0xFF21486C),
+                        child: Icon(
+                          groupCall
+                              ? Icons.groups_rounded
+                              : Icons.person_rounded,
+                          size: 66,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        groupCall
+                            ? 'Réunion vidéo entrante'
+                            : 'Appel vidéo entrant',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 52),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFC93749),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                              ),
+                              onPressed: () => Navigator.pop(context, false),
+                              icon: const Icon(Icons.call_end_rounded),
+                              label: const Text('Refuser'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF00865D),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                              ),
+                              onPressed: () => Navigator.pop(context, true),
+                              icon: const Icon(Icons.videocam_rounded),
+                              label: const Text('Accepter'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            label: const Text('Accepter'),
           ),
-        ],
+        ),
       ),
     );
     if (accept == true && mounted) {
@@ -379,14 +450,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                   onDestinationSelected: _selectSection,
                   leading: const Padding(
                     padding: EdgeInsets.fromLTRB(12, 22, 12, 30),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image(image: AssetImage('assets/colombe_icon.png'), width: 38, height: 38),
-                        SizedBox(width: 10),
-                        Text('COLOMBE', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
+                    child: ColombeBrand(size: 38),
                   ),
                   selectedIconTheme: const IconThemeData(color: navy),
                   unselectedIconTheme: const IconThemeData(

@@ -457,7 +457,9 @@ class _ProfilePageState extends State<ProfilePage> {
                 Text(
                   _email,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.black54),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -478,7 +480,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: Text(
                       _statusController.text.trim(),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.black54),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 const SizedBox(height: 24),
@@ -506,10 +510,12 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 Card(
                   elevation: 0,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: Colors.grey.shade200),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -520,7 +526,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           'Nom affiché',
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF075E54),
+                            color: Color(0xFF39C8CE),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -557,10 +563,12 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 14),
                 Card(
                   elevation: 0,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: Colors.grey.shade200),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -571,7 +579,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           'Statut et disponibilité',
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF075E54),
+                            color: Color(0xFF39C8CE),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -636,10 +644,12 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 Card(
                   elevation: 0,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: Colors.grey.shade200),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                   ),
                   child: const ListTile(
                     leading: CircleAvatar(
@@ -656,10 +666,12 @@ class _ProfilePageState extends State<ProfilePage> {
                 if (!kIsWeb)
                   Card(
                     elevation: 0,
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.surface,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(color: Colors.grey.shade200),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -678,7 +690,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                   'Mise à jour de COLOMBE',
                                   style: TextStyle(
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF075E54),
+                                    color: Color(0xFF39C8CE),
                                   ),
                                 ),
                               ),
@@ -702,7 +714,11 @@ class _ProfilePageState extends State<ProfilePage> {
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
                                 _updateMessage!,
-                                style: const TextStyle(color: Colors.black54),
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
                               ),
                             ),
                           if (_downloadingUpdate) ...[

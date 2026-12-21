@@ -31,6 +31,7 @@ class ColombeApp extends StatefulWidget {
 class _ColombeAppState extends State<ColombeApp> {
   StreamSubscription<AuthState>? _authSubscription;
   bool _recovering = false;
+  int _initialSection = 0;
 
   @override
   void initState() {
@@ -39,6 +40,11 @@ class _ColombeAppState extends State<ColombeApp> {
       (event) {
         if (!mounted) return;
         setState(() {
+          if (event.event == AuthChangeEvent.signedIn) {
+            _initialSection = LoginPage.openSchoolAfterLogin ? 2 : 0;
+            LoginPage.openSchoolAfterLogin = false;
+          }
+          if (event.session == null) _initialSection = 0;
           if (event.event == AuthChangeEvent.passwordRecovery) {
             _recovering = true;
           }
@@ -85,7 +91,7 @@ class _ColombeAppState extends State<ColombeApp> {
                             .nextLevel ==
                         AuthenticatorAssuranceLevels.aal2
               ? SecurityPage(onComplete: () => setState(() {}))
-              : const FeatureHubPage(),
+              : FeatureHubPage(initialSection: _initialSection),
         ),
       ),
     );

@@ -1,3 +1,5 @@
+import '../widgets/colombe_brand.dart';
+
 import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -587,16 +589,32 @@ class _HomePageState extends State<HomePage> {
                   ),
                   borderRadius: BorderRadius.circular(28),
                 ),
-                child: Image.asset('assets/colombe_icon.png', width: 72, height: 72),
+                child: Image.asset(
+                  'assets/colombe_icon.png',
+                  width: 72,
+                  height: 72,
+                ),
               ),
               const SizedBox(height: 22),
-              const Text('Messagerie COLOMBE',
+              const Text(
+                'Messagerie COLOMBE',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 10),
-              const Text('Sélectionnez une discussion pour échanger vos messages et vos fichiers.',
+              const Text(
+                'Sélectionnez une discussion pour échanger vos messages et vos fichiers.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70, fontSize: 15, height: 1.5)),
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 15,
+                  height: 1.5,
+                ),
+              ),
               if (widget.section != HomeSection.groups) ...[
                 const SizedBox(height: 22),
                 FilledButton.icon(
@@ -638,21 +656,15 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(
         title: compact
-            ? Row(
-                children: [
-                  Image.asset('assets/colombe_icon.png', width: 30, height: 30),
-                  const SizedBox(width: 10),
-                  const Text('COLOMBE', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1)),
-                ],
-              )
+            ? const Row(children: [ColombeBrand(size: 34)])
             : Text(
-          all
-              ? appName
-              : groups
-              ? 'Groupes'
-              : 'Messages',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
+                all
+                    ? appName
+                    : groups
+                    ? 'Groupes'
+                    : 'Messages',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
         actions: [
           if (all)
             IconButton(
@@ -687,8 +699,13 @@ class _HomePageState extends State<HomePage> {
               padding: const EdgeInsets.fromLTRB(18, 20, 18, 0),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text(groups ? 'Groupes' : 'Messages',
-                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                child: Text(
+                  groups ? 'Groupes' : 'Messages',
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ),
           Padding(
@@ -714,6 +731,11 @@ class _HomePageState extends State<HomePage> {
                   ChoiceChip(
                     label: Text(['Tous', 'Non lus', 'Favoris'][i]),
                     selected: _filter == i,
+                    selectedColor: const Color(0xFF48DAE0),
+                    labelStyle: TextStyle(
+                      color: _filter == i ? const Color(0xFF102838) : null,
+                      fontWeight: FontWeight.w600,
+                    ),
                     onSelected: (_) => setState(() => _filter = i),
                   ),
                   const SizedBox(width: 8),
@@ -751,8 +773,11 @@ class _HomePageState extends State<HomePage> {
                                     color: const Color(0xFF17384A),
                                     borderRadius: BorderRadius.circular(24),
                                   ),
-                                  child: const Icon(Icons.forum_rounded,
-                                    size: 34, color: Color(0xFF48DAE0)),
+                                  child: const Icon(
+                                    Icons.forum_rounded,
+                                    size: 34,
+                                    color: Color(0xFF48DAE0),
+                                  ),
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
@@ -767,8 +792,25 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                         for (final chat in chats) ...[
-                          _buildChatTile(chat, isGroup: chat.kind == 'group'),
-                          const Divider(height: 1, indent: 78),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+                            child: Material(
+                              color: Theme.of(context).colorScheme.surface,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: BorderSide(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: _buildChatTile(
+                                chat,
+                                isGroup: chat.kind == 'group',
+                              ),
+                            ),
+                          ),
                         ],
                         if (chats.isNotEmpty)
                           const Padding(
