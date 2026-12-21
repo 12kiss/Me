@@ -171,6 +171,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
   bool _platform = false;
   String? _error;
   String? _school;
+  String _country = '';
+  List<SchoolRow> _countries = [];
   String _search = '';
   List<SchoolRow> _schools = [], _memberships = [], _requests = [];
 
@@ -201,6 +203,10 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
               .select()
               .eq('user_id', uid),
           () async => await supabase.rpc('colombe_platform_status'),
+          () async => await supabase
+              .from('countries')
+              .select('code,name')
+              .order('name'),
         ].map((call) => call()),
       );
       if (!mounted) return;
@@ -209,6 +215,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
         _memberships = List<SchoolRow>.from(results[1] as List);
         _requests = List<SchoolRow>.from(results[2] as List);
         _platform = results[3] == true;
+        _countries = List<SchoolRow>.from(results[4] as List);
+        if (!_countries.any((c) => c['code'] == _country)) _country = '';
         if (!_memberships.any((m) => m['school_id'] == _school)) {
           _school = _memberships.isEmpty
               ? null
@@ -334,9 +342,11 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
         .where((m) => m['school_id'] == _school)
         .firstOrNull;
     final matches = _schools.where(
-      (s) => ('${_label(s)} ${s['country_code']}').toLowerCase().contains(
-        _search.toLowerCase(),
-      ),
+      (s) =>
+          (_country.isEmpty || s['country_code'] == _country) &&
+          ('${_label(s)} ${s['country_code']}').toLowerCase().contains(
+            _search.toLowerCase(),
+          ),
     );
     return Scaffold(
       appBar: AppBar(
@@ -426,9 +436,51 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                   ),
                   const SizedBox(height: 16),
                 ],
+                if (_requests.isNotEmpty) ...[
+                  Text(
+                    'Mes demandes d’adhésion',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  for (final request in _requests)
+                    ListTile(
+                      leading: Icon(
+                        request['status'] == 'accepted'
+                            ? Icons.check_circle_outline
+                            : Icons.pending_outlined,
+                      ),
+                      title: Text(
+                        _label(schoolsById[request['school_id']] ?? request),
+                      ),
+                      subtitle: Text(switch (request['status']) {
+                        'accepted' => 'Validée',
+                        'refused' => 'Refusée',
+                        _ => 'En attente de validation',
+                      }),
+                    ),
+                  const SizedBox(height: 16),
+                ],
                 Text(
                   'Rechercher un établissement',
                   style: Theme.of(context).textTheme.titleLarge,
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: _country,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Choisir un pays',
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: '',
+                      child: Text('Tous les pays'),
+                    ),
+                    for (final country in _countries)
+                      DropdownMenuItem(
+                        value: country['code'].toString(),
+                        child: Text('${country['name']} · ${country['code']}'),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _country = value ?? ''),
                 ),
                 TextField(
                   decoration: const InputDecoration(
@@ -502,8 +554,13 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                       }
                     },
                   ),
-                if (_schools.isEmpty)
-                  const Text('Aucun établissement enregistré pour le moment.'),
+                if (matches.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'Aucun établissement ne correspond à votre recherche.',
+                    ),
+                  ),
               ],
             ),
     );
