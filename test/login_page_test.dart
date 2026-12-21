@@ -13,6 +13,9 @@ void main() {
       ),
     );
     expect(find.text('Se connecter'), findsOneWidget);
+    expect(find.text('Rejoindre une école'), findsOneWidget);
+    await tester.tap(find.text('Messagerie'));
+    await tester.pumpAndSettle();
     final signUp = find.text('Pas encore de compte ? Créer un compte');
     await tester.ensureVisible(signUp);
     await tester.tap(signUp);
@@ -24,5 +27,16 @@ void main() {
     await tester.tap(signIn);
     await tester.pumpAndSettle();
     expect(find.text('Se connecter'), findsOneWidget);
+  });
+
+  testWidgets('school entry opens registration and can return home', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginPage()));
+    await tester.tap(find.text('Rejoindre une école'));
+    await tester.pumpAndSettle();
+    expect(find.text('Créer mon compte'), findsOneWidget);
+    await tester.tap(find.text('Retour à l’accueil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rejoindre une école'), findsOneWidget);
+    expect(LoginPage.openSchoolAfterLogin, isFalse);
   });
 }
