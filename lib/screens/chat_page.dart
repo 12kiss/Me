@@ -1,3 +1,7 @@
+import '../widgets/colombe_avatar.dart';
+import '../services/avatar_design_service.dart';
+import 'call_pages.dart';
+
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
@@ -49,6 +53,7 @@ class _ChatPageState extends State<ChatPage> {
   int _lastCount = 0;
   Map<String, String> _profiles = {};
   Map<String, String> _avatars = {};
+  Map<String, int> _avatarDesigns = {};
   Map<String, String> _statuses = {};
   Map<String, String> _presence = {};
   List<Map<String, dynamic>> _messages = [];
@@ -197,6 +202,7 @@ class _ChatPageState extends State<ChatPage> {
       final rows = await supabase
           .from('profiles')
           .select('id, display_name, avatar_url, status_text, presence_status');
+      final designs = await AvatarDesignService.load();
       final map = <String, String>{};
       final avatars = <String, String>{};
       final statuses = <String, String>{};
@@ -217,6 +223,7 @@ class _ChatPageState extends State<ChatPage> {
       }
       if (mounted) {
         setState(() {
+          _avatarDesigns = designs;
           _profiles = map;
           _avatars = avatars;
           _statuses = statuses;
@@ -544,6 +551,11 @@ class _ChatPageState extends State<ChatPage> {
           'jpeg',
           'png',
           'webp',
+          'mp4',
+          'mov',
+          'mp3',
+          'm4a',
+          'wav',
           'txt',
           'doc',
           'docx',
@@ -576,6 +588,61 @@ class _ChatPageState extends State<ChatPage> {
     } finally {
       if (mounted) setState(() => _uploadingAttachment = false);
     }
+  }
+
+  Future<void> _pickEmoji() async {
+    const emojis = [
+      '😀',
+      '😊',
+      '😂',
+      '😍',
+      '🥰',
+      '😎',
+      '🤔',
+      '😢',
+      '🙏',
+      '👍',
+      '👏',
+      '❤️',
+      '🎉',
+      '🔥',
+      '✨',
+      '✅',
+      '📚',
+      '🕊️',
+      '👋',
+      '💡',
+    ];
+    final emoji = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final item in emojis)
+                IconButton(
+                  tooltip: item,
+                  onPressed: () => Navigator.pop(context, item),
+                  icon: Text(item, style: const TextStyle(fontSize: 26)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (emoji == null || !mounted) return;
+    final value = _inputController.value;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    final text = value.text.replaceRange(start, end, emoji);
+    _inputController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: start + emoji.length),
+    );
   }
 
   Future<void> _showConversationFiles() async {
@@ -685,6 +752,23 @@ class _ChatPageState extends State<ChatPage> {
       appBar: AppBar(
         titleSpacing: 0,
         actions: [
+          if (!widget.isGroup && widget.counterpartId != null)
+            IconButton(
+              tooltip: 'Appel vidéo privé',
+              icon: const Icon(Icons.videocam_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CallSessionPage(
+                    conversationId: widget.conversationId,
+                    conversationTitle: widget.title,
+                    callId: DateTime.now().microsecondsSinceEpoch.toString(),
+                    outgoing: true,
+                    targetUserId: widget.counterpartId,
+                  ),
+                ),
+              ),
+            ),
           PopupMenuButton<String>(
             onSelected: _safetyAction,
             itemBuilder: (_) => [
@@ -705,28 +789,12 @@ class _ChatPageState extends State<ChatPage> {
         ],
         title: Row(
           children: [
-            CircleAvatar(
+            ColombeAvatar(
+              name: widget.title,
               radius: 18,
-              backgroundColor: const Color(0xFF087F70),
-              backgroundImage:
-                  !widget.isGroup &&
-                      widget.counterpartId != null &&
-                      _avatars[widget.counterpartId] != null
-                  ? NetworkImage(_avatars[widget.counterpartId]!)
-                  : null,
-              child: widget.isGroup
-                  ? const Text(appEmoji, style: TextStyle(fontSize: 18))
-                  : widget.counterpartId == null ||
-                        _avatars[widget.counterpartId] == null
-                  ? Text(
-                      initialsFor(widget.title),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    )
-                  : null,
+              group: widget.isGroup,
+              photoUrl: _avatars[widget.counterpartId],
+              design: _avatarDesigns[widget.counterpartId],
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -885,12 +953,7 @@ class _ChatPageState extends State<ChatPage> {
                               color: mine
                                   ? const Color(0xFFD9FDD3)
                                   : Colors.white,
-                              borderRadius: BorderRadius.only(
-                                topLeft: const Radius.circular(14),
-                                topRight: const Radius.circular(14),
-                                bottomLeft: Radius.circular(mine ? 14 : 4),
-                                bottomRight: Radius.circular(mine ? 4 : 14),
-                              ),
+                              borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
                                   color: Colors.black.withValues(alpha: 0.04),
@@ -906,24 +969,11 @@ class _ChatPageState extends State<ChatPage> {
                                   Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      CircleAvatar(
-                                        radius: 11,
-                                        backgroundColor: const Color(
-                                          0xFF087F70,
-                                        ),
-                                        backgroundImage: senderAvatar == null
-                                            ? null
-                                            : NetworkImage(senderAvatar),
-                                        child: senderAvatar == null
-                                            ? Text(
-                                                initialsFor(senderName),
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 8,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              )
-                                            : null,
+                                      ColombeAvatar(
+                                        name: senderName,
+                                        radius: 12,
+                                        photoUrl: senderAvatar,
+                                        design: _avatarDesigns[senderId],
                                       ),
                                       const SizedBox(width: 6),
                                       Flexible(
@@ -955,7 +1005,7 @@ class _ChatPageState extends State<ChatPage> {
                                   ),
                                   const SizedBox(height: 4),
                                 ],
-                                Text(
+                                SelectableText(
                                   (m['body'] ?? '').toString(),
                                   style: const TextStyle(fontSize: 15),
                                 ),
@@ -980,6 +1030,15 @@ class _ChatPageState extends State<ChatPage> {
                                           color: Colors.black54,
                                         ),
                                       ),
+                                      if (mine &&
+                                          m['delivery_state'] != 'pending') ...[
+                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          Icons.check_rounded,
+                                          size: 14,
+                                          color: Color(0xFF087F70),
+                                        ),
+                                      ],
                                       if (m['delivery_state'] == 'pending')
                                         IconButton(
                                           tooltip:
@@ -1044,6 +1103,11 @@ class _ChatPageState extends State<ChatPage> {
                       onSubmitted: (_) => _send(),
                       decoration: InputDecoration(
                         hintText: 'Écrire un message...',
+                        prefixIcon: IconButton(
+                          tooltip: 'Choisir un emoji',
+                          onPressed: _pickEmoji,
+                          icon: const Icon(Icons.emoji_emotions_outlined),
+                        ),
                         filled: true,
                         fillColor: Colors.white,
                         contentPadding: const EdgeInsets.symmetric(

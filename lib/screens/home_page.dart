@@ -1,3 +1,6 @@
+import '../widgets/colombe_avatar.dart';
+import '../services/avatar_design_service.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -46,6 +49,7 @@ class _HomePageState extends State<HomePage> {
   List<_ChatSummary> _directChats = [];
   Map<String, String> _profiles = {};
   Map<String, String> _profileAvatars = {};
+  Map<String, int> _avatarDesigns = {};
   Map<String, String> _profileStatuses = {};
   Map<String, String> _profilePresence = {};
   RealtimeChannel? _messagesChannel;
@@ -88,6 +92,7 @@ class _HomePageState extends State<HomePage> {
       final profileRows = await supabase
           .from('profiles')
           .select('id, display_name, avatar_url, status_text, presence_status');
+      final designs = await AvatarDesignService.load();
       final profileMap = <String, String>{};
       final avatarMap = <String, String>{};
       final statusMap = <String, String>{};
@@ -250,6 +255,7 @@ class _HomePageState extends State<HomePage> {
 
       if (mounted) {
         setState(() {
+          _avatarDesigns = designs;
           _profiles = profileMap;
           _profileAvatars = avatarMap;
           _profileStatuses = statusMap;
@@ -384,15 +390,17 @@ class _HomePageState extends State<HomePage> {
       await _loadChats(silent: true);
       if (mounted) {
         final chosenId = chosen['id']?.toString();
-        await _openChat(_ChatSummary(
-          id: convId,
-          kind: 'direct',
-          title: name,
-          profileId: chosenId,
-          avatarUrl: chosen['avatar_url']?.toString(),
-          statusText: chosen['status_text']?.toString(),
-          presenceStatus: chosen['presence_status']?.toString(),
-        ));
+        await _openChat(
+          _ChatSummary(
+            id: convId,
+            kind: 'direct',
+            title: name,
+            profileId: chosenId,
+            avatarUrl: chosen['avatar_url']?.toString(),
+            statusText: chosen['status_text']?.toString(),
+            presenceStatus: chosen['presence_status']?.toString(),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -406,41 +414,28 @@ class _HomePageState extends State<HomePage> {
     final subtitleText = profileStatus.isNotEmpty
         ? profileStatus
         : (chat.lastBody?.trim().isNotEmpty ?? false)
-            ? chat.lastBody!.trim()
-            : (isGroup
-                ? 'Groupe privé · jusqu’à $maxAuthorizedMembers membres'
-                : 'Ouvrir la conversation');
+        ? chat.lastBody!.trim()
+        : (isGroup
+              ? 'Groupe privé · jusqu’à $maxAuthorizedMembers membres'
+              : 'Ouvrir la conversation');
 
     final avatarColor = chat.presenceStatus == 'busy'
         ? const Color(0xFFB3261E)
         : chat.presenceStatus == 'away'
-            ? Colors.grey
-            : const Color(0xFF087F70);
+        ? Colors.grey
+        : const Color(0xFF087F70);
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: Stack(
         clipBehavior: Clip.none,
         children: [
-          CircleAvatar(
+          ColombeAvatar(
+            name: chat.title,
             radius: 24,
-            backgroundColor: isGroup
-                ? const Color(0xFF075E54)
-                : const Color(0xFF087F70),
-            backgroundImage: !isGroup && chat.avatarUrl != null
-                ? NetworkImage(chat.avatarUrl!)
-                : null,
-            child: isGroup
-                ? const Text(appEmoji, style: TextStyle(fontSize: 22))
-                : chat.avatarUrl == null
-                    ? Text(
-                        initialsFor(chat.title),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      )
-                    : null,
+            group: isGroup,
+            photoUrl: chat.avatarUrl,
+            design: _avatarDesigns[chat.profileId],
           ),
           if (!isGroup)
             Positioned(

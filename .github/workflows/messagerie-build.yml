@@ -1,0 +1,42 @@
+name: COLOMBE messagerie — builds de test
+on:
+  push:
+    branches: ['implementation/messagerie-0.1.7']
+    paths: ['.github/workflows/messagerie-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COLOMBE-Android-test-0.1.7
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath COLOMBE-Windows-0.1.7.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COLOMBE-Windows-0.1.7
+          path: COLOMBE-Windows-0.1.7.zip
+          if-no-files-found: error

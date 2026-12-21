@@ -1,4 +1,8 @@
+import '../widgets/colombe_avatar.dart';
+import '../services/avatar_design_service.dart';
+
 import 'dart:io';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:file_picker/file_picker.dart';
@@ -28,6 +32,7 @@ class _ProfilePageState extends State<ProfilePage> {
   String _displayName = '';
   String _email = '';
   String? _avatarUrl;
+  int? _avatarDesign;
   String _presenceStatus = 'available';
   bool _checkingForUpdates = false;
   bool _downloadingUpdate = false;
@@ -66,6 +71,7 @@ class _ProfilePageState extends State<ProfilePage> {
       final name = (row?['display_name']?.toString().trim().isNotEmpty ?? false)
           ? row!['display_name'].toString().trim()
           : (metaName.isNotEmpty ? metaName : _email.split('@').first);
+      final designs = await AvatarDesignService.load();
       final avatarUrl = row?['avatar_url']?.toString();
       final statusText = row?['status_text']?.toString() ?? '';
       final presenceStatus = row?['presence_status']?.toString() ?? 'available';
@@ -75,6 +81,7 @@ class _ProfilePageState extends State<ProfilePage> {
           _displayName = name;
           _nameController.text = name;
           _avatarUrl = avatarUrl;
+          _avatarDesign = designs[user.id];
           _statusController.text = statusText;
           _presenceStatus = presenceStatus;
           _loading = false;
@@ -137,12 +144,15 @@ class _ProfilePageState extends State<ProfilePage> {
 
     setState(() => _savingStatus = true);
     try {
-      await supabase.from('profiles').update({
-        'status_text': _statusController.text.trim().isEmpty
-            ? null
-            : _statusController.text.trim(),
-        'presence_status': _presenceStatus,
-      }).eq('id', user.id);
+      await supabase
+          .from('profiles')
+          .update({
+            'status_text': _statusController.text.trim().isEmpty
+                ? null
+                : _statusController.text.trim(),
+            'presence_status': _presenceStatus,
+          })
+          .eq('id', user.id);
 
       if (mounted) showMsg(context, 'Statut mis à jour.');
     } catch (_) {
@@ -192,7 +202,11 @@ class _ProfilePageState extends State<ProfilePage> {
       };
       if (contentType == null) {
         if (mounted) {
-          showMsg(context, 'Choisissez une image JPG, PNG ou WebP.', isError: true);
+          showMsg(
+            context,
+            'Choisissez une image JPG, PNG ou WebP.',
+            isError: true,
+          );
         }
         return;
       }
@@ -201,7 +215,8 @@ class _ProfilePageState extends State<ProfilePage> {
       if (user == null) return;
       setState(() => _uploadingAvatar = true);
 
-      final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$extension';
+      final path =
+          '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$extension';
       final storage = supabase.storage.from('profile-photos');
       await storage.uploadBinary(
         path,
@@ -212,7 +227,7 @@ class _ProfilePageState extends State<ProfilePage> {
       try {
         await supabase
             .from('profiles')
-            .update({'avatar_url': newUrl})
+            .update({'avatar_url': newUrl, 'avatar_design': null})
             .eq('id', user.id);
       } catch (_) {
         await storage.remove([path]);
@@ -228,16 +243,27 @@ class _ProfilePageState extends State<ProfilePage> {
         }
       }
       if (mounted) {
-        setState(() => _avatarUrl = newUrl);
+        setState(() {
+          _avatarUrl = newUrl;
+          _avatarDesign = null;
+        });
         showMsg(context, 'Photo de profil mise à jour.');
       }
     } on StorageException catch (error) {
       if (mounted) {
-        showMsg(context, 'Téléversement refusé : ${error.message}', isError: true);
+        showMsg(
+          context,
+          'Téléversement refusé : ${error.message}',
+          isError: true,
+        );
       }
     } catch (_) {
       if (mounted) {
-        showMsg(context, 'Impossible de mettre à jour la photo.', isError: true);
+        showMsg(
+          context,
+          'Impossible de mettre à jour la photo.',
+          isError: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _uploadingAvatar = false);
@@ -317,6 +343,67 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _chooseAvatarDesign() async {
+    final choice = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Choisir un avatar'),
+        content: SizedBox(
+          width: 360,
+          child: GridView.builder(
+            shrinkWrap: true,
+            itemCount: avatarDesigns.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              childAspectRatio: .85,
+            ),
+            itemBuilder: (context, i) => InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => Navigator.pop(context, i),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ColombeAvatar(
+                    name: avatarDesigns[i].label,
+                    design: i,
+                    radius: 26,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    avatarDesigns[i].label,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    try {
+      await AvatarDesignService.save(choice);
+      if (mounted) {
+        setState(() => _avatarDesign = choice);
+        showMsg(context, 'Avatar enregistré.');
+      }
+    } catch (_) {
+      if (mounted) {
+        showMsg(
+          context,
+          'Avatar non enregistré. Vérifiez la migration Supabase.',
+          isError: true,
+        );
+      }
+    }
+  }
+
   Future<void> _signOut() async {
     await supabase.auth.signOut();
     if (mounted) {
@@ -334,31 +421,27 @@ class _ProfilePageState extends State<ProfilePage> {
               padding: const EdgeInsets.all(20),
               children: [
                 Center(
-                  child: CircleAvatar(
-                    radius: 48,
-                    backgroundColor: const Color(0xFF075E54),
-                    backgroundImage: _avatarUrl == null
-                        ? null
-                        : NetworkImage(_avatarUrl!),
-                    child: _uploadingAvatar
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : _avatarUrl == null
-                            ? Text(
-                                initialsFor(_displayName),
-                                style: const TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : null,
-                  ),
+                  child: _uploadingAvatar
+                      ? const CircularProgressIndicator()
+                      : ColombeAvatar(
+                          name: _displayName,
+                          photoUrl: _avatarUrl,
+                          design: _avatarDesign,
+                          radius: 48,
+                        ),
                 ),
                 Center(
                   child: TextButton.icon(
                     onPressed: _uploadingAvatar ? null : _pickAndUploadAvatar,
                     icon: const Icon(Icons.camera_alt_outlined),
                     label: const Text('Changer la photo'),
+                  ),
+                ),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: _chooseAvatarDesign,
+                    icon: const Icon(Icons.palette_outlined),
+                    label: const Text('Choisir parmi 12 avatars'),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -384,8 +467,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     color: _presenceStatus == 'busy'
                         ? const Color(0xFFB3261E)
                         : _presenceStatus == 'away'
-                            ? Colors.black54
-                            : const Color(0xFF087F70),
+                        ? Colors.black54
+                        : const Color(0xFF087F70),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -407,9 +490,17 @@ class _ProfilePageState extends State<ProfilePage> {
                     title: Text(translate(context, 'Langue')),
                     trailing: DropdownButton<String>(
                       value: locale.languageCode,
-                      items: [for (final language in LanguageService.languages.entries)
-                        DropdownMenuItem(value: language.key, child: Text(language.value))],
-                      onChanged: (code) { if (code != null) LanguageService.setLanguage(code); },
+                      items: [
+                        for (final language
+                            in LanguageService.languages.entries)
+                          DropdownMenuItem(
+                            value: language.key,
+                            child: Text(language.value),
+                          ),
+                      ],
+                      onChanged: (code) {
+                        if (code != null) LanguageService.setLanguage(code);
+                      },
                     ),
                   ),
                 ),
@@ -562,111 +653,120 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                if (!kIsWeb) Card(
-                  elevation: 0,
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: Colors.grey.shade200),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.system_update_alt, color: Color(0xFF087F70)),
-                            SizedBox(width: 8),
-                            Expanded(
+                if (!kIsWeb)
+                  Card(
+                    elevation: 0,
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: Colors.grey.shade200),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(
+                                Icons.system_update_alt,
+                                color: Color(0xFF087F70),
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Mise à jour de COLOMBE',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF075E54),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text('Version installée : $_installedVersion'),
+                          if (_updateInfo?.isUpdateAvailable ?? false)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
                               child: Text(
-                                'Mise à jour de COLOMBE',
-                                style: TextStyle(
+                                'Nouvelle version ${_updateInfo!.latestVersion} disponible.',
+                                style: const TextStyle(
+                                  color: Color(0xFF087F70),
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF075E54),
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text('Version installée : $_installedVersion'),
-                        if (_updateInfo?.isUpdateAvailable ?? false)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              'Nouvelle version ${_updateInfo!.latestVersion} disponible.',
-                              style: const TextStyle(
-                                color: Color(0xFF087F70),
-                                fontWeight: FontWeight.w600,
+                          if (_updateMessage != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                _updateMessage!,
+                                style: const TextStyle(color: Colors.black54),
                               ),
                             ),
-                          ),
-                        if (_updateMessage != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              _updateMessage!,
-                              style: const TextStyle(color: Colors.black54),
+                          if (_downloadingUpdate) ...[
+                            const SizedBox(height: 12),
+                            LinearProgressIndicator(value: _updateProgress),
+                            const SizedBox(height: 6),
+                            Text(
+                              _updateProgress == null
+                                  ? 'Téléchargement…'
+                                  : 'Téléchargement ${(_updateProgress! * 100).round()} %',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 12),
                             ),
-                          ),
-                        if (_downloadingUpdate) ...[
+                          ],
                           const SizedBox(height: 12),
-                          LinearProgressIndicator(value: _updateProgress),
-                          const SizedBox(height: 6),
-                          Text(
-                            _updateProgress == null
-                                ? 'Téléchargement…'
-                                : 'Téléchargement ${(_updateProgress! * 100).round()} %',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: _checkingForUpdates || _downloadingUpdate
-                              ? null
-                              : _checkForUpdates,
-                          icon: _checkingForUpdates
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.refresh),
-                          label: Text(
-                            _checkingForUpdates
-                                ? 'Recherche…'
-                                : 'Rechercher une mise à jour',
-                          ),
-                        ),
-                        if (_updateInfo?.isUpdateAvailable ?? false)
-                          FilledButton.icon(
-                            onPressed: _downloadingUpdate
+                          OutlinedButton.icon(
+                            onPressed: _checkingForUpdates || _downloadingUpdate
                                 ? null
-                                : _downloadAndInstallUpdate,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF087F70),
-                            ),
-                            icon: const Icon(Icons.download),
+                                : _checkForUpdates,
+                            icon: _checkingForUpdates
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.refresh),
                             label: Text(
-                              _downloadingUpdate
-                                  ? 'Mise à jour en cours…'
-                                  : Platform.isWindows
-                                      ? 'Télécharger et redémarrer'
-                                      : 'Télécharger et installer',
+                              _checkingForUpdates
+                                  ? 'Recherche…'
+                                  : 'Rechercher une mise à jour',
                             ),
                           ),
-                        if (Platform.isAndroid)
-                          const Text(
-                            'Android demandera de confirmer l’installation.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 11, color: Colors.black54),
-                          ),
-                      ],
+                          if (_updateInfo?.isUpdateAvailable ?? false)
+                            FilledButton.icon(
+                              onPressed: _downloadingUpdate
+                                  ? null
+                                  : _downloadAndInstallUpdate,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF087F70),
+                              ),
+                              icon: const Icon(Icons.download),
+                              label: Text(
+                                _downloadingUpdate
+                                    ? 'Mise à jour en cours…'
+                                    : Platform.isWindows
+                                    ? 'Télécharger et redémarrer'
+                                    : 'Télécharger et installer',
+                              ),
+                            ),
+                          if (Platform.isAndroid)
+                            const Text(
+                              'Android demandera de confirmer l’installation.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.black54,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
                 const SizedBox(height: 24),
                 OutlinedButton.icon(
                   onPressed: _signOut,
