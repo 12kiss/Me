@@ -748,8 +748,10 @@ class _ChatPageState extends State<ChatPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEFEAE2),
+      backgroundColor: const Color(0xFF101B2A),
       appBar: AppBar(
+        backgroundColor: const Color(0xFF14243A),
+        foregroundColor: Colors.white,
         titleSpacing: 0,
         actions: [
           if (!widget.isGroup && widget.counterpartId != null)
@@ -857,7 +859,7 @@ class _ChatPageState extends State<ChatPage> {
                           ? 'Démarrez la conversation $appEmoji'
                           : 'Aucun historique hors connexion disponible.',
                       style: const TextStyle(
-                        color: Colors.black54,
+                        color: Colors.white70,
                         fontSize: 15,
                       ),
                     ),
@@ -922,7 +924,7 @@ class _ChatPageState extends State<ChatPage> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.9),
+                                color: const Color(0xFF24374C),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -930,7 +932,7 @@ class _ChatPageState extends State<ChatPage> {
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.black54,
+                                  color: Colors.white70,
                                 ),
                               ),
                             ),
@@ -951,8 +953,8 @@ class _ChatPageState extends State<ChatPage> {
                             ),
                             decoration: BoxDecoration(
                               color: mine
-                                  ? const Color(0xFFD9FDD3)
-                                  : Colors.white,
+                                  ? const Color(0xFF48DAE0)
+                                  : const Color(0xFF24374C),
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
@@ -986,7 +988,7 @@ class _ChatPageState extends State<ChatPage> {
                                               style: const TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
-                                                color: Color(0xFF075E54),
+                                                color: Color(0xFF62E5E8),
                                               ),
                                             ),
                                             Text(
@@ -995,7 +997,7 @@ class _ChatPageState extends State<ChatPage> {
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                 fontSize: 10,
-                                                color: Colors.black54,
+                                                color: Colors.white70,
                                               ),
                                             ),
                                           ],
@@ -1007,7 +1009,12 @@ class _ChatPageState extends State<ChatPage> {
                                 ],
                                 SelectableText(
                                   (m['body'] ?? '').toString(),
-                                  style: const TextStyle(fontSize: 15),
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    color: mine
+                                        ? const Color(0xFF102838)
+                                        : Colors.white,
+                                  ),
                                 ),
                                 if (time != null) ...[
                                   const SizedBox(height: 3),
@@ -1025,9 +1032,11 @@ class _ChatPageState extends State<ChatPage> {
                                       ],
                                       Text(
                                         DateFormat('HH:mm').format(time),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 10,
-                                          color: Colors.black54,
+                                          color: mine
+                                              ? const Color(0xFF24485A)
+                                              : Colors.white70,
                                         ),
                                       ),
                                       if (mine &&
@@ -1091,11 +1100,12 @@ class _ChatPageState extends State<ChatPage> {
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.attach_file),
+                        : const Icon(Icons.attach_file, color: Colors.white70),
                   ),
                   Expanded(
                     child: TextField(
                       controller: _inputController,
+                      style: const TextStyle(color: Colors.white),
                       minLines: 1,
                       maxLines: 5,
                       textCapitalization: TextCapitalization.sentences,
@@ -1106,10 +1116,14 @@ class _ChatPageState extends State<ChatPage> {
                         prefixIcon: IconButton(
                           tooltip: 'Choisir un emoji',
                           onPressed: _pickEmoji,
-                          icon: const Icon(Icons.emoji_emotions_outlined),
+                          icon: const Icon(
+                            Icons.emoji_emotions_outlined,
+                            color: Colors.white70,
+                          ),
                         ),
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: const Color(0xFF24374C),
+                        hintStyle: const TextStyle(color: Colors.white60),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 10,

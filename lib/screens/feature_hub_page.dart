@@ -324,8 +324,128 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     );
   }
 
+  int _section = 0;
+  final Set<int> _visited = {0};
+
+  void _selectSection(int index) {
+    setState(() {
+      _section = index;
+      _visited.add(index);
+    });
+  }
+
+  static const _destinations = [
+    (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Messages'),
+    (Icons.groups_outlined, Icons.groups_rounded, 'Groupes'),
+    (Icons.school_outlined, Icons.school_rounded, 'École'),
+    (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
+    (Icons.apps_rounded, Icons.apps_rounded, 'Outils'),
+  ];
+
+  Widget _sectionPage(int index) {
+    if (!_visited.contains(index)) return const SizedBox.shrink();
+    return switch (index) {
+      0 => const HomePage(section: HomeSection.messages),
+      1 => const HomePage(section: HomeSection.groups),
+      2 => const SchoolWorkspacePage(),
+      3 => const ProfilePage(),
+      _ => _buildTools(context),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    const navy = Color(0xFF101D32);
+    const aqua = Color(0xFF48DAE0);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 900;
+        final pages = IndexedStack(
+          index: _section,
+          children: [
+            for (var i = 0; i < _destinations.length; i++) _sectionPage(i),
+          ],
+        );
+        return Scaffold(
+          body: Row(
+            children: [
+              if (wide)
+                NavigationRail(
+                  backgroundColor: navy,
+                  indicatorColor: aqua,
+                  selectedIndex: _section,
+                  onDestinationSelected: _selectSection,
+                  labelType: NavigationRailLabelType.all,
+                  leading: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Icon(Icons.forum_rounded, color: aqua, size: 30),
+                  ),
+                  selectedIconTheme: const IconThemeData(color: navy),
+                  unselectedIconTheme: const IconThemeData(
+                    color: Colors.white70,
+                  ),
+                  selectedLabelTextStyle: const TextStyle(
+                    color: aqua,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  unselectedLabelTextStyle: const TextStyle(
+                    color: Colors.white70,
+                  ),
+                  destinations: [
+                    for (final d in _destinations)
+                      NavigationRailDestination(
+                        icon: Icon(d.$1),
+                        selectedIcon: Icon(d.$2),
+                        label: Text(d.$3),
+                      ),
+                  ],
+                ),
+              Expanded(child: pages),
+            ],
+          ),
+          bottomNavigationBar: wide
+              ? null
+              : NavigationBarTheme(
+                  data: NavigationBarThemeData(
+                    backgroundColor: navy,
+                    indicatorColor: aqua,
+                    labelTextStyle: WidgetStateProperty.resolveWith(
+                      (states) => TextStyle(
+                        color: states.contains(WidgetState.selected)
+                            ? aqua
+                            : Colors.white70,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    iconTheme: WidgetStateProperty.resolveWith(
+                      (states) => IconThemeData(
+                        color: states.contains(WidgetState.selected)
+                            ? navy
+                            : Colors.white70,
+                      ),
+                    ),
+                  ),
+                  child: NavigationBar(
+                    height: 68,
+                    selectedIndex: _section,
+                    onDestinationSelected: _selectSection,
+                    destinations: [
+                      for (final d in _destinations)
+                        NavigationDestination(
+                          icon: Icon(d.$1),
+                          selectedIcon: Icon(d.$2),
+                          label: d.$3,
+                        ),
+                    ],
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTools(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('COLOMBE'),
@@ -464,7 +584,11 @@ class _ModuleCard extends StatelessWidget {
     ];
     final index = _modules.indexOf(module);
     final color = module.available && index >= 0
-        ? Color.lerp(Theme.of(context).colorScheme.primary, palette[index], 0.35)!
+        ? Color.lerp(
+            Theme.of(context).colorScheme.primary,
+            palette[index],
+            0.35,
+          )!
         : Colors.blueGrey;
     return Card(
       clipBehavior: Clip.antiAlias,

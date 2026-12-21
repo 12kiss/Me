@@ -139,7 +139,7 @@ class _LoginPageState extends State<LoginPage> {
                   children: [
                     Container(
                       width: double.infinity,
-                      height: 142,
+                      height: 190,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -155,24 +155,36 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         borderRadius: BorderRadius.circular(28),
                       ),
-                      child: Image.asset(
-                        'assets/colombe_icon.png',
-                        width: 76,
-                        height: 76,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Image.asset(
+                            'assets/colombe_icon.png',
+                            width: 68,
+                            height: 68,
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            appName,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 30,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Communiquer · Apprendre',
+                            style: TextStyle(
+                              color: Color(0xFF65E3E3),
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text(
-                      appName,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
-                        color: Color(0xFF102657),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
                     const Text(
                       'Votre espace pour communiquer et apprendre',
                       textAlign: TextAlign.center,

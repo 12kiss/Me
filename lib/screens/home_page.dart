@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../widgets/colombe_avatar.dart';
 import '../services/avatar_design_service.dart';
 
@@ -36,8 +40,11 @@ class _ChatSummary {
   });
 }
 
+enum HomeSection { all, messages, groups }
+
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.section = HomeSection.all});
+  final HomeSection section;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -45,7 +52,12 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   bool _loading = true;
-  _ChatSummary? _groupChat;
+  List<_ChatSummary> _groupChats = [];
+  String _search = '';
+  int _filter = 0;
+  final Set<String> _favorites = {};
+  String? _loadError;
+  Timer? _refreshTimer;
   List<_ChatSummary> _directChats = [];
   Map<String, String> _profiles = {};
   Map<String, String> _profileAvatars = {};
@@ -60,11 +72,13 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadChats();
+    unawaited(_loadFavorites());
     _subscribeRealtime();
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     if (_messagesChannel != null) {
       supabase.removeChannel(_messagesChannel!);
     }
@@ -79,7 +93,10 @@ class _HomePageState extends State<HomePage> {
           schema: 'public',
           table: 'messages',
           callback: (_) {
-            if (mounted) _loadChats(silent: true);
+            _refreshTimer?.cancel();
+            _refreshTimer = Timer(const Duration(milliseconds: 450), () {
+              if (mounted) _loadChats(silent: true);
+            });
           },
         )
         .subscribe();
@@ -188,7 +205,7 @@ class _HomePageState extends State<HomePage> {
         }
       }
 
-      _ChatSummary? groupSummary;
+      final groupSummaries = <_ChatSummary>[];
       final directs = <_ChatSummary>[];
 
       for (final c in rawConvs) {
@@ -213,13 +230,15 @@ class _HomePageState extends State<HomePage> {
           final title = (c['title']?.toString().trim().isNotEmpty ?? false)
               ? c['title'].toString().trim()
               : defaultGroupName;
-          groupSummary = _ChatSummary(
-            id: cid,
-            kind: kind,
-            title: title,
-            lastBody: lastBody,
-            lastAt: lastAt,
-            hasUnread: hasUnread,
+          groupSummaries.add(
+            _ChatSummary(
+              id: cid,
+              kind: kind,
+              title: title,
+              lastBody: lastBody,
+              lastAt: lastAt,
+              hasUnread: hasUnread,
+            ),
           );
         } else {
           final resolvedTitle =
@@ -260,14 +279,24 @@ class _HomePageState extends State<HomePage> {
           _profileAvatars = avatarMap;
           _profileStatuses = statusMap;
           _profilePresence = presenceMap;
-          _groupChat = groupSummary;
+          _groupChats = groupSummaries
+            ..sort(
+              (a, b) => (b.lastAt ?? DateTime(1970)).compareTo(
+                a.lastAt ?? DateTime(1970),
+              ),
+            );
+          _loadError = null;
           _directChats = directs;
           _loading = false;
         });
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _loading = false);
+        setState(() {
+          _loading = false;
+          _loadError =
+              'Impossible de charger les discussions. Vérifiez la connexion.';
+        });
       }
     }
   }
@@ -290,36 +319,6 @@ class _HomePageState extends State<HomePage> {
     );
     if (mounted) {
       await _loadChats(silent: true);
-    }
-  }
-
-  Future<void> _openGroupFallback() async {
-    if (_groupChat != null) {
-      await _openChat(_groupChat!);
-      return;
-    }
-    try {
-      final row = await supabase
-          .from('conversations')
-          .select('id, title')
-          .eq('kind', 'group')
-          .limit(1)
-          .single();
-      if (!mounted) return;
-      final title = (row['title']?.toString().trim().isNotEmpty ?? false)
-          ? row['title'].toString().trim()
-          : defaultGroupName;
-      await _openChat(
-        _ChatSummary(id: row['id'].toString(), kind: 'group', title: title),
-      );
-    } catch (_) {
-      if (mounted) {
-        showMsg(
-          context,
-          'Le $defaultGroupName doit être initialisé sur le serveur.',
-          isError: true,
-        );
-      }
     }
   }
 
@@ -411,10 +410,10 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildChatTile(_ChatSummary chat, {bool isGroup = false}) {
     final profileStatus = chat.statusText?.trim() ?? '';
-    final subtitleText = profileStatus.isNotEmpty
-        ? profileStatus
-        : (chat.lastBody?.trim().isNotEmpty ?? false)
+    final subtitleText = (chat.lastBody?.trim().isNotEmpty ?? false)
         ? chat.lastBody!.trim()
+        : profileStatus.isNotEmpty
+        ? profileStatus
         : (isGroup
               ? 'Groupe privé · jusqu’à $maxAuthorizedMembers membres'
               : 'Ouvrir la conversation');
@@ -472,6 +471,8 @@ class _HomePageState extends State<HomePage> {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (_favorites.contains(chat.id))
+            const Icon(Icons.star_rounded, size: 16, color: Color(0xFFB77913)),
           if (chat.lastAt != null)
             Text(
               formatChatListTime(chat.lastAt),
@@ -505,71 +506,173 @@ class _HomePageState extends State<HomePage> {
           ],
         ],
       ),
-      onTap: () => isGroup ? _openGroupFallback() : _openChat(chat),
+      onLongPress: () => _toggleFavorite(chat.id),
+      onTap: () => _openChat(chat),
     );
+  }
+
+  Future<void> _loadFavorites() async {
+    final prefs = await SharedPreferences.getInstance();
+    final values = prefs.getStringList('colombe_favorites_$_myId') ?? [];
+    if (mounted) setState(() => _favorites.addAll(values));
+  }
+
+  Future<void> _toggleFavorite(String id) async {
+    setState(() {
+      if (!_favorites.remove(id)) _favorites.add(id);
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('colombe_favorites_$_myId', _favorites.toList());
   }
 
   @override
   Widget build(BuildContext context) {
-    final groupItem =
-        _groupChat ??
-        const _ChatSummary(id: '', kind: 'group', title: defaultGroupName);
-
+    final groups = widget.section == HomeSection.groups;
+    final all = widget.section == HomeSection.all;
+    final source = groups
+        ? _groupChats
+        : all
+        ? [..._directChats, ..._groupChats]
+        : _directChats;
+    final query = _search.trim().toLowerCase();
+    final chats = source
+        .where(
+          (chat) =>
+              (query.isEmpty ||
+                  ('${chat.title} ${chat.lastBody ?? ''}')
+                      .toLowerCase()
+                      .contains(query)) &&
+              (_filter == 0 ||
+                  (_filter == 1
+                      ? chat.hasUnread
+                      : _favorites.contains(chat.id))),
+        )
+        .toList();
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Text('$appEmoji ', style: TextStyle(fontSize: 24)),
-            Text(appName, style: TextStyle(fontWeight: FontWeight.bold)),
-          ],
+        title: Text(
+          all
+              ? appName
+              : groups
+              ? 'Groupes'
+              : 'Messages',
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Profil utilisateur',
-            icon: const Icon(Icons.person_outline),
-            onPressed: () async {
-              await Navigator.push(
+          if (all)
+            IconButton(
+              tooltip: 'Profil utilisateur',
+              icon: const Icon(Icons.person_outline),
+              onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const ProfilePage()),
-              );
-              if (mounted) _loadChats(silent: true);
-            },
+              ),
+            ),
+          if (all)
+            IconButton(
+              tooltip: 'Déconnexion',
+              icon: const Icon(Icons.logout),
+              onPressed: () => supabase.auth.signOut(),
+            ),
+        ],
+      ),
+      floatingActionButton: groups
+          ? null
+          : FloatingActionButton(
+              backgroundColor: const Color(0xFF087F70),
+              foregroundColor: Colors.white,
+              tooltip: 'Nouvelle discussion',
+              onPressed: _createPrivateChat,
+              child: const Icon(Icons.edit_rounded),
+            ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: TextField(
+              onChanged: (value) => setState(() => _search = value),
+              decoration: InputDecoration(
+                hintText: 'Rechercher une discussion',
+                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
           ),
-          IconButton(
-            tooltip: 'Déconnexion',
-            icon: const Icon(Icons.logout),
-            onPressed: () => supabase.auth.signOut(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Row(
+              children: [
+                for (var i = 0; i < 3; i++) ...[
+                  ChoiceChip(
+                    label: Text(['Tous', 'Non lus', 'Favoris'][i]),
+                    selected: _filter == i,
+                    onSelected: (_) => setState(() => _filter = i),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+                    onRefresh: () => _loadChats(silent: true),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.only(bottom: 84),
+                      children: [
+                        if (_loadError != null)
+                          ListTile(
+                            leading: const Icon(Icons.cloud_off_outlined),
+                            title: Text(_loadError!),
+                            trailing: IconButton(
+                              tooltip: 'Réessayer',
+                              onPressed: () => _loadChats(),
+                              icon: const Icon(Icons.refresh),
+                            ),
+                          ),
+                        if (chats.isEmpty && _loadError == null)
+                          Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Column(
+                              children: [
+                                const Icon(Icons.forum_outlined, size: 42),
+                                const SizedBox(height: 12),
+                                Text(
+                                  query.isNotEmpty || _filter != 0
+                                      ? 'Aucune discussion ne correspond.'
+                                      : groups
+                                      ? 'Aucun groupe disponible pour le moment.'
+                                      : 'Démarrez une discussion avec le bouton en bas à droite.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        for (final chat in chats) ...[
+                          _buildChatTile(chat, isGroup: chat.kind == 'group'),
+                          const Divider(height: 1, indent: 78),
+                        ],
+                        if (chats.isNotEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Text(
+                              'Maintenez une discussion pour modifier ses favoris.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF087F70),
-        foregroundColor: Colors.white,
-        tooltip: 'Nouvelle discussion',
-        onPressed: _createPrivateChat,
-        child: const Icon(Icons.message),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: () => _loadChats(),
-              child: ListView(
-                children: [
-                  _buildChatTile(groupItem, isGroup: true),
-                  const Divider(height: 1),
-                  if (_directChats.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(28),
-                      child: Text(
-                        'Aucune discussion privée pour le moment.\nTouchez le bouton en bas à droite pour démarrer.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.black54),
-                      ),
-                    ),
-                  ..._directChats.map((c) => _buildChatTile(c)),
-                ],
-              ),
-            ),
     );
   }
 }

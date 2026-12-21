@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/language_service.dart';
+import '../widgets/school_overview.dart';
 import 'school_chat_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
@@ -522,6 +523,7 @@ class SchoolConsolePage extends StatefulWidget {
 }
 
 class _SchoolConsolePageState extends State<SchoolConsolePage> {
+  int _overviewDays = 7;
   final _data = <String, List<SchoolRow>>{};
   final _names = <String, String>{};
   bool _loading = true;
@@ -1132,6 +1134,20 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         : ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              if (_admin)
+                SchoolOverview(
+                  name: widget.name,
+                  classes: rows('school_classes'),
+                  members: rows('school_memberships'),
+                  attendance: rows('school_attendance'),
+                  pending: rows('school_membership_requests')
+                      .where((r) => r['status'] == 'pending')
+                      .toList(),
+                  days: _overviewDays,
+                  onDaysChanged: (days) => setState(() => _overviewDays = days),
+                  onReview: _review,
+                  nameFor: (id) => _names[id] ?? id,
+                ),
               Text(
                 'Rôle · ${widget.role}',
                 style: Theme.of(context).textTheme.titleMedium,

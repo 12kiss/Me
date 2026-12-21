@@ -1,0 +1,71 @@
+name: COLOMBE 0.1.8
+on:
+  push:
+    branches: ['implementation/interface-0.1.8']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - run: python tool/configure_android_webrtc.py
+      - name: Configure signing when available
+        env:
+          COLOMBE_ANDROID_KEYSTORE_BASE64: ${{ secrets.COLOMBE_ANDROID_KEYSTORE_BASE64 }}
+          COLOMBE_ANDROID_STORE_PASSWORD: ${{ secrets.COLOMBE_ANDROID_STORE_PASSWORD }}
+          COLOMBE_ANDROID_KEY_ALIAS: ${{ secrets.COLOMBE_ANDROID_KEY_ALIAS }}
+          COLOMBE_ANDROID_KEY_PASSWORD: ${{ secrets.COLOMBE_ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$COLOMBE_ANDROID_KEYSTORE_BASE64" ]; then
+            python tool/configure_android_signing.py
+          else
+            echo "Using the project's test signing configuration."
+          fi
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COLOMBE-Android-0.1.8
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath COLOMBE-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COLOMBE-Windows-0.1.8
+          path: COLOMBE-Windows.zip
+          if-no-files-found: error
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build web --base-href /app/ --no-wasm-dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COLOMBE-Web-0.1.8
+          path: build/web
+          if-no-files-found: error
+
