@@ -55,6 +55,7 @@ class _HomePageState extends State<HomePage> {
   List<_ChatSummary> _groupChats = [];
   String _search = '';
   int _filter = 0;
+  _ChatSummary? _selectedChat;
   final Set<String> _favorites = {};
   String? _loadError;
   Timer? _refreshTimer;
@@ -302,6 +303,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _openChat(_ChatSummary chat) async {
+    if (_splitView && mounted) {
+      setState(() => _selectedChat = chat);
+      return;
+    }
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -425,6 +430,9 @@ class _HomePageState extends State<HomePage> {
         : const Color(0xFF087F70);
 
     return ListTile(
+      selected: _splitView && _selectedChat?.id == chat.id,
+      selectedTileColor: const Color(0xFF164458),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: Stack(
         clipBehavior: Clip.none,
@@ -464,7 +472,9 @@ class _HomePageState extends State<HomePage> {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontWeight: chat.hasUnread ? FontWeight.w600 : FontWeight.normal,
-          color: chat.hasUnread ? Colors.black87 : Colors.black54,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? (chat.hasUnread ? Colors.white : Colors.white70)
+              : (chat.hasUnread ? Colors.black87 : Colors.black54),
         ),
       ),
       trailing: Column(
@@ -483,6 +493,8 @@ class _HomePageState extends State<HomePage> {
                     : FontWeight.normal,
                 color: chat.hasUnread
                     ? const Color(0xFF087F70)
+                    : Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white60
                     : Colors.black54,
               ),
             ),
@@ -525,8 +537,82 @@ class _HomePageState extends State<HomePage> {
     await prefs.setStringList('colombe_favorites_$_myId', _favorites.toList());
   }
 
+  bool get _splitView =>
+      widget.section != HomeSection.all &&
+      MediaQuery.sizeOf(context).width >= 1100;
+
   @override
   Widget build(BuildContext context) {
+    if (!_splitView) return _buildList(context);
+    final chat = _selectedChat;
+    return Row(
+      children: [
+        SizedBox(width: 350, child: _buildList(context)),
+        const VerticalDivider(width: 1, thickness: 1, color: Color(0xFF26394E)),
+        Expanded(
+          child: chat == null
+              ? _welcomePanel()
+              : ChatPage(
+                  key: ValueKey(chat.id),
+                  embedded: true,
+                  conversationId: chat.id,
+                  title: chat.title,
+                  isGroup: chat.kind == 'group',
+                  counterpartId: chat.profileId,
+                  initialProfiles: _profiles,
+                  initialAvatars: _profileAvatars,
+                  initialStatuses: _profileStatuses,
+                  initialPresence: _profilePresence,
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _welcomePanel() => Container(
+    color: const Color(0xFF101B2A),
+    child: Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 430),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF173752), Color(0xFF125568)],
+                  ),
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Image.asset('assets/colombe_icon.png', width: 72, height: 72),
+              ),
+              const SizedBox(height: 22),
+              const Text('Messagerie COLOMBE',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              const Text('Sélectionnez une discussion pour échanger vos messages et vos fichiers.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, fontSize: 15, height: 1.5)),
+              if (widget.section != HomeSection.groups) ...[
+                const SizedBox(height: 22),
+                FilledButton.icon(
+                  onPressed: _createPrivateChat,
+                  icon: const Icon(Icons.edit_rounded),
+                  label: const Text('Nouvelle discussion'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _buildList(BuildContext context) {
     final groups = widget.section == HomeSection.groups;
     final all = widget.section == HomeSection.all;
     final source = groups

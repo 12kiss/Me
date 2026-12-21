@@ -372,13 +372,21 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
               if (wide)
                 NavigationRail(
                   backgroundColor: navy,
+                  extended: true,
+                  minExtendedWidth: 210,
                   indicatorColor: aqua,
                   selectedIndex: _section,
                   onDestinationSelected: _selectSection,
-                  labelType: NavigationRailLabelType.all,
                   leading: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 18),
-                    child: Icon(Icons.forum_rounded, color: aqua, size: 30),
+                    padding: EdgeInsets.fromLTRB(12, 22, 12, 30),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image(image: AssetImage('assets/colombe_icon.png'), width: 38, height: 38),
+                        SizedBox(width: 10),
+                        Text('COLOMBE', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
                   ),
                   selectedIconTheme: const IconThemeData(color: navy),
                   unselectedIconTheme: const IconThemeData(

@@ -19,6 +19,7 @@ class ChatPage extends StatefulWidget {
   final String conversationId;
   final String title;
   final bool isGroup;
+  final bool embedded;
   final String? counterpartId;
   final Map<String, String>? initialProfiles;
   final Map<String, String>? initialAvatars;
@@ -30,6 +31,7 @@ class ChatPage extends StatefulWidget {
     required this.conversationId,
     required this.title,
     this.isGroup = false,
+    this.embedded = false,
     this.counterpartId,
     this.initialProfiles,
     this.initialAvatars,
@@ -750,6 +752,7 @@ class _ChatPageState extends State<ChatPage> {
     return Scaffold(
       backgroundColor: const Color(0xFF101B2A),
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.embedded,
         backgroundColor: const Color(0xFF14243A),
         foregroundColor: Colors.white,
         titleSpacing: 0,
@@ -948,8 +951,9 @@ class _ChatPageState extends State<ChatPage> {
                               vertical: 8,
                             ),
                             constraints: BoxConstraints(
-                              maxWidth:
-                                  MediaQuery.of(context).size.width * 0.78,
+                              maxWidth: widget.embedded
+                                  ? 480
+                                  : MediaQuery.of(context).size.width * 0.78,
                             ),
                             decoration: BoxDecoration(
                               color: mine

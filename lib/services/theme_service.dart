@@ -35,13 +35,13 @@ extension ColombeThemeStyle on ColombeTheme {
   ThemeData get theme {
     final (primary, surface, bar, palette) = switch (this) {
       ColombeTheme.midnight => (
-        const Color(0xFF4055C8),
-        const Color(0xFFF3F5FF),
-        const Color(0xFF14234F),
+        const Color(0xFF48DAE0),
+        const Color(0xFF0B1522),
+        const Color(0xFF14243A),
         const ColombePalette([
-          Color(0xFF14234F),
-          Color(0xFF5441B5),
-        ], Color(0xFFFFCF52)),
+          Color(0xFF10233D),
+          Color(0xFF15566A),
+        ], Color(0xFF48DAE0)),
       ),
       ColombeTheme.academy => (
         const Color(0xFF1755A6),
@@ -64,11 +64,28 @@ extension ColombeThemeStyle on ColombeTheme {
     };
     return ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: primary).copyWith(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: primary,
+        brightness: this == ColombeTheme.midnight ? Brightness.dark : Brightness.light,
+      ).copyWith(
         secondary: palette.accent,
         onSecondary: const Color(0xFF17264B),
+        surface: this == ColombeTheme.midnight
+            ? const Color(0xFF14243A)
+            : null,
       ),
       scaffoldBackgroundColor: surface,
+      cardColor: this == ColombeTheme.midnight ? const Color(0xFF14243A) : null,
+      inputDecorationTheme: this == ColombeTheme.midnight
+          ? InputDecorationTheme(
+              filled: true,
+              fillColor: const Color(0xFF1B2D42),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
+              ),
+            )
+          : null,
       appBarTheme: AppBarTheme(
         backgroundColor: bar,
         foregroundColor: Colors.white,
