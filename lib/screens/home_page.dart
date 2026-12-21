@@ -615,6 +615,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildList(BuildContext context) {
     final groups = widget.section == HomeSection.groups;
     final all = widget.section == HomeSection.all;
+    final compact = MediaQuery.sizeOf(context).width < 900 && !all;
     final source = groups
         ? _groupChats
         : all
@@ -636,7 +637,15 @@ class _HomePageState extends State<HomePage> {
         .toList();
     return Scaffold(
       appBar: AppBar(
-        title: Text(
+        title: compact
+            ? Row(
+                children: [
+                  Image.asset('assets/colombe_icon.png', width: 30, height: 30),
+                  const SizedBox(width: 10),
+                  const Text('COLOMBE', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1)),
+                ],
+              )
+            : Text(
           all
               ? appName
               : groups
@@ -673,6 +682,15 @@ class _HomePageState extends State<HomePage> {
             ),
       body: Column(
         children: [
+          if (compact)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(groups ? 'Groupes' : 'Messages',
+                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: TextField(
@@ -727,8 +745,16 @@ class _HomePageState extends State<HomePage> {
                             padding: const EdgeInsets.all(32),
                             child: Column(
                               children: [
-                                const Icon(Icons.forum_outlined, size: 42),
-                                const SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.all(19),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF17384A),
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
+                                  child: const Icon(Icons.forum_rounded,
+                                    size: 34, color: Color(0xFF48DAE0)),
+                                ),
+                                const SizedBox(height: 16),
                                 Text(
                                   query.isNotEmpty || _filter != 0
                                       ? 'Aucune discussion ne correspond.'
