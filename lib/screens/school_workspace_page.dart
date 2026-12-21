@@ -1240,6 +1240,101 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     ],
   );
 
+  Widget _studentOverview() {
+    final published = rows('school_items').where((r) => r['published'] == true);
+    final uid = supabase.auth.currentUser?.id;
+    final submitted = rows('school_submissions')
+        .where((r) => r['student_id'] == uid)
+        .map((r) => r['item_id'])
+        .toSet();
+    final assignments = published
+        .where((r) => r['kind'] == 'assignment' && !submitted.contains(r['id']))
+        .toList();
+    final now = DateTime.now();
+    final upcoming =
+        published.where((r) {
+          final start = DateTime.tryParse(r['starts_at']?.toString() ?? '');
+          return r['kind'] == 'timetable' &&
+              start != null &&
+              !start.isBefore(now);
+        }).toList()..sort(
+          (a, b) =>
+              DateTime.parse(a['starts_at'])
+                  .compareTo(DateTime.parse(b['starts_at'])),
+        );
+    Widget card(
+      IconData icon,
+      String title,
+      String subtitle,
+      VoidCallback? onTap,
+    ) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Card(
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFF304359)),
+        ),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 6,
+          ),
+          leading: Icon(icon, color: const Color(0xFF48DAE0), size: 28),
+          title: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(subtitle),
+          trailing: onTap == null
+              ? null
+              : const Icon(Icons.chevron_right_rounded),
+          onTap: onTap,
+        ),
+      ),
+    );
+    final next = upcoming.firstOrNull;
+    final start = next == null
+        ? null
+        : DateTime.tryParse(next['starts_at'].toString())?.toLocal();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          widget.name,
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Aujourd’hui',
+          style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 10),
+        card(
+          Icons.assignment_outlined,
+          'À rendre',
+          '${assignments.length} devoir(s)',
+          assignments.isEmpty ? null : () => _openItem(assignments.first),
+        ),
+        card(
+          Icons.check_circle_outline,
+          'Devoirs rendus',
+          '${submitted.length} remise(s)',
+          null,
+        ),
+        card(
+          Icons.event_outlined,
+          'Prochain cours',
+          next == null
+              ? 'Aucun cours prévu'
+              : '${_label(next)} · ${start!.day}/${start.month} ${start.hour} h ${start.minute.toString().padLeft(2, '0')}',
+          next == null ? null : () => _openItem(next),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -1253,6 +1348,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         : ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              if (!_admin && !_teacher) _studentOverview(),
               if (_admin)
                 SchoolOverview(
                   name: widget.name,

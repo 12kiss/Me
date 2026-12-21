@@ -29,8 +29,15 @@ void main() {
     expect(find.text('Se connecter'), findsOneWidget);
   });
 
-  testWidgets('school entry opens registration and can return home', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: LoginPage()));
+  testWidgets('school entry opens registration and can return home', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(
+      locale: Locale('fr'),
+      supportedLocales: [Locale('fr'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: LoginPage(),
+    ));
     await tester.tap(find.text('Rejoindre une école'));
     await tester.pumpAndSettle();
     expect(find.text('Créer mon compte'), findsOneWidget);
