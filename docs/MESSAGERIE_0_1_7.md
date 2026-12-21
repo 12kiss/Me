@@ -11,8 +11,10 @@ Les fichiers MP4, MOV, MP3, M4A et WAV peuvent être joints, dans la limite de
 
 ## Supabase
 
-Appliquer les migrations `20261221_avatar_designs.sql` et
-`20261221_conversation_media.sql` après les migrations existantes.
+La migration `20261221_avatar_designs.sql` est déjà appliquée au projet COLOMBE.
+Pour les pièces jointes audio et vidéo, ajouter les types MIME correspondants
+aux types autorisés du bucket privé `colombe-files` via l’API Storage ou le
+tableau de bord Supabase, en conservant les types existants.
 Les politiques de conversation, Storage et Realtime doivent être actives.
 Les appels nécessitent des autorisations micro et caméra et une configuration
 TURN adaptée aux réseaux des participants.
