@@ -13,7 +13,7 @@ const server = http.createServer(async (q, r) => {
 
 const me = '00000000-0000-0000-0000-000000000001', uid = n => `00000000-0000-0000-0000-0000000000${n}`;
 const ago = m => new Date(Date.now() - m * 6e4).toISOString();
-const people = [[me, 'David Exemple'], [uid(11), 'Amina'], [uid(12), 'Samuel'], [uid(13), 'Nadia']].map(([id, display_name], i) => ({ id, display_name, avatar_url: null, avatar_design: [3, 0, 1, 2][i], status_text: i === 1 ? 'Au jardin' : null, presence_status: i === 3 ? 'away' : 'available', username: `ex${i}`, app_role: 'student' }));
+const people = [[me, 'David Exemple'], [uid(11), 'Amina'], [uid(12), 'Samuel'], [uid(13), 'Nadia']].map(([id, display_name], i) => ({ id, display_name, avatar_url: null, avatar_design: null, status_text: i === 1 ? 'Au jardin' : null, presence_status: i === 3 ? 'away' : 'available', username: `ex${i}`, app_role: 'student' }));
 const conv = [[uid(21), 'direct', null], [uid(22), 'direct', null], [uid(23), 'direct', null], [uid(24), 'group', '6e A']].map(([id, kind, title]) => ({ id, kind, title, created_at: ago(9000) }));
 const msg = (c, n, from, body, m, extra = {}) => ({ id: uid(n), client_message_id: uid(n), conversation_id: c, sender_id: from, body, created_at: ago(m), edited_at: null, deleted_at: null, reply_to: null, media: null, ...extra });
 const messages = [
@@ -21,7 +21,7 @@ const messages = [
   msg(uid(22), 35, uid(12), 'On révise ce soir ?', 90), msg(uid(23), 36, me, 'À demain', 1500), msg(uid(24), 37, uid(12), 'Qui a fait l’exercice 3 ?', 1600),
 ];
 const feed = [[41, uid(11), 'Amina', 'text', 'Sortie au jardin botanique 🌿', 30], [42, uid(12), 'Samuel', 'music', 'Ma chanson du matin', 80], [43, me, 'David Exemple', 'text', 'Bonne chance pour l’interro !', 20]]
-  .map(([n, user_id, name, kind, body, m]) => ({ id: uid(n), user_id, mine: user_id === me, name, kind, body, path: kind === 'text' ? null : 'x/y.mp3', created_at: ago(m), expires_at: ago(m - 1440), seen: user_id === me, views: 2, avatar_url: null, avatar_design: { Amina: 0, Samuel: 1 }[name] ?? 3, duration_ms: 3000, reaction: null }));
+  .map(([n, user_id, name, kind, body, m]) => ({ id: uid(n), user_id, mine: user_id === me, name, kind, body, path: kind === 'text' ? null : 'x/y.mp3', created_at: ago(m), expires_at: ago(m - 1440), seen: user_id === me, views: 2, avatar_url: null, avatar_design: null, duration_ms: 3000, reaction: null }));
 const school = uid(51);
 const tables = {
   profiles: people, messages, schools: [{ id: school, name: 'Institut Exemple', country_code: 'CD', city: 'Goma' }],
@@ -79,7 +79,8 @@ const tel = await open(430, 900, false); await shot(tel, 'tel_connexion'); await
 const p = await open(430, 900, true); const dock = x => p.mouse.click(x, 850);
 await shot(p, 'tel_messages'); await dock(130); await shot(p, 'tel_statuts'); await p.mouse.click(215, 420); await shot(p, 'tel_voir_statut'); await p.close();
 const p2 = await open(430, 900, true); const dock2 = x => p2.mouse.click(x, 850);
-await dock2(300); await shot(p2, 'tel_ecole'); await p2.mouse.click(110, 180); await shot(p2, 'tel_tableau'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(320, 180); await shot(p2, 'tel_devoirs'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(320, 315); await shot(p2, 'tel_presences'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(110, 315); await shot(p2, 'tel_cours'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900);  await dock2(380); await shot(p2, 'tel_profil'); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
-const p3 = await open(430, 900, true); await p3.mouse.click(215, 390); await shot(p3, 'tel_conversation'); await p3.mouse.click(130, 32); await shot(p3, 'tel_contact'); await p3.close();
+await dock2(300); await shot(p2, 'tel_ecole'); await p2.mouse.click(110, 217); await shot(p2, 'tel_devoirs'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(320, 217); await shot(p2, 'tel_cours'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(110, 352); await shot(p2, 'tel_presences'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900);
+await dock2(380); await shot(p2, 'tel_profil'); await p2.mouse.click(320, 632); await shot(p2, 'tel_outils'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
+const p3 = await open(430, 900, true); await p3.mouse.click(215, 360); await shot(p3, 'tel_conversation'); await p3.mouse.click(130, 32); await shot(p3, 'tel_contact'); await p3.close();
 const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 480); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
 await browser.close(); server.close();

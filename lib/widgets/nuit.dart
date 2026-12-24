@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'colombe_brand.dart';
 
 /// Couleurs de la simulation COLOMBE.
 abstract final class Nuit {
@@ -95,29 +96,9 @@ class _SkyPainter extends CustomPainter {
       canvas.drawPath(path, Paint()..color = color);
     }
 
-    wave(.3, .07, const Color(0x261D4ED8));
-    wave(.62, .08, const Color(0x33A21CAF));
-    wave(.84, .05, const Color(0x330E7490));
-
-    final thread = Paint()
-      ..color = const Color(0x2E8EE9F7)
-      ..strokeWidth = 1;
-    final knot = Paint()..color = const Color(0x808EE9F7);
-    for (final figure in const [
-      [Offset(.74, .03), Offset(.86, .1), Offset(.97, .07), Offset(.9, .19)],
-      [Offset(.03, .2), Offset(.14, .16), Offset(.1, .29)],
-      [Offset(.62, .55), Offset(.78, .5), Offset(.93, .58), Offset(.8, .67)],
-      [Offset(.06, .72), Offset(.2, .66), Offset(.3, .77)],
-    ]) {
-      final points = [
-        for (final point in figure)
-          Offset(point.dx * size.width, point.dy * size.height),
-      ];
-      for (var i = 0; i < points.length; i++) {
-        if (i > 0) canvas.drawLine(points[i - 1], points[i], thread);
-        canvas.drawCircle(points[i], 1.8, knot);
-      }
-    }
+    wave(.3, .07, const Color(0x141D4ED8));
+    wave(.62, .08, const Color(0x1AA21CAF));
+    wave(.84, .05, const Color(0x1A0E7490));
 
     final random = math.Random(7);
     final star = Paint();
@@ -256,7 +237,6 @@ class GlowIcon extends StatelessWidget {
         ],
         stops: const [0, .5, 1],
       ),
-      border: Border.all(color: Color.lerp(color, Colors.white, .45)!),
       boxShadow: [
         BoxShadow(
           color: color.withValues(alpha: .45),
@@ -387,7 +367,7 @@ class GlowGrid extends StatelessWidget {
 
 /// Titre en dégradé blanc, bleu et violet.
 class GlowTitle extends StatelessWidget {
-  const GlowTitle(this.text, {super.key, this.size = 24});
+  const GlowTitle(this.text, {super.key, this.size = 25});
   final String text;
   final double size;
 
@@ -402,26 +382,10 @@ class GlowTitle extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         color: Colors.white,
-        fontFamily: 'Sora',
         fontSize: size,
         fontWeight: FontWeight.w800,
         letterSpacing: -.4,
       ),
-    ),
-  );
-}
-
-/// La colombe de la simulation, avec son rameau.
-class Dove extends StatelessWidget {
-  const Dove({super.key, required this.size});
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Text(
-      '🕊️',
-      textScaler: TextScaler.noScaling,
-      style: TextStyle(fontSize: size, height: 1.1, color: Colors.white),
     ),
   );
 }
@@ -448,7 +412,7 @@ class DoveOrb extends StatelessWidget {
             ),
             boxShadow: [BoxShadow(color: Color(0x885CE1F2), blurRadius: 40)],
           ),
-          child: Dove(size: size * .52),
+          child: ColombeDove(size: size * .6),
         ),
       ),
     ),
@@ -633,7 +597,7 @@ class NuitDock extends StatelessWidget {
                             BoxShadow(color: Color(0x885CE1F2), blurRadius: 16),
                           ],
                         ),
-                        child: const Dove(size: 28),
+                        child: const ColombeDove(size: 33),
                       ),
                     ),
                   ),
@@ -734,7 +698,7 @@ class NuitRail extends StatelessWidget {
                   colors: [Nuit.aqua, Color(0xFFA78BFA)],
                 ),
               ),
-              child: const Dove(size: 28),
+              child: const ColombeDove(size: 33),
             ),
           ),
           const SizedBox(height: 14),

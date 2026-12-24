@@ -19,9 +19,8 @@ import '../widgets/nuit.dart';
 import '../widgets/lock_gate.dart';
 import 'account_page.dart';
 import 'ai_assistant_page.dart';
-import 'help_page.dart';
-import 'home_page.dart';
 import 'notices_page.dart';
+import 'tools_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -302,7 +301,7 @@ class _ProfilePageState extends State<ProfilePage> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: Column(
             children: [
-              const GlowTitle('Mon visage', size: 20),
+              const GlowTitle('Mon avatar', size: 20),
               const SizedBox(height: 14),
               Wrap(
                 spacing: 14,
@@ -333,10 +332,10 @@ class _ProfilePageState extends State<ProfilePage> {
       await AvatarDesignService.save(choice);
       if (!mounted) return;
       setState(() => _avatarDesign = choice);
-      showMsg(context, 'Visage enregistré.');
+      showMsg(context, 'Avatar enregistré.');
     } catch (_) {
       if (mounted) {
-        showMsg(context, 'Visage non enregistré. Réessaie.', isError: true);
+        showMsg(context, 'Avatar non enregistré. Réessaie.', isError: true);
       }
     }
   }
@@ -453,40 +452,32 @@ class _ProfilePageState extends State<ProfilePage> {
                 GlowGrid(
                   children: [
                     GlowTile(
-                      icon: Icons.smart_toy_outlined,
-                      color: Nuit.cyan,
-                      title: 'Assistant IA',
-                      subtitle: 'Ton tuteur',
-                      onTap: () => _go(const AiAssistantPage()),
-                    ),
-                    GlowTile(
-                      icon: Icons.groups_outlined,
-                      color: Nuit.violet,
-                      title: 'Mes groupes',
-                      subtitle: 'Perso et école',
-                      onTap: () =>
-                          _go(const HomePage(section: HomeSection.groups)),
-                    ),
-                    GlowTile(
-                      icon: Icons.face_outlined,
-                      color: Nuit.vert,
-                      title: 'Mon visage',
-                      subtitle: 'Choisir un dessin',
-                      onTap: _chooseFace,
-                    ),
-                    GlowTile(
-                      icon: Icons.photo_camera_outlined,
+                      icon: Icons.photo_camera_rounded,
                       color: Nuit.rose,
                       title: 'Ma photo',
                       subtitle: 'Changer la photo',
                       onTap: _uploadingAvatar ? null : _pickAndUploadAvatar,
                     ),
                     GlowTile(
-                      icon: Icons.help_outline_rounded,
+                      icon: Icons.face_rounded,
                       color: Nuit.orange,
-                      title: 'Aide',
-                      subtitle: 'Guides et version web',
-                      onTap: () => _go(const HelpPage()),
+                      title: 'Mon avatar',
+                      subtitle: '12 modèles',
+                      onTap: _chooseFace,
+                    ),
+                    GlowTile(
+                      icon: Icons.smart_toy_rounded,
+                      color: Nuit.cyan,
+                      title: 'Assistant IA',
+                      subtitle: 'Ton tuteur',
+                      onTap: () => _go(const AiAssistantPage()),
+                    ),
+                    GlowTile(
+                      icon: Icons.apps_rounded,
+                      color: Nuit.vert,
+                      title: 'Outils',
+                      subtitle: 'Cours, agenda, appels',
+                      onTap: () => _go(const ToolsPage()),
                     ),
                   ],
                 ),
@@ -499,7 +490,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 GlowRow(
-                  icon: Icons.manage_accounts_outlined,
+                  icon: Icons.manage_accounts_rounded,
                   color: Nuit.cyan,
                   title: 'Mon compte',
                   subtitle: 'Nom, numéro, e-mail, suppression',
@@ -514,7 +505,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       _go(const DevicesPage(api: SupabaseAccountApi())),
                 ),
                 GlowRow(
-                  icon: Icons.lock_outline_rounded,
+                  icon: Icons.lock_rounded,
                   color: Nuit.vert,
                   title: 'Verrou de l’application',
                   subtitle: 'Un code à 6 chiffres sur cet appareil',
@@ -522,7 +513,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       manageLock(context, supabase.auth.currentUser!.id),
                 ),
                 GlowRow(
-                  icon: Icons.notifications_none_rounded,
+                  icon: Icons.notifications_rounded,
                   color: Nuit.orange,
                   title: 'Notifications',
                   subtitle: 'Choisir ce qui me prévient',

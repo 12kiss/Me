@@ -152,8 +152,7 @@ class _LoginPageState extends State<LoginPage> {
                     appName,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontFamily: 'Sora',
-                      fontSize: 32,
+                      fontSize: 34,
                       letterSpacing: 6,
                       fontWeight: FontWeight.w800,
                     ),

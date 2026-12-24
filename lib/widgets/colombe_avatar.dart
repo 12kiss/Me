@@ -206,7 +206,7 @@ class ColombeAvatar extends StatelessWidget {
         !group && style == null && (photoUrl?.startsWith('https://') ?? false);
     final ring = radius >= 32 ? 3.0 : 2.0;
     final tint = Nuit.of(name);
-    final circle = Container(
+    return Container(
       width: radius * 2,
       height: radius * 2,
       padding: EdgeInsets.all(ring),
@@ -245,14 +245,6 @@ class ColombeAvatar extends StatelessWidget {
             ? CustomPaint(painter: PortraitPainter(style), size: Size.infinite)
             : _initials(),
       ),
-    );
-    if (radius < 20) return circle;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        circle,
-        Positioned(right: -3, bottom: -3, child: Dove(size: radius * .5)),
-      ],
     );
   }
 

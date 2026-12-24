@@ -578,7 +578,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                 if (_memberships.isEmpty && _children.isEmpty && !_platform)
                   NoSchoolCard(onJoin: _openDirectory),
                 GlowRow(
-                  icon: Icons.school_outlined,
+                  icon: Icons.school_rounded,
                   color: Nuit.orange,
                   title: 'Choisir un pays et une école',
                   subtitle: 'Maternelle, primaire, secondaire, université',
@@ -636,7 +636,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                             );
                             if (mounted) await _load();
                           },
-                    icon: const Icon(Icons.school_outlined),
+                    icon: const Icon(Icons.school_rounded),
                     label: const Text('Ouvrir mon espace'),
                   ),
                   const SizedBox(height: 24),
@@ -938,7 +938,7 @@ class _SchoolShortcutState extends State<SchoolShortcut> {
         return SpacePage(
           title: title,
           child: GlowRow(
-            icon: Icons.school_outlined,
+            icon: Icons.school_rounded,
             color: Nuit.orange,
             title: mine.$2,
             subtitle: role == 'parent'
@@ -2034,7 +2034,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                 onTap: _teachers,
               ),
               GlowTile(
-                icon: Icons.groups_outlined,
+                icon: Icons.groups_rounded,
                 color: Nuit.cyan,
                 title: 'Personnel',
                 subtitle: 'Rôles et accès',
@@ -2072,7 +2072,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               ),
             ],
             GlowTile(
-              icon: Icons.description_outlined,
+              icon: Icons.assignment_rounded,
               color: Nuit.rose,
               title: 'Devoirs',
               onTap: () => _show('Devoirs', _homework()),
@@ -2085,26 +2085,26 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               onTap: _toGrade,
             ),
             GlowTile(
-              icon: Icons.check_box_outlined,
+              icon: Icons.fact_check_rounded,
               color: Nuit.vert,
               title: 'Faire l’appel',
               onTap: _attendance,
             ),
             GlowTile(
-              icon: Icons.videocam_outlined,
+              icon: Icons.videocam_rounded,
               color: Nuit.rouge,
               title: 'Cours',
               onTap: () => _show('Cours en ligne', _courses()),
             ),
             GlowTile(
-              icon: Icons.article_outlined,
+              icon: Icons.description_rounded,
               color: Nuit.bleu,
               title: 'Bulletins',
               onTap: () =>
                   _show('Bulletins', _reports(rows('school_report_cards'))),
             ),
             GlowTile(
-              icon: Icons.chat_bubble_outline_rounded,
+              icon: Icons.forum_rounded,
               color: Nuit.cyan,
               title: 'Groupes de classe',
               onTap: () => _openList(
@@ -2122,21 +2122,22 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   }
 
   static IconData _sectionIcon(String title) => switch (title) {
-    'Notifications' => Icons.notifications_none_rounded,
+    'Groupes' => Icons.groups_rounded,
+    'Notifications' => Icons.notifications_rounded,
     'Suivi par élève' => Icons.child_care_rounded,
     'Suivi par professeur' => Icons.co_present_rounded,
     'Copies à corriger' => Icons.rate_review_rounded,
-    'Discussion de classe' || 'Ma classe' => Icons.chat_bubble_outline_rounded,
-    'Cours, devoirs et annonces' || 'Devoirs' => Icons.description_outlined,
+    'Discussion de classe' || 'Ma classe' => Icons.chat_bubble_rounded,
+    'Cours, devoirs et annonces' || 'Devoirs' => Icons.assignment_rounded,
     'Remises' => Icons.upload_file_rounded,
-    'Bulletins' || 'Bulletin' => Icons.article_outlined,
-    'Présences' => Icons.check_box_outlined,
+    'Bulletins' || 'Bulletin' => Icons.description_rounded,
+    'Présences' => Icons.fact_check_rounded,
     'Frais scolaires' || 'Paiements' => Icons.payments_rounded,
     'Demandes' || 'Parents à valider' => Icons.pending_actions_rounded,
     'Années' || 'Périodes' => Icons.calendar_month_rounded,
     'Classes' || 'Inscriptions en classe' => Icons.class_rounded,
     'Matières' || 'Mes cours' => Icons.menu_book_rounded,
-    _ => Icons.groups_outlined,
+    _ => Icons.groups_rounded,
   };
 
   Widget _studentOverview() {
@@ -2181,6 +2182,11 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(
+          widget.name,
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 16),
         const Text(
           '🎒 Espace élève',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
@@ -2189,27 +2195,21 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         GlowGrid(
           children: [
             GlowTile(
-              icon: Icons.bar_chart_rounded,
-              color: Nuit.cyan,
-              title: 'Tableau de bord',
-              onTap: () => _show('Mon tableau de bord', _dashboard()),
-            ),
-            GlowTile(
-              icon: Icons.description_outlined,
+              icon: Icons.assignment_rounded,
               color: Nuit.orange,
               title: 'Devoirs',
               subtitle: '${assignments.length} à rendre',
               onTap: () => _show('Mes devoirs', _homework()),
             ),
             GlowTile(
-              icon: Icons.videocam_outlined,
+              icon: Icons.videocam_rounded,
               color: Nuit.rose,
-              title: 'Cours en ligne',
+              title: 'Mes cours',
               subtitle: '${upcoming.length} à venir',
               onTap: () => _show('Cours en ligne', _courses()),
             ),
             GlowTile(
-              icon: Icons.check_box_outlined,
+              icon: Icons.fact_check_rounded,
               color: Nuit.vert,
               title: 'Présences',
               onTap: () => _show(
@@ -2221,14 +2221,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               ),
             ),
             GlowTile(
-              icon: Icons.article_outlined,
+              icon: Icons.description_rounded,
               color: Nuit.bleu,
               title: 'Bulletin',
               onTap: () =>
                   _show('Bulletin', _reports(_own('school_report_cards'))),
             ),
             GlowTile(
-              icon: Icons.chat_bubble_outline_rounded,
+              icon: Icons.forum_rounded,
               color: Nuit.cyan,
               title: 'Ma classe',
               onTap: () => _openList(
@@ -2239,7 +2239,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               ),
             ),
             GlowTile(
-              icon: Icons.smart_toy_outlined,
+              icon: Icons.smart_toy_rounded,
               color: Nuit.violet,
               title: 'Assistant IA',
               onTap: () => Navigator.push(
@@ -2317,7 +2317,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
 
   Widget _console() => Scaffold(
     appBar: AppBar(
-      title: GlowTitle(widget.name),
+      title: Text(widget.name),
       actions: [
         if (widget.onSchools != null)
           IconButton(
@@ -2414,6 +2414,11 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                   ),
                 ],
               ],
+              if (widget.role == 'student')
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: Text('Rôle · Élève', style: TextStyle(fontSize: 16)),
+                ),
               if (widget.role == 'student' && rows('school_fees').isNotEmpty)
                 ExpansionTile(
                   title: const Text('Frais scolaires'),

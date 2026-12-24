@@ -23,19 +23,6 @@ final ThemeData colombeTheme = () {
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
   return ThemeData(
     useMaterial3: true,
-    fontFamily: 'PlusJakartaSans',
-    actionIconTheme: ActionIconThemeData(
-      backButtonIconBuilder: (_) => Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: const Color(0x26FFFFFF),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0x33FFFFFF)),
-        ),
-        child: const Icon(Icons.arrow_back_rounded, size: 21),
-      ),
-    ),
     colorScheme: scheme,
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Nuit.panel,
@@ -55,8 +42,7 @@ final ThemeData colombeTheme = () {
       centerTitle: false,
       titleTextStyle: TextStyle(
         color: Colors.white,
-        fontFamily: 'Sora',
-        fontSize: 22,
+        fontSize: 23,
         fontWeight: FontWeight.w800,
         letterSpacing: -.4,
       ),

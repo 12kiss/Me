@@ -181,8 +181,8 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                         backgroundColor: const Color(0xFF21486C),
                         child: Icon(
                           groupCall
-                              ? Icons.groups_outlined
-                              : Icons.person_outline_rounded,
+                              ? Icons.groups_rounded
+                              : Icons.person_rounded,
                           size: 66,
                           color: Colors.white,
                         ),
@@ -237,7 +237,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                                 ),
                               ),
                               onPressed: () => Navigator.pop(context, true),
-                              icon: const Icon(Icons.call_outlined),
+                              icon: const Icon(Icons.call_rounded),
                               label: const Text('Accepter'),
                             ),
                           ),
@@ -358,19 +358,15 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
 
   static const _dock = 4;
   static const List<NuitDestination> _destinations = [
-    (
-      icon: Icons.chat_bubble_outline_rounded,
-      color: Nuit.vert,
-      label: 'Messages',
-    ),
-    (icon: Icons.adjust_rounded, color: Nuit.violet, label: 'Statuts'),
-    (icon: Icons.school_outlined, color: Nuit.orange, label: 'École'),
-    (icon: Icons.person_outline_rounded, color: Nuit.rose, label: 'Profil'),
-    (icon: Icons.videocam_outlined, color: Nuit.rose, label: 'Cours'),
-    (icon: Icons.description_outlined, color: Nuit.orange, label: 'Devoirs'),
+    (icon: Icons.chat_bubble_rounded, color: Nuit.vert, label: 'Messages'),
+    (icon: Icons.track_changes_rounded, color: Nuit.violet, label: 'Statuts'),
+    (icon: Icons.school_rounded, color: Nuit.orange, label: 'École'),
+    (icon: Icons.person_rounded, color: Nuit.rose, label: 'Profil'),
+    (icon: Icons.videocam_rounded, color: Nuit.rose, label: 'Cours'),
+    (icon: Icons.assignment_rounded, color: Nuit.orange, label: 'Devoirs'),
     (icon: Icons.bar_chart_rounded, color: Nuit.vert, label: 'Tableau'),
-    (icon: Icons.smart_toy_outlined, color: Nuit.violet, label: 'Assistant'),
-    (icon: Icons.help_outline_rounded, color: Nuit.bleu, label: 'Aide'),
+    (icon: Icons.smart_toy_rounded, color: Nuit.violet, label: 'Assistant'),
+    (icon: Icons.help_rounded, color: Nuit.bleu, label: 'Aide'),
   ];
 
   /// Sur ordinateur, le profil est en bas, comme dans la simulation.

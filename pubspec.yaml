@@ -48,22 +48,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/colombe_icon.png
-  fonts:
-    - family: PlusJakartaSans
-      fonts:
-        - asset: assets/fonts/PlusJakartaSans-400.ttf
-        - asset: assets/fonts/PlusJakartaSans-500.ttf
-          weight: 500
-        - asset: assets/fonts/PlusJakartaSans-700.ttf
-          weight: 700
-        - asset: assets/fonts/PlusJakartaSans-800.ttf
-          weight: 800
-    - family: Sora
-      fonts:
-        - asset: assets/fonts/Sora-700.ttf
-          weight: 700
-        - asset: assets/fonts/Sora-800.ttf
-          weight: 800
 
 flutter_launcher_icons:
   android: true

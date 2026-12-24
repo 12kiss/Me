@@ -369,7 +369,7 @@ class _ChatPageState extends State<ChatPage> {
           children: [
             if (picker.supportsImageSource(ImageSource.camera))
               ListTile(
-                leading: const Icon(Icons.photo_camera_outlined),
+                leading: const Icon(Icons.photo_camera_rounded),
                 title: const Text('Prendre une photo'),
                 onTap: () => Navigator.pop(context, 'camera'),
               ),
@@ -1336,7 +1336,7 @@ class _ChatPageState extends State<ChatPage> {
           if (!widget.isGroup && widget.counterpartId != null)
             RoundAction(
               tooltip: 'Appel vidéo',
-              icon: Icons.videocam_outlined,
+              icon: Icons.videocam_rounded,
               color: Nuit.violet,
               size: 40,
               onPressed: () => _call(audio: false),
@@ -1345,7 +1345,7 @@ class _ChatPageState extends State<ChatPage> {
           if (!widget.isGroup && widget.counterpartId != null)
             RoundAction(
               tooltip: 'Appel audio',
-              icon: Icons.call_outlined,
+              icon: Icons.call_rounded,
               color: Nuit.vert,
               size: 40,
               onPressed: () => _call(audio: true),
@@ -1803,7 +1803,7 @@ class _ChatPageState extends State<ChatPage> {
                     if (!_hasText && _editing == null) ...[
                       RoundAction(
                         tooltip: 'Enregistrer un vocal',
-                        icon: Icons.mic_none_rounded,
+                        icon: Icons.mic_rounded,
                         color: Nuit.orange,
                         onPressed: _sending
                             ? null
@@ -1813,7 +1813,7 @@ class _ChatPageState extends State<ChatPage> {
                     ],
                     RoundAction(
                       tooltip: 'Envoyer',
-                      icon: Icons.send_outlined,
+                      icon: Icons.send_rounded,
                       color: Nuit.cyan,
                       busy: _sending,
                       onPressed: _send,

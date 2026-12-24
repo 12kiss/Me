@@ -591,10 +591,7 @@ class _HomePageState extends State<HomePage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  chat.unread > 99
-                      ? '99+'
-                      : '${chat.unread < 1 ? 1 : chat.unread}',
-                  semanticsLabel: '${chat.unread} non lus',
+                  chat.unread > 1 ? 'Nouveau · ${chat.unread}' : 'Nouveau',
                   style: const TextStyle(
                     color: Nuit.ink,
                     fontSize: 11,
@@ -675,7 +672,7 @@ class _HomePageState extends State<HomePage> {
           children: [
             ListTile(
               leading: const GlowIcon(
-                Icons.chat_bubble_outline_rounded,
+                Icons.chat_bubble_rounded,
                 color: Nuit.vert,
                 size: 40,
               ),
@@ -848,7 +845,6 @@ class _HomePageState extends State<HomePage> {
       ),
       body: Column(
         children: [
-          if (_greeting && !groups) _greetingCard(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: TextField(
@@ -890,6 +886,8 @@ class _HomePageState extends State<HomePage> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 84),
                       children: [
+                        if (_greeting && !groups && _loadError == null)
+                          _greetingCard(),
                         if (_loadError != null)
                           ListTile(
                             leading: const Icon(Icons.cloud_off_outlined),
@@ -920,7 +918,7 @@ class _HomePageState extends State<HomePage> {
                             child: Column(
                               children: [
                                 const GlowIcon(
-                                  Icons.chat_bubble_outline_rounded,
+                                  Icons.chat_bubble_rounded,
                                   color: Nuit.violet,
                                   size: 68,
                                 ),

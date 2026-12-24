@@ -1,0 +1,84 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../widgets/nuit.dart';
+import '../widgets/school_spaces.dart';
+import 'ai_assistant_page.dart';
+import 'call_pages.dart';
+import 'content_pages.dart';
+import 'help_page.dart';
+import 'home_page.dart';
+import 'school_workspace_page.dart';
+
+/// « Outils » du profil : tout ce qui n'est pas dans la barre du bas.
+class ToolsPage extends StatelessWidget {
+  const ToolsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    void go(Widget page) =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    Widget school(SchoolView view) => SchoolShortcut(
+      view: view,
+      onSchool: () => go(const SchoolWorkspacePage()),
+    );
+    return SpacePage(
+      title: 'Outils',
+      child: GlowGrid(
+        children: [
+          for (final (icon, color, title, page)
+              in <(IconData, Color, String, Widget)>[
+                (
+                  Icons.bar_chart_rounded,
+                  Nuit.cyan,
+                  'Tableau de bord',
+                  school(SchoolView.dashboard),
+                ),
+                (
+                  Icons.videocam_rounded,
+                  Nuit.rose,
+                  'Mes cours',
+                  school(SchoolView.courses),
+                ),
+                (
+                  Icons.assignment_rounded,
+                  Nuit.orange,
+                  'Mes devoirs',
+                  school(SchoolView.homework),
+                ),
+                (
+                  Icons.calendar_month_rounded,
+                  Nuit.vert,
+                  'Agenda',
+                  const SchoolAgendaPage(),
+                ),
+                (
+                  Icons.call_rounded,
+                  Nuit.rouge,
+                  'Appels',
+                  const CallLauncherPage(),
+                ),
+                (
+                  Icons.groups_rounded,
+                  Nuit.violet,
+                  'Mes groupes',
+                  const HomePage(section: HomeSection.groups),
+                ),
+                (
+                  Icons.smart_toy_rounded,
+                  Nuit.bleu,
+                  'Assistant IA',
+                  const AiAssistantPage(),
+                ),
+                (Icons.help_rounded, Nuit.orange, 'Aide', const HelpPage()),
+              ])
+            GlowTile(
+              icon: icon,
+              color: color,
+              title: title,
+              onTap: () => go(page),
+            ),
+        ],
+      ),
+    );
+  }
+}
