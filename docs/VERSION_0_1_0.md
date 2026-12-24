@@ -113,3 +113,11 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Barre d'ordinateur identique à la simulation.
 - Retirés de l'affichage : page Outils, bibliothèque générale, agenda personnel, fichiers hors connexion, les 12 avatars dessinés, le message de disponibilité. Aucune donnée n'est effacée.
 - Restent à faire, car ils dépendent d'un service extérieur : connexion par numéro, Google, Apple, Microsoft, Facebook ; M-Pesa, Airtel, Visa ; statut vidéo ; IA vocale ; transcription ; tableau partagé, sondages et sous-salles.
+
+## Version 0.3.1 : corrections
+
+- Double vérification : un premier essai non terminé bloquait les suivants. Il est effacé avant d'en créer un nouveau. QR code dessiné dans l'application.
+- Verrou : il couvre maintenant toutes les pages ouvertes.
+- Cours, devoirs et tableau : relus à chaque ouverture.
+- Web : la nouvelle version est chargée dès l'ouverture.
+- Messages, Statuts, École et Profil suivent les quatre écrans de référence de David. Page Outils remise.

@@ -326,6 +326,7 @@ class _LoginPageState extends State<LoginPage> {
                               letter,
                               style: const TextStyle(
                                 color: Colors.white,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
