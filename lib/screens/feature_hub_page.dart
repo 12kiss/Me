@@ -386,6 +386,20 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     );
   }
 
+  void _openDashboard() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SchoolShortcut(
+          view: SchoolView.dashboard,
+          onSchool: () {
+            Navigator.of(context).pop();
+            _selectSection(2);
+          },
+        ),
+      ),
+    );
+  }
+
   static const _dock = 4;
   static const List<NuitDestination> _destinations = [
     (icon: Icons.chat_bubble_rounded, color: Nuit.vert, label: 'Messages'),
@@ -406,7 +420,11 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     if (!_visited.contains(index)) return const SizedBox.shrink();
     void school() => _selectSection(2);
     return switch (index) {
-      0 => HomePage(section: HomeSection.messages, onSchool: school),
+      0 => HomePage(
+        section: HomeSection.messages,
+        onSchool: school,
+        onDashboard: _openDashboard,
+      ),
       1 => const StatusPage(),
       2 => const SchoolWorkspacePage(),
       3 => const ProfilePage(),

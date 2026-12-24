@@ -77,12 +77,12 @@ const shot = async (page, name) => {
 };
 const tel = await open(430, 900, false); await shot(tel, 'tel_connexion'); await tel.close();
 const p = await open(430, 900, true); const dock = x => p.mouse.click(x, 850);
-await shot(p, 'tel_messages'); await dock(130); await shot(p, 'tel_statuts'); await p.mouse.click(215, 420); await shot(p, 'tel_voir_statut'); await p.close();
+await shot(p, 'tel_messages'); await p.mouse.click(215, 840); await shot(p, 'tel_constellation'); await p.mouse.click(28, 28); await p.waitForTimeout(900); await dock(130); await shot(p, 'tel_statuts'); await p.mouse.click(215, 420); await shot(p, 'tel_voir_statut'); await p.close();
 const p2 = await open(430, 900, true); const dock2 = x => p2.mouse.click(x, 850);
 await dock2(300); await shot(p2, 'tel_ecole'); await p2.mouse.click(110, 217); await shot(p2, 'tel_devoirs'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(320, 217); await shot(p2, 'tel_cours'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(110, 352); await shot(p2, 'tel_presences'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900);
 await dock2(380); await shot(p2, 'tel_profil'); await p2.mouse.click(320, 632); await shot(p2, 'tel_outils'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
-const p3 = await open(430, 900, true); await p3.mouse.click(215, 360); await shot(p3, 'tel_conversation'); await p3.mouse.click(130, 32); await shot(p3, 'tel_contact'); await p3.close();
-const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 480); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
+const p3 = await open(430, 900, true); await p3.mouse.click(215, 500); await shot(p3, 'tel_conversation'); await p3.mouse.click(130, 32); await shot(p3, 'tel_contact'); await p3.close();
+const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 560); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
 // Un téléphone Android 10 avec un réseau lent (1,6 Mb/s).
 const phone = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36' });
 const m = await phone.newPage();
