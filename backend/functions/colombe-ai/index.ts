@@ -29,7 +29,8 @@ Deno.serve(async (request: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const openAiKey = Deno.env.get("OPENAI_API_KEY");
+  // « API_key » est le nom choisi dans Supabase le 23 décembre 2026.
+  const openAiKey = (Deno.env.get("OPENAI_API_KEY") ?? Deno.env.get("API_key") ?? "").trim();
   if (!supabaseUrl || !anonKey || !serviceKey || !openAiKey) {
     return json(503, { error: "assistant_not_configured" });
   }
@@ -91,7 +92,12 @@ Deno.serve(async (request: Request) => {
       store: false,
     }),
   });
-  if (!response.ok) return json(502, { error: "assistant_provider_error" });
+  if (!response.ok) {
+    // Seulement le code d'erreur : ni la clé, ni la question de l'élève.
+    const failure = await response.json().catch(() => null);
+    console.error("colombe-ai", response.status, failure?.error?.code ?? failure?.error?.type ?? "unknown");
+    return json(502, { error: "assistant_provider_error" });
+  }
 
   const result = await response.json();
   const answer = (result.output ?? [])
