@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.colombe.colombe"
-    compileSdk = flutter.compileSdkVersion
+    // Les notifications demandent ces outils ; les téléphones acceptés ne changent pas.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
