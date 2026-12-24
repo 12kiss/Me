@@ -95,4 +95,4 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Un appel sonne même si COLOMBE est fermée. Le serveur le garde environ une minute. Sans réponse : « Appel manqué ».
 - La personne appelée voit maintenant le nom de l’appelant.
 - Sans services Google, la vérification tous les quarts d’heure continue.
-- À mettre en service avant l’installation : `backend/migrations/20261224_push_appels.sql`, puis la fonction `colombe-push` avec `verify_jwt = false`. Son corps est ignoré : l’appeler ne fait que vider la file des réveils. Le secret `FIREBASE_SERVICE_ACCOUNT` est gardé dans Supabase.
+- À mettre en service avant l’installation : `backend/migrations/20261224_push_appels.sql`, `20261224_push_claim_condition.sql`, puis la fonction `colombe-push` avec `verify_jwt = false`. Son corps est ignoré : l’appeler ne fait que vider la file des réveils. Le secret `FIREBASE_SERVICE_ACCOUNT` est gardé dans Supabase.
