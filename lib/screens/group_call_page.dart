@@ -678,7 +678,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
           bottom: 10,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Colors.black54,
+              color: Colors.white70,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Padding(

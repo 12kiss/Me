@@ -24,3 +24,9 @@ jobs:
       - run: npm ci --prefix tool/sql_validation
       - run: npm test --prefix tool/sql_validation
       - run: flutter build web --base-href /Me/app/ --no-wasm-dry-run
+      - name: Photographier les écrans avec des données d’exemple
+        continue-on-error: true
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+          node tool/apercu/apercu.mjs

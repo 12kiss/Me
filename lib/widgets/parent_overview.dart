@@ -95,7 +95,7 @@ class ParentOverview extends StatefulWidget {
 class _ParentOverviewState extends State<ParentOverview> {
   String? _child;
 
-  static const _accent = Color(0xFF0B8F94);
+  static const _accent = Color(0xFF5CE1F2);
 
   Widget _title(String text) => Padding(
     padding: const EdgeInsets.only(top: 18, bottom: 8),
@@ -231,7 +231,7 @@ class _ParentOverviewState extends State<ParentOverview> {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF14243A), Color(0xFF15566A)],
+              colors: [Color(0xFF6D28D9), Color(0xFFBE185D)],
             ),
             borderRadius: BorderRadius.circular(24),
           ),

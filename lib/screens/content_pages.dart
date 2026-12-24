@@ -153,7 +153,7 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
                   padding: EdgeInsets.symmetric(vertical: 22),
                   child: Text(
                     'Les cours publiés par l’équipe apparaîtront ici.',
-                    style: TextStyle(color: Colors.black54),
+                    style: TextStyle(color: Colors.white70),
                   ),
                 )
               else
@@ -161,10 +161,10 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
                   (resource) => Card(
                     child: ListTile(
                       leading: const CircleAvatar(
-                        backgroundColor: Color(0xFFE7F5F2),
+                        backgroundColor: Color(0xFF26307A),
                         child: Icon(
                           Icons.picture_as_pdf_outlined,
-                          color: Color(0xFF087F70),
+                          color: Color(0xFF5CE1F2),
                         ),
                       ),
                       title: Text(resource.title),
@@ -196,7 +196,7 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
                   if (exercises.isEmpty) {
                     return const Text(
                       'Aucun exercice publié pour le moment.',
-                      style: TextStyle(color: Colors.black54),
+                      style: TextStyle(color: Colors.white70),
                     );
                   }
                   return Column(
@@ -337,7 +337,7 @@ class _SchoolAgendaPageState extends State<SchoolAgendaPage> {
       appBar: AppBar(title: const Text('Agenda scolaire')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _editEvent(),
-        backgroundColor: const Color(0xFF087F70),
+        backgroundColor: const Color(0xFF8B5CF6),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Événement'),
@@ -380,10 +380,10 @@ class _SchoolAgendaPageState extends State<SchoolAgendaPage> {
                 return Card(
                   child: ListTile(
                     leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFE7F5F2),
+                      backgroundColor: Color(0xFF26307A),
                       child: Icon(
                         Icons.event_outlined,
-                        color: Color(0xFF087F70),
+                        color: Color(0xFF5CE1F2),
                       ),
                     ),
                     title: Text(event.title),
@@ -1081,7 +1081,7 @@ class _LearningAdminPageState extends State<LearningAdminPage> {
                                   DateFormat('dd/MM/yyyy HH:mm')
                                       .format(submission.submittedAt),
                                   style: const TextStyle(
-                                    color: Colors.black54,
+                                    color: Colors.white70,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -1349,7 +1349,7 @@ class _EmptyState extends StatelessWidget {
           Text(
             detail,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.black54),
+            style: const TextStyle(color: Colors.white70),
           ),
         ],
       ),

@@ -5,7 +5,7 @@ void showMsg(BuildContext context, String message, {bool isError = false}) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(message),
-      backgroundColor: isError ? const Color(0xFFB3261E) : null,
+      backgroundColor: isError ? const Color(0xFFE5484D) : null,
       behavior: SnackBarBehavior.floating,
     ),
   );

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/nuit.dart';
+
 import '../config/supabase_config.dart';
 import '../services/notice_service.dart';
 
@@ -98,10 +100,14 @@ class _SchoolChatPageState extends State<SchoolChatPage> {
                       margin: const EdgeInsets.all(5),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: mine ? const Color(0xFFDCE7FF) : Colors.white,
-                        borderRadius: BorderRadius.circular(12),
+                        gradient: mine ? Nuit.mine : null,
+                        color: mine ? null : const Color(0xFF202A5C),
+                        borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text(row['body'].toString()),
+                      child: Text(
+                        row['body'].toString(),
+                        style: TextStyle(color: mine ? Nuit.ink : Colors.white),
+                      ),
                     ),
                   );
                 },

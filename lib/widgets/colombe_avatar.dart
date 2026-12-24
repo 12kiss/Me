@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../utils/ui_helpers.dart';
+import 'nuit.dart';
 
 class AvatarDesign {
   final String label;
@@ -68,35 +69,49 @@ class ColombeAvatar extends StatelessWidget {
         : null;
     final photo =
         !group && style == null && (photoUrl?.startsWith('https://') ?? false);
+    final ring = radius >= 32 ? 3.0 : 2.0;
+    final tint = Nuit.of(name);
     return Container(
       width: radius * 2,
       height: radius * 2,
-      decoration: BoxDecoration(
+      padding: EdgeInsets.all(ring),
+      decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: style == null
-              ? const [Color(0xff159b96), Color(0xff075e54)]
-              : [style.start, style.end],
-        ),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: .8),
-          width: 1.5,
+        gradient: SweepGradient(
+          colors: [
+            Nuit.aqua,
+            Color(0xFFA78BFA),
+            Color(0xFFF472B6),
+            Color(0xFFFBBF24),
+            Nuit.aqua,
+          ],
         ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: photo
-          ? Image.network(
-              photoUrl!,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _initials(),
-            )
-          : group
-          ? Icon(Icons.groups_rounded, color: Colors.white, size: radius)
-          : style != null
-          ? Icon(style.icon, color: Colors.white, size: radius * 1.05)
-          : _initials(),
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFF0B0F2C), width: ring),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: style == null
+                ? [Color.lerp(tint, Colors.white, .15)!, tint]
+                : [style.start, style.end],
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: photo
+            ? Image.network(
+                photoUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _initials(),
+              )
+            : group
+            ? Icon(Icons.groups_rounded, color: Colors.white, size: radius)
+            : style != null
+            ? Icon(style.icon, color: Colors.white, size: radius)
+            : _initials(),
+      ),
     );
   }
 

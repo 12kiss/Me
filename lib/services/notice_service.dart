@@ -531,7 +531,7 @@ abstract final class NoticeService {
             'Appels entrants',
             importance: Importance.max,
             priority: Priority.max,
-            color: const Color(0xFF087F70),
+            color: const Color(0xFF5CE1F2),
             category: AndroidNotificationCategory.call,
             visibility: NotificationVisibility.public,
             fullScreenIntent: true,
@@ -591,7 +591,7 @@ abstract final class NoticeService {
         noticeKinds[notice.kind] ?? 'COLOMBE',
         importance: Importance.high,
         priority: Priority.high,
-        color: const Color(0xFF087F70),
+        color: const Color(0xFF5CE1F2),
         styleInformation: BigTextStyleInformation(notice.body),
         // Sur l'écran verrouillé, le contenu reste caché.
         visibility: NotificationVisibility.private,

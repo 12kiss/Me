@@ -19,7 +19,6 @@ Future<void> main() async {
     publishableKey: supabasePublishableKey,
   );
   await LanguageService.load();
-  await ThemeService.load();
   runApp(const ColombeApp());
 }
 
@@ -72,35 +71,30 @@ class _ColombeAppState extends State<ColombeApp> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<Locale>(
       valueListenable: LanguageService.locale,
-      builder: (context, locale, _) => ValueListenableBuilder<ColombeTheme>(
-        valueListenable: ThemeService.selected,
-        builder: (context, selectedTheme, _) => MaterialApp(
-          title: appName,
-          locale: locale,
-          supportedLocales: const [Locale('fr'), Locale('en')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          debugShowCheckedModeBanner: false,
-          theme: selectedTheme.theme,
-          home: supabase.auth.currentSession == null
-              ? const LoginPage()
-              : _recovering
-              ? _RecoveryPage(
-                  onComplete: () => setState(() => _recovering = false),
-                )
-              : supabase.auth.mfa
-                            .getAuthenticatorAssuranceLevel()
-                            .currentLevel ==
-                        AuthenticatorAssuranceLevels.aal1 &&
-                    supabase.auth.mfa
-                            .getAuthenticatorAssuranceLevel()
-                            .nextLevel ==
-                        AuthenticatorAssuranceLevels.aal2
-              ? SecurityPage(onComplete: () => setState(() {}))
-              : AccountGate(
-                  key: ValueKey(supabase.auth.currentUser?.id),
-                  child: FeatureHubPage(initialSection: _initialSection),
-                ),
-        ),
+      builder: (context, locale, _) => MaterialApp(
+        title: appName,
+        locale: locale,
+        supportedLocales: const [Locale('fr'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        debugShowCheckedModeBanner: false,
+        theme: colombeTheme,
+        home: supabase.auth.currentSession == null
+            ? const LoginPage()
+            : _recovering
+            ? _RecoveryPage(
+                onComplete: () => setState(() => _recovering = false),
+              )
+            : supabase.auth.mfa.getAuthenticatorAssuranceLevel().currentLevel ==
+                      AuthenticatorAssuranceLevels.aal1 &&
+                  supabase.auth.mfa
+                          .getAuthenticatorAssuranceLevel()
+                          .nextLevel ==
+                      AuthenticatorAssuranceLevels.aal2
+            ? SecurityPage(onComplete: () => setState(() {}))
+            : AccountGate(
+                key: ValueKey(supabase.auth.currentUser?.id),
+                child: FeatureHubPage(initialSection: _initialSection),
+              ),
       ),
     );
   }

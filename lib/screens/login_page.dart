@@ -3,9 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/language_service.dart';
-import '../services/theme_service.dart';
 import '../utils/ui_helpers.dart';
-import '../widgets/colombe_brand.dart';
+import '../widgets/nuit.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -25,105 +24,15 @@ class _LoginPageState extends State<LoginPage> {
   bool _busy = false;
   bool _obscurePassword = true;
   bool _creatingAccount = false;
-  bool _showForm = false;
+  bool _joinSchool = false;
 
-  void _openForm({bool school = false}) {
+  void _switch({required bool creating, bool school = false}) {
     LoginPage.openSchoolAfterLogin = school;
     setState(() {
-      _showForm = true;
-      _creatingAccount = school;
+      _creatingAccount = creating;
+      _joinSchool = school;
     });
   }
-
-  Widget _welcome() => Scaffold(
-    body: ColombeWelcomeBackground(
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(26),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 390),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 30),
-                  const Center(child: ColombeDove(size: 112)),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'COLOMBE',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 38,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Communiquer. Apprendre.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white, fontSize: 19),
-                  ),
-                  const SizedBox(height: 56),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF48DAE0),
-                      foregroundColor: const Color(0xFF092131),
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    onPressed: _openForm,
-                    icon: const Icon(Icons.chat_bubble_outline_rounded),
-                    label: const Text(
-                      'Messagerie',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white70),
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    onPressed: () => _openForm(school: true),
-                    icon: const Icon(Icons.school_outlined),
-                    label: const Text(
-                      'Rejoindre une école',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 34),
-                  TextButton(
-                    onPressed: _openForm,
-                    child: const Text(
-                      'Se connecter',
-                      style: TextStyle(
-                        color: Colors.white,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 
   Future<void> _resetPassword() async {
     final email = _emailController.text.trim();
@@ -225,232 +134,200 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (!_showForm) return _welcome();
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: () => setState(() {
-                          _showForm = false;
-                          LoginPage.openSchoolAfterLogin = false;
-                        }),
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        label: const Text('Retour à l’accueil'),
-                      ),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Center(child: DoveOrb()),
+                  const SizedBox(height: 6),
+                  const Text(
+                    appName,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 34,
+                      letterSpacing: 6,
+                      fontWeight: FontWeight.w800,
                     ),
-                    Container(
-                      width: double.infinity,
-                      height: 190,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors:
-                              Theme.of(context)
-                                  .extension<ColombePalette>()
-                                  ?.header ??
-                              ColombeTheme.midnight.theme
-                                  .extension<ColombePalette>()!
-                                  .header,
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Le savoir prend son envol.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, color: Color(0xFFE0E4FF)),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: const Color(0x1FFFFFFF),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: const Color(0x33FFFFFF)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _joinSchool
+                              ? 'Rejoindre mon école'
+                              : _creatingAccount
+                              ? 'Nouveau compte'
+                              : 'Bienvenue',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          ColombeDove(size: 68),
-                          SizedBox(height: 10),
-                          Text(
-                            appName,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 30,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 2,
+                        if (_joinSchool)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 4),
+                            child: Text(
+                              'Crée ton compte, puis choisis ton pays et ton école.',
+                              style: TextStyle(color: Nuit.soft),
                             ),
                           ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Communiquer · Apprendre',
-                            style: TextStyle(
-                              color: Color(0xFF65E3E3),
-                              fontSize: 15,
+                        const SizedBox(height: 14),
+                        if (_creatingAccount) ...[
+                          TextFormField(
+                            controller: _displayNameController,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.next,
+                            maxLength: 60,
+                            decoration: InputDecoration(
+                              labelText: translate(context, 'Nom affiché'),
+                              prefixIcon: const Icon(Icons.person_outline),
+                              counterText: '',
                             ),
+                            validator: (value) {
+                              if (_creatingAccount &&
+                                  (value?.trim().isEmpty ?? true)) {
+                                return 'Entrez le nom affiché dans votre profil.';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration(
+                            labelText: translate(context, 'Adresse e-mail'),
+                            prefixIcon: const Icon(Icons.email_outlined),
+                          ),
+                          validator: (value) {
+                            final v = value?.trim() ?? '';
+                            if (v.isEmpty || !v.contains('@')) {
+                              return 'Entrez une adresse e-mail valide.';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            labelText: translate(context, 'Mot de passe'),
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                            ),
+                          ),
+                          validator: (value) {
+                            final minimum = _creatingAccount ? 8 : 6;
+                            if (value == null || value.length < minimum) {
+                              return 'Minimum $minimum caractères.';
+                            }
+                            return null;
+                          },
+                        ),
+                        if (_creatingAccount) ...[
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: _confirmPasswordController,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submit(),
+                            decoration: const InputDecoration(
+                              labelText: 'Confirmer le mot de passe',
+                              prefixIcon: Icon(Icons.lock_outline),
+                            ),
+                            validator: (value) {
+                              if (_creatingAccount &&
+                                  value != _passwordController.text) {
+                                return 'Les mots de passe ne correspondent pas.';
+                              }
+                              return null;
+                            },
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'Votre espace pour communiquer et apprendre',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                    const SizedBox(height: 28),
-                    if (_creatingAccount) ...[
-                      TextFormField(
-                        controller: _displayNameController,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        maxLength: 60,
-                        decoration: InputDecoration(
-                          labelText: translate(context, 'Nom affiché'),
-                          prefixIcon: const Icon(Icons.person_outline),
-                          border: const OutlineInputBorder(),
-                          filled: true,
-                          counterText: '',
-                        ),
-                        validator: (value) {
-                          if (_creatingAccount &&
-                              (value?.trim().isEmpty ?? true)) {
-                            return 'Entrez le nom affiché dans votre profil.';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: translate(context, 'Adresse e-mail'),
-                        prefixIcon: const Icon(Icons.email_outlined),
-                        border: const OutlineInputBorder(),
-                        filled: true,
-                      ),
-                      validator: (value) {
-                        final v = value?.trim() ?? '';
-                        if (v.isEmpty || !v.contains('@')) {
-                          return 'Entrez une adresse e-mail valide.';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: translate(context, 'Mot de passe'),
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility
-                                : Icons.visibility_off,
+                        const SizedBox(height: 18),
+                        EnvolButton(
+                          label: translate(
+                            context,
+                            _creatingAccount
+                                ? 'Créer mon compte'
+                                : 'Se connecter',
                           ),
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          ),
+                          busy: _busy,
+                          onPressed: _submit,
                         ),
-                        border: const OutlineInputBorder(),
-                        filled: true,
-                      ),
-                      validator: (value) {
-                        final minimum = _creatingAccount ? 8 : 6;
-                        if (value == null || value.length < minimum) {
-                          return 'Minimum $minimum caractères.';
-                        }
-                        return null;
-                      },
-                    ),
-                    if (_creatingAccount) ...[
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _confirmPasswordController,
-                        obscureText: _obscurePassword,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: const InputDecoration(
-                          labelText: 'Confirmer le mot de passe',
-                          prefixIcon: Icon(Icons.lock_outline),
-                          border: OutlineInputBorder(),
-                          filled: true,
-                        ),
-                        validator: (value) {
-                          if (_creatingAccount &&
-                              value != _passwordController.text) {
-                            return 'Les mots de passe ne correspondent pas.';
-                          }
-                          return null;
-                        },
-                      ),
-                    ],
-                    const SizedBox(height: 22),
-                    FilledButton(
-                      onPressed: _busy ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: _busy
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              translate(
-                                context,
-                                _creatingAccount
-                                    ? 'Créer mon compte'
-                                    : 'Se connecter',
-                              ),
+                        if (!_creatingAccount)
+                          TextButton(
+                            onPressed: _busy ? null : _resetPassword,
+                            child: Text(
+                              translate(context, 'Mot de passe oublié'),
                             ),
+                          ),
+                      ],
                     ),
-                    TextButton(
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _switch(creating: !_creatingAccount),
+                    child: Text(
+                      translate(
+                        context,
+                        _creatingAccount
+                            ? 'J’ai déjà un compte · Se connecter'
+                            : 'Pas encore de compte ? Créer un compte',
+                      ),
+                    ),
+                  ),
+                  if (!_joinSchool)
+                    OutlinedButton.icon(
                       onPressed: _busy
                           ? null
-                          : () => setState(
-                              () => _creatingAccount = !_creatingAccount,
-                            ),
-                      child: Text(
-                        translate(
-                          context,
-                          _creatingAccount
-                              ? 'J’ai déjà un compte · Se connecter'
-                              : 'Pas encore de compte ? Créer un compte',
-                        ),
-                      ),
+                          : () => _switch(creating: true, school: true),
+                      icon: const Icon(Icons.school_rounded),
+                      label: const Text('Rejoindre une école'),
                     ),
-                    if (!_creatingAccount)
-                      TextButton(
-                        onPressed: _busy ? null : _resetPassword,
-                        child: Text(translate(context, 'Mot de passe oublié')),
-                      ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Jusqu’à $maxAuthorizedMembers comptes peuvent être créés.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: Colors.black54),
-                    ),
-                    const ThemePicker(),
-                  ],
-                ),
+                ],
               ),
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

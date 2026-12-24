@@ -288,7 +288,7 @@ class _VoiceContentState extends State<VoiceContent> {
 
   @override
   Widget build(BuildContext context) {
-    final ink = widget.mine ? const Color(0xFF102838) : Colors.white;
+    final ink = widget.mine ? const Color(0xFF06102A) : Colors.white;
     final bars = [
       for (final value in _media['wave'] as List? ?? const [])
         (value as num).toDouble(),
@@ -564,7 +564,7 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> {
                             bar.toDouble(),
                         ],
                         1,
-                        const Color(0xFF62E5E8),
+                        const Color(0xFF8EE9F7),
                       ),
                     ),
             ),
@@ -572,7 +572,7 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> {
           const SizedBox(width: 10),
           CircleAvatar(
             radius: 23,
-            backgroundColor: const Color(0xFF087F70),
+            backgroundColor: const Color(0xFF0FA3B8),
             child: IconButton(
               tooltip: 'Envoyer le vocal',
               onPressed: _started && !_finishing ? _finish : null,

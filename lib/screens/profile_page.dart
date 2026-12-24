@@ -2,6 +2,7 @@ import '../widgets/colombe_avatar.dart';
 import '../services/avatar_design_service.dart';
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 
@@ -12,12 +13,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../services/app_update_service.dart';
 import '../services/language_service.dart';
-import '../services/theme_service.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/nuit.dart';
 import 'account_page.dart';
+import 'ai_assistant_page.dart';
+import 'notices_page.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.onTools});
+  final VoidCallback? onTools;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -405,6 +409,22 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  void _openAccount() => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => AccountPage(
+        displayName: _displayName,
+        onNameChanged: (name) {
+          if (!mounted) return;
+          setState(() {
+            _displayName = name;
+            _nameController.text = name;
+          });
+        },
+      ),
+    ),
+  );
+
   Future<void> _signOut() async {
     await supabase.auth.signOut();
     if (mounted) {
@@ -415,99 +435,152 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(translate(context, 'Profil utilisateur'))),
+      appBar: AppBar(title: const GlowTitle('Mon profil')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.symmetric(
+                vertical: 8,
+                horizontal: math.max(
+                  16,
+                  (MediaQuery.sizeOf(context).width - 900) / 2,
+                ),
+              ),
               children: [
-                Center(
-                  child: _uploadingAvatar
-                      ? const CircularProgressIndicator()
-                      : ColombeAvatar(
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: Nuit.carte,
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: const Color(0x59FFFFFF)),
+                  ),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Profil Colombe',
+                        style: TextStyle(
+                          fontSize: 18,
+                          letterSpacing: 2,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (_uploadingAvatar)
+                        const SizedBox.square(
+                          dimension: 108,
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else
+                        ColombeAvatar(
                           name: _displayName,
                           photoUrl: _avatarUrl,
                           design: _avatarDesign,
-                          radius: 48,
+                          radius: 54,
                         ),
-                ),
-                Center(
-                  child: TextButton.icon(
-                    onPressed: _uploadingAvatar ? null : _pickAndUploadAvatar,
-                    icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('Changer la photo'),
+                      const SizedBox(height: 10),
+                      Text(
+                        _displayName,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 23,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(_email, textAlign: TextAlign.center),
+                      const SizedBox(height: 4),
+                      Text(
+                        _statusController.text.trim().isEmpty
+                            ? _presenceLabel
+                            : '$_presenceLabel · ${_statusController.text.trim()}',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF4C1D95),
+                        ),
+                        onPressed: _openAccount,
+                        child: const Text('Modifier mon compte'),
+                      ),
+                    ],
                   ),
                 ),
-                Center(
-                  child: TextButton.icon(
-                    onPressed: _chooseAvatarDesign,
-                    icon: const Icon(Icons.palette_outlined),
-                    label: const Text('Choisir parmi 12 avatars'),
+                const SizedBox(height: 16),
+                const Text(
+                  'Mon espace',
+                  style: TextStyle(
+                    color: Nuit.soft,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  _displayName,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _email,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _presenceLabel,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: _presenceStatus == 'busy'
-                        ? const Color(0xFFB3261E)
-                        : _presenceStatus == 'away'
-                        ? Colors.black54
-                        : const Color(0xFF087F70),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (_statusController.text.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      _statusController.text.trim(),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                GlowGrid(
+                  children: [
+                    GlowTile(
+                      icon: Icons.photo_camera_rounded,
+                      color: Nuit.rose,
+                      title: 'Ma photo',
+                      subtitle: 'Changer la photo',
+                      onTap: _uploadingAvatar ? null : _pickAndUploadAvatar,
+                    ),
+                    GlowTile(
+                      icon: Icons.face_rounded,
+                      color: Nuit.orange,
+                      title: 'Mon avatar',
+                      subtitle: '12 modèles',
+                      onTap: _chooseAvatarDesign,
+                    ),
+                    GlowTile(
+                      icon: Icons.smart_toy_rounded,
+                      color: Nuit.cyan,
+                      title: 'Assistant IA',
+                      subtitle: 'Ton tuteur',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AiAssistantPage(),
+                        ),
                       ),
                     ),
-                  ),
+                    if (widget.onTools != null)
+                      GlowTile(
+                        icon: Icons.apps_rounded,
+                        color: Nuit.vert,
+                        title: 'Outils',
+                        subtitle: 'Cours, agenda, appels',
+                        onTap: widget.onTools,
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: () => Navigator.push(
+                const Text(
+                  'Réglages',
+                  style: TextStyle(
+                    color: Nuit.soft,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                GlowRow(
+                  icon: Icons.manage_accounts_rounded,
+                  color: Nuit.cyan,
+                  title: 'Mon compte',
+                  subtitle: 'Nom, numéro, e-mail, suppression',
+                  onTap: _openAccount,
+                ),
+                GlowRow(
+                  icon: Icons.notifications_rounded,
+                  color: Nuit.rose,
+                  title: 'Notifications',
+                  subtitle: 'Choisir ce qui me prévient',
+                  onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => AccountPage(
-                        displayName: _displayName,
-                        onNameChanged: (name) {
-                          if (!mounted) return;
-                          setState(() {
-                            _displayName = name;
-                            _nameController.text = name;
-                          });
-                        },
-                      ),
+                      builder: (_) => const NoticeSettingsPage(),
                     ),
                   ),
-                  icon: const Icon(Icons.manage_accounts_outlined),
-                  label: const Text('Mon compte'),
                 ),
-                const SizedBox(height: 18),
-                const ThemePicker(),
+                const SizedBox(height: 8),
                 ValueListenableBuilder<Locale>(
                   valueListenable: LanguageService.locale,
                   builder: (context, locale, _) => ListTile(
@@ -530,14 +603,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 Card(
-                  elevation: 0,
-                  color: Theme.of(context).colorScheme.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
@@ -547,7 +612,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           'Nom affiché',
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF39C8CE),
+                            color: Color(0xFF5CE1F2),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -563,7 +628,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         FilledButton.icon(
                           onPressed: _saving ? null : _saveName,
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF087F70),
+                            backgroundColor: const Color(0xFF5CE1F2),
                           ),
                           icon: _saving
                               ? const SizedBox(
@@ -583,14 +648,6 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 const SizedBox(height: 14),
                 Card(
-                  elevation: 0,
-                  color: Theme.of(context).colorScheme.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
@@ -600,7 +657,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           'Statut et disponibilité',
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF39C8CE),
+                            color: Color(0xFF5CE1F2),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -645,7 +702,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         FilledButton.icon(
                           onPressed: _savingStatus ? null : _saveStatus,
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF087F70),
+                            backgroundColor: const Color(0xFF5CE1F2),
                           ),
                           icon: _savingStatus
                               ? const SizedBox(
@@ -664,17 +721,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 Card(
-                  elevation: 0,
-                  color: Theme.of(context).colorScheme.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
                   child: const ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: Color(0xFFE7F5F2),
+                      backgroundColor: Color(0xFF26307A),
                       child: Text(appEmoji, style: TextStyle(fontSize: 20)),
                     ),
                     title: Text(defaultGroupName),
@@ -686,14 +735,6 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 14),
                 if (!kIsWeb)
                   Card(
-                    elevation: 0,
-                    color: Theme.of(context).colorScheme.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -703,7 +744,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             children: [
                               Icon(
                                 Icons.system_update_alt,
-                                color: Color(0xFF087F70),
+                                color: Color(0xFF5CE1F2),
                               ),
                               SizedBox(width: 8),
                               Expanded(
@@ -711,7 +752,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                   'Mise à jour de COLOMBE',
                                   style: TextStyle(
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF39C8CE),
+                                    color: Color(0xFF5CE1F2),
                                   ),
                                 ),
                               ),
@@ -725,7 +766,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               child: Text(
                                 'Nouvelle version ${_updateInfo!.latestVersion} disponible.',
                                 style: const TextStyle(
-                                  color: Color(0xFF087F70),
+                                  color: Color(0xFF5CE1F2),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -780,7 +821,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                   ? null
                                   : _downloadAndInstallUpdate,
                               style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF087F70),
+                                backgroundColor: const Color(0xFF5CE1F2),
                               ),
                               icon: const Icon(Icons.download),
                               label: Text(
@@ -797,7 +838,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Colors.black54,
+                                color: Colors.white70,
                               ),
                             ),
                         ],
@@ -808,8 +849,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 OutlinedButton.icon(
                   onPressed: _signOut,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFB3261E),
-                    side: const BorderSide(color: Color(0xFFB3261E)),
+                    foregroundColor: const Color(0xFFFF8A93),
+                    side: const BorderSide(color: Color(0xFFFF8A93)),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   icon: const Icon(Icons.logout),

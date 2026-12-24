@@ -14,8 +14,6 @@ void main() {
     );
     expect(find.text('Se connecter'), findsOneWidget);
     expect(find.text('Rejoindre une école'), findsOneWidget);
-    await tester.tap(find.text('Messagerie'));
-    await tester.pumpAndSettle();
     final signUp = find.text('Pas encore de compte ? Créer un compte');
     await tester.ensureVisible(signUp);
     await tester.tap(signUp);
@@ -32,16 +30,23 @@ void main() {
   testWidgets('school entry opens registration and can return home', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(
-      locale: Locale('fr'),
-      supportedLocales: [Locale('fr'), Locale('en')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: LoginPage(),
-    ));
-    await tester.tap(find.text('Rejoindre une école'));
+    await tester.pumpWidget(
+      const MaterialApp(
+        locale: Locale('fr'),
+        supportedLocales: [Locale('fr'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: LoginPage(),
+      ),
+    );
+    final join = find.text('Rejoindre une école');
+    await tester.ensureVisible(join);
+    await tester.tap(join);
     await tester.pumpAndSettle();
     expect(find.text('Créer mon compte'), findsOneWidget);
-    await tester.tap(find.text('Retour à l’accueil'));
+    expect(LoginPage.openSchoolAfterLogin, isTrue);
+    final back = find.text('J’ai déjà un compte · Se connecter');
+    await tester.ensureVisible(back);
+    await tester.tap(back);
     await tester.pumpAndSettle();
     expect(find.text('Rejoindre une école'), findsOneWidget);
     expect(LoginPage.openSchoolAfterLogin, isFalse);

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/colombe_ai_service.dart';
+import '../widgets/nuit.dart';
 
 class AiAssistantPage extends StatefulWidget {
   const AiAssistantPage({super.key});
@@ -83,17 +84,16 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('COLOMBE IA')),
+    appBar: AppBar(title: const GlowTitle('COLOMBE IA')),
     body: Column(
       children: [
         Container(
           width: double.infinity,
-          color: const Color(0xFFEAF4F2),
           padding: const EdgeInsets.all(12),
           child: const Text(
             'Assistant pédagogique. Évitez d’envoyer des informations personnelles ou confidentielles.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12),
+            style: TextStyle(fontSize: 12, color: Nuit.soft),
           ),
         ),
         Expanded(
@@ -103,6 +103,8 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                     padding: const EdgeInsets.all(28),
                     child: Column(
                       children: [
+                        const DoveOrb(),
+                        const SizedBox(height: 14),
                         const Text(
                           'Je t’explique, tu apprends.',
                           textAlign: TextAlign.center,
@@ -164,17 +166,16 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                         margin: const EdgeInsets.symmetric(vertical: 5),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
+                          gradient: message.isUser ? Nuit.mine : null,
                           color: message.isUser
-                              ? const Color(0xFF087F70)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(14),
+                              ? null
+                              : const Color(0xFF202A5C),
+                          borderRadius: BorderRadius.circular(20),
                         ),
                         child: SelectableText(
                           message.text,
                           style: TextStyle(
-                            color: message.isUser
-                                ? Colors.white
-                                : Colors.black87,
+                            color: message.isUser ? Nuit.ink : Colors.white,
                           ),
                         ),
                       ),
@@ -196,16 +197,18 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                     maxLength: 4000,
                     onSubmitted: (_) => _send(),
                     decoration: const InputDecoration(
-                      hintText: 'Votre question…',
-                      border: OutlineInputBorder(),
+                      hintText: 'Pose ta question…',
                       counterText: '',
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _sending ? null : _send,
-                  icon: const Icon(Icons.send),
+                RoundAction(
+                  onPressed: _send,
+                  busy: _sending,
+                  icon: Icons.send_rounded,
+                  color: Nuit.cyan,
+                  size: 48,
                   tooltip: 'Envoyer',
                 ),
               ],

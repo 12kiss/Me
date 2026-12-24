@@ -96,3 +96,11 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - La personne appelée voit maintenant le nom de l’appelant.
 - Sans services Google, la vérification tous les quarts d’heure continue.
 - À mettre en service avant l’installation : `backend/migrations/20261224_push_appels.sql`, `20261224_push_claim_condition.sql`, puis la fonction `colombe-push` avec `verify_jwt = false`. Son corps est ignoré : l’appeler ne fait que vider la file des réveils. Le secret `FIREBASE_SERVICE_ACCOUNT` est gardé dans Supabase.
+
+## Version 0.2.0 : style de la simulation et statuts
+
+- Un seul style, celui de la simulation : fond nuit, cartes en couleur, avatars cerclés, barre avec la colombe. Les trois anciens thèmes sont retirés.
+- Statuts de 24 heures : texte, photo, musique, voix. 10 Mo par fichier, 30 par jour. Visibles par les personnes avec qui une discussion privée existe.
+- Réactions, liste des vues, suppression, signalement. Un compte en pause ou bloqué ne montre plus ses statuts.
+- Les fichiers finis sont effacés quand leur auteur rouvre l’application. Ils sont illisibles pour les autres dès 24 heures.
+- Pas encore : statut vidéo, connexion par numéro, connexion Google, Apple, Microsoft ou Facebook.

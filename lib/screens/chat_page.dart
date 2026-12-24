@@ -23,6 +23,7 @@ import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/media_content.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/nuit.dart';
 import 'group_pages.dart';
 
 class ChatPage extends StatefulWidget {
@@ -1258,20 +1259,36 @@ class _ChatPageState extends State<ChatPage> {
     });
   }
 
+  Color get _tint => Nuit.of(widget.title);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF101B2A),
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embedded,
-        backgroundColor: const Color(0xFF14243A),
-        foregroundColor: Colors.white,
+        toolbarHeight: 66,
         titleSpacing: 0,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(26),
+            ),
+            border: Border.all(color: _tint.withValues(alpha: .8)),
+            gradient: LinearGradient(
+              colors: [
+                _tint.withValues(alpha: .55),
+                Nuit.violet.withValues(alpha: .28),
+              ],
+            ),
+          ),
+        ),
         actions: [
           if (!widget.isGroup && widget.counterpartId != null)
-            IconButton(
+            RoundAction(
               tooltip: 'Appel vidéo privé',
-              icon: const Icon(Icons.videocam_outlined),
+              icon: Icons.videocam_rounded,
+              color: Nuit.violet,
+              size: 40,
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -1325,7 +1342,7 @@ class _ChatPageState extends State<ChatPage> {
           children: [
             ColombeAvatar(
               name: widget.title,
-              radius: 18,
+              radius: 21,
               group: widget.isGroup,
               photoUrl: _avatars[widget.counterpartId],
               design: _avatarDesigns[widget.counterpartId],
@@ -1348,7 +1365,7 @@ class _ChatPageState extends State<ChatPage> {
                       widget.isGroup ? '$_typingName écrit…' : 'écrit…',
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF62E5E8),
+                        color: Color(0xFF8EE9F7),
                       ),
                     )
                   else if (widget.isGroup)
@@ -1465,8 +1482,8 @@ class _ChatPageState extends State<ChatPage> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF24374C),
-                                borderRadius: BorderRadius.circular(12),
+                                color: const Color(0x26FFFFFF),
+                                borderRadius: BorderRadius.circular(14),
                               ),
                               child: Text(
                                 formatDayHeader(time),
@@ -1498,15 +1515,32 @@ class _ChatPageState extends State<ChatPage> {
                                     : MediaQuery.of(context).size.width * 0.78,
                               ),
                               decoration: BoxDecoration(
-                                color: mine
-                                    ? const Color(0xFF48DAE0)
-                                    : const Color(0xFF24374C),
-                                borderRadius: BorderRadius.circular(20),
+                                gradient: mine
+                                    ? Nuit.mine
+                                    : LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Color.lerp(Nuit.panel, _tint, .55)!,
+                                          Color.lerp(Nuit.panel, _tint, .25)!,
+                                        ],
+                                      ),
+                                border: mine
+                                    ? null
+                                    : Border.all(
+                                        color: _tint.withValues(alpha: .7),
+                                      ),
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(20),
+                                  topRight: const Radius.circular(20),
+                                  bottomLeft: Radius.circular(mine ? 20 : 6),
+                                  bottomRight: Radius.circular(mine ? 6 : 20),
+                                ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.04),
-                                    blurRadius: 2,
-                                    offset: const Offset(0, 1),
+                                    color: Colors.black.withValues(alpha: .25),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
                                   ),
                                 ],
                               ),
@@ -1534,7 +1568,7 @@ class _ChatPageState extends State<ChatPage> {
                                                 style: const TextStyle(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w700,
-                                                  color: Color(0xFF62E5E8),
+                                                  color: Color(0xFF8EE9F7),
                                                 ),
                                               ),
                                               Text(
@@ -1587,7 +1621,7 @@ class _ChatPageState extends State<ChatPage> {
           ),
           if (_editing != null || _replyingTo != null)
             Container(
-              color: const Color(0xFF1B2D42),
+              color: const Color(0xFF1C2358),
               padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
               child: Row(
                 children: [
@@ -1595,7 +1629,7 @@ class _ChatPageState extends State<ChatPage> {
                     _editing != null
                         ? Icons.edit_outlined
                         : Icons.reply_rounded,
-                    color: const Color(0xFF62E5E8),
+                    color: const Color(0xFF8EE9F7),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1607,7 +1641,7 @@ class _ChatPageState extends State<ChatPage> {
                               ? 'Modifier le message'
                               : 'Réponse à ${_authorOf(_replyingTo) ?? 'Membre'}',
                           style: const TextStyle(
-                            color: Color(0xFF62E5E8),
+                            color: Color(0xFF8EE9F7),
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1652,20 +1686,21 @@ class _ChatPageState extends State<ChatPage> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    IconButton(
+                    RoundAction(
                       tooltip: 'Photo ou fichier',
-                      onPressed: _uploadingAttachment ? null : _attach,
-                      icon: _uploadingAttachment
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(
-                              Icons.attach_file,
-                              color: Colors.white70,
-                            ),
+                      icon: Icons.add_rounded,
+                      color: Nuit.violet,
+                      busy: _uploadingAttachment,
+                      onPressed: _attach,
                     ),
+                    const SizedBox(width: 6),
+                    RoundAction(
+                      tooltip: 'Choisir un emoji',
+                      icon: Icons.emoji_emotions_outlined,
+                      color: Nuit.orange,
+                      onPressed: _pickEmoji,
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         controller: _inputController,
@@ -1677,60 +1712,30 @@ class _ChatPageState extends State<ChatPage> {
                         textCapitalization: TextCapitalization.sentences,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => _send(),
-                        decoration: InputDecoration(
-                          hintText: 'Écrire un message...',
-                          prefixIcon: IconButton(
-                            tooltip: 'Choisir un emoji',
-                            onPressed: _pickEmoji,
-                            icon: const Icon(
-                              Icons.emoji_emotions_outlined,
-                              color: Colors.white70,
-                            ),
-                          ),
-                          filled: true,
-                          fillColor: const Color(0xFF24374C),
-                          hintStyle: const TextStyle(color: Colors.white60),
-                          contentPadding: const EdgeInsets.symmetric(
+                        decoration: const InputDecoration(
+                          hintText: 'Message',
+                          contentPadding: EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 10,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    CircleAvatar(
-                      radius: 23,
-                      backgroundColor: const Color(0xFF087F70),
-                      child: IconButton(
-                        tooltip: _hasText || _editing != null
-                            ? 'Envoyer'
-                            : 'Enregistrer un vocal',
-                        onPressed: _sending
-                            ? null
-                            : _hasText || _editing != null
-                            ? _send
-                            : () => setState(() => _recording = true),
-                        icon: _sending
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : Icon(
-                                _hasText || _editing != null
-                                    ? Icons.send
-                                    : Icons.mic_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                      ),
+                    RoundAction(
+                      tooltip: _hasText || _editing != null
+                          ? 'Envoyer'
+                          : 'Enregistrer un vocal',
+                      icon: _hasText || _editing != null
+                          ? Icons.send_rounded
+                          : Icons.mic_rounded,
+                      color: _hasText || _editing != null
+                          ? Nuit.cyan
+                          : Nuit.orange,
+                      busy: _sending,
+                      onPressed: _hasText || _editing != null
+                          ? _send
+                          : () => setState(() => _recording = true),
                     ),
                   ],
                 ),

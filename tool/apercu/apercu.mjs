@@ -1,0 +1,81 @@
+// Photographie la vraie application web avec des données d'exemple.
+// Aucun appel ne part vers le vrai serveur : toutes les réponses sont inventées ici.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const root = 'build/web', base = '/Me/app/';
+const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', wasm: 'application/wasm', png: 'image/png', otf: 'font/otf', ttf: 'font/ttf' };
+const server = http.createServer(async (q, r) => {
+  const path = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(base, '') || 'index.html';
+  try { const body = await readFile(`${root}/${path}`); r.writeHead(200, { 'content-type': types[path.split('.').pop()] ?? 'application/octet-stream' }).end(body); } catch { r.writeHead(404).end(); }
+}).listen(8099);
+
+const me = '00000000-0000-0000-0000-000000000001', uid = n => `00000000-0000-0000-0000-0000000000${n}`;
+const ago = m => new Date(Date.now() - m * 6e4).toISOString();
+const people = [[me, 'David Exemple'], [uid(11), 'Amina'], [uid(12), 'Samuel'], [uid(13), 'Nadia']].map(([id, display_name], i) => ({ id, display_name, avatar_url: null, avatar_design: null, status_text: i === 1 ? 'Au jardin' : null, presence_status: i === 3 ? 'away' : 'available', username: `ex${i}`, app_role: 'student' }));
+const conv = [[uid(21), 'direct', null], [uid(22), 'direct', null], [uid(23), 'direct', null], [uid(24), 'group', '6e A']].map(([id, kind, title]) => ({ id, kind, title, created_at: ago(9000) }));
+const msg = (c, n, from, body, m, extra = {}) => ({ id: uid(n), client_message_id: uid(n), conversation_id: c, sender_id: from, body, created_at: ago(m), edited_at: null, deleted_at: null, reply_to: null, media: null, ...extra });
+const messages = [
+  msg(uid(21), 31, uid(11), 'Bonjour ! Le cours commence à 10 h.', 50), msg(uid(21), 32, me, 'J’arrive 👍', 45), msg(uid(21), 33, uid(11), 'N’oublie pas l’exercice 3.', 40, { reply_to: uid(32) }), msg(uid(21), 34, uid(11), 'D’accord 😂', 5),
+  msg(uid(22), 35, uid(12), 'On révise ce soir ?', 90), msg(uid(23), 36, me, 'À demain', 1500), msg(uid(24), 37, uid(12), 'Qui a fait l’exercice 3 ?', 1600),
+];
+const feed = [[41, uid(11), 'Amina', 'text', 'Sortie au jardin botanique 🌿', 30], [42, uid(12), 'Samuel', 'music', 'Ma chanson du matin', 80], [43, me, 'David Exemple', 'text', 'Bonne chance pour l’interro !', 20]]
+  .map(([n, user_id, name, kind, body, m]) => ({ id: uid(n), user_id, mine: user_id === me, name, kind, body, path: kind === 'text' ? null : 'x/y.mp3', created_at: ago(m), expires_at: ago(m - 1440), seen: user_id === me, views: 2, avatar_url: null, avatar_design: null, duration_ms: 3000, reaction: null }));
+const school = uid(51);
+const tables = {
+  profiles: people, messages, schools: [{ id: school, name: 'Institut Exemple', country_code: 'CD', city: 'Goma' }],
+  school_memberships: [{ school_id: school, user_id: me, role: 'student' }],
+  school_classes: [{ id: uid(52), school_id: school, name: '6e A' }],
+  school_items: [{ id: uid(53), school_id: school, class_id: uid(52), kind: 'assignment', title: 'Fractions', published: true, created_at: ago(100), due_at: ago(-2000) }, { id: uid(54), school_id: school, class_id: uid(52), kind: 'timetable', title: 'Maths', published: true, starts_at: ago(-300), created_at: ago(100) }],
+};
+const rpc = {
+  colombe_my_account: { state: 'active', delete_after: null, show_presence: true, read_receipts: true, accept_requests: true },
+  colombe_status_feed: feed, colombe_status_to_clean: [], colombe_status_cleaned: 0, colombe_contact_requests: [], colombe_media_to_clean: [], colombe_see_status: null,
+};
+const user = { id: me, aud: 'authenticated', role: 'authenticated', email: 'david@example.com', app_metadata: { provider: 'email' }, user_metadata: { display_name: 'David Exemple' }, created_at: ago(9e4), factors: [] };
+const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Math.floor(Date.now() / 1000) + 36000;
+const session = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: me, exp, aal: 'aal1', role: 'authenticated', amr: [] })}.exemple`, token_type: 'bearer', expires_in: 36000, expires_at: exp, refresh_token: 'exemple', user };
+
+const answer = route => {
+  const q = route.request(), url = new URL(q.url()), name = url.pathname.split('/').pop();
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+  let data;
+  if (url.pathname.startsWith('/auth/')) data = name === 'user' ? user : session;
+  else if (url.pathname.includes('/rpc/')) data = name in rpc ? rpc[name] : [];
+  else if (name === 'conversation_members') data = url.searchParams.get('select')?.includes('conversations') ? conv.map(c => ({ conversation_id: c.id, conversations: c })) : [[21, 11], [22, 12], [23, 13], [24, 12]].map(([c, u]) => ({ conversation_id: uid(c), user_id: uid(u) }));
+  else {
+    data = [...(tables[name] ?? [])];
+    for (const [k, v] of url.searchParams) if (v.startsWith('eq.')) data = data.filter(x => !(k in x) || String(x[k]) === v.slice(3));
+    if (url.searchParams.get('order')?.includes('desc')) data.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+    if (url.searchParams.get('limit')) data = data.slice(0, +url.searchParams.get('limit'));
+  }
+  if (q.headers().accept?.includes('object+json') && Array.isArray(data)) data = data[0] ?? null;
+  return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) });
+};
+
+const browser = await chromium.launch();
+const open = async (w, h, signedIn) => {
+  const page = await browser.newPage({ viewport: { width: w, height: h }, locale: 'fr-FR' });
+  page.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
+  page.on('console', m => m.type() === 'error' && !/WebSocket|ERR_/.test(m.text()) && console.log('CONSOLE', m.text().slice(0, 400)));
+  await page.route(/supabase\.co/, answer);
+  await page.routeWebSocket(/supabase\.co/, () => {});
+  if (signedIn) await page.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
+  await page.goto(`http://localhost:8099${base}`); await page.waitForTimeout(9000);
+  return page;
+};
+const shot = async (page, name) => {
+  await page.waitForTimeout(1800);
+  const data = (await page.screenshot({ type: 'jpeg', quality: 55 })).toString('base64');
+  for (let i = 0; i * 6000 < data.length; i++) console.log(`IMG ${name} ${i} ${data.slice(i * 6000, (i + 1) * 6000)}`);
+};
+const tel = await open(430, 900, false); await shot(tel, 'tel_connexion'); await tel.close();
+const p = await open(430, 900, true); const dock = x => p.mouse.click(x, 850);
+await shot(p, 'tel_messages'); await dock(130); await shot(p, 'tel_statuts'); await p.mouse.click(215, 460); await shot(p, 'tel_voir_statut'); await p.close();
+const p2 = await open(430, 900, true); const dock2 = x => p2.mouse.click(x, 850);
+await dock2(300); await shot(p2, 'tel_ecole'); await dock2(380); await shot(p2, 'tel_profil'); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
+const p3 = await open(430, 900, true); await p3.mouse.click(215, 400); await shot(p3, 'tel_conversation'); await p3.close();
+const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 430); await shot(pc, 'pc_conversation'); await pc.close();
+await browser.close(); server.close();

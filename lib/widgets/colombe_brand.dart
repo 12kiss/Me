@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'nuit.dart';
+
 /// Scalable white dove used in the application interface.
 class ColombeDove extends StatelessWidget {
   const ColombeDove({super.key, this.size = 36, this.color = Colors.white});
@@ -74,38 +76,5 @@ class ColombeWelcomeBackground extends StatelessWidget {
   const ColombeWelcomeBackground({super.key, required this.child});
   final Widget child;
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF08142C), Color(0xFF09275C), Color(0xFF0753A1)],
-      ),
-    ),
-    child: CustomPaint(painter: const _WavePainter(), child: child),
-  );
-}
-
-class _WavePainter extends CustomPainter {
-  const _WavePainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final wave = Path()
-      ..moveTo(0, size.height * .91)
-      ..cubicTo(
-        size.width * .45,
-        size.height * .99,
-        size.width * .78,
-        size.height * .88,
-        size.width,
-        size.height * .79,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(wave, Paint()..color = const Color(0x552A84EF));
-  }
-
-  @override
-  bool shouldRepaint(_WavePainter oldDelegate) => false;
+  Widget build(BuildContext context) => NuitBackground(child: child);
 }

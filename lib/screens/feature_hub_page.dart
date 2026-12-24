@@ -12,11 +12,12 @@ import 'home_page.dart';
 import 'notices_page.dart';
 import 'profile_page.dart';
 import 'school_workspace_page.dart';
+import 'status_page.dart';
 import '../services/language_service.dart';
 import '../services/notice_service.dart';
 import '../services/ring_service.dart';
-import '../services/theme_service.dart';
 import '../widgets/colombe_brand.dart';
+import '../widgets/nuit.dart';
 
 class _ProductModule {
   final String title;
@@ -466,122 +467,86 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     });
   }
 
-  static const _destinations = [
-    (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Messages'),
-    (Icons.groups_outlined, Icons.groups_rounded, 'Groupes'),
-    (Icons.school_outlined, Icons.school_rounded, 'École'),
-    (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
-    (Icons.apps_rounded, Icons.apps_rounded, 'Outils'),
+  static const _dock = 4;
+  static const List<NuitDestination> _destinations = [
+    (icon: Icons.chat_bubble_rounded, color: Nuit.vert, label: 'Messages'),
+    (icon: Icons.track_changes_rounded, color: Nuit.violet, label: 'Statuts'),
+    (icon: Icons.school_rounded, color: Nuit.orange, label: 'École'),
+    (icon: Icons.person_rounded, color: Nuit.rose, label: 'Profil'),
+    (icon: Icons.menu_book_rounded, color: Nuit.bleu, label: 'Cours'),
+    (icon: Icons.calendar_month_rounded, color: Nuit.cyan, label: 'Agenda'),
+    (icon: Icons.videocam_rounded, color: Nuit.rouge, label: 'Appels'),
+    (icon: Icons.smart_toy_rounded, color: Nuit.violet, label: 'Assistant'),
+    (icon: Icons.apps_rounded, color: Nuit.vert, label: 'Outils'),
   ];
 
   Widget _sectionPage(int index) {
     if (!_visited.contains(index)) return const SizedBox.shrink();
     return switch (index) {
-      0 => const HomePage(section: HomeSection.messages),
-      1 => const HomePage(section: HomeSection.groups),
+      0 => HomePage(
+        section: HomeSection.messages,
+        onSchool: () => _selectSection(2),
+      ),
+      1 => const StatusPage(),
       2 => const SchoolWorkspacePage(),
-      3 => const ProfilePage(),
+      3 => ProfilePage(onTools: () => _openTools(context)),
+      4 => const LearningResourcesPage(),
+      5 => const SchoolAgendaPage(),
+      6 => const CallLauncherPage(),
+      7 => const AiAssistantPage(),
       _ => _buildTools(context),
     };
   }
 
+  void _openTools(BuildContext context) => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (context) => _buildTools(context)),
+  );
+
   @override
-  Widget build(BuildContext context) {
-    const navy = Color(0xFF101D32);
-    const aqua = Color(0xFF48DAE0);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 900;
-        final pages = IndexedStack(
-          index: _section,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 900;
+      final section = wide || _section < _dock ? _section : 0;
+      return Scaffold(
+        body: Row(
           children: [
-            for (var i = 0; i < _destinations.length; i++) _sectionPage(i),
+            if (wide)
+              NuitRail(
+                items: _destinations,
+                selected: section,
+                onSelected: _selectSection,
+              ),
+            Expanded(
+              child: IndexedStack(
+                index: section,
+                children: [
+                  for (var i = 0; i < _destinations.length; i++)
+                    _sectionPage(i),
+                ],
+              ),
+            ),
           ],
-        );
-        return Scaffold(
-          body: Row(
-            children: [
-              if (wide)
-                NavigationRail(
-                  backgroundColor: navy,
-                  extended: true,
-                  minExtendedWidth: 210,
-                  indicatorColor: aqua,
-                  selectedIndex: _section,
-                  onDestinationSelected: _selectSection,
-                  leading: const Padding(
-                    padding: EdgeInsets.fromLTRB(12, 22, 12, 30),
-                    child: ColombeBrand(size: 38),
-                  ),
-                  selectedIconTheme: const IconThemeData(color: navy),
-                  unselectedIconTheme: const IconThemeData(
-                    color: Colors.white70,
-                  ),
-                  selectedLabelTextStyle: const TextStyle(
-                    color: aqua,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  unselectedLabelTextStyle: const TextStyle(
-                    color: Colors.white70,
-                  ),
-                  destinations: [
-                    for (final d in _destinations)
-                      NavigationRailDestination(
-                        icon: Icon(d.$1),
-                        selectedIcon: Icon(d.$2),
-                        label: Text(d.$3),
-                      ),
-                  ],
+        ),
+        bottomNavigationBar: wide
+            ? null
+            : NuitDock(
+                items: _destinations.sublist(0, _dock),
+                selected: section,
+                onSelected: _selectSection,
+                onDove: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AiAssistantPage()),
                 ),
-              Expanded(child: pages),
-            ],
-          ),
-          bottomNavigationBar: wide
-              ? null
-              : NavigationBarTheme(
-                  data: NavigationBarThemeData(
-                    backgroundColor: navy,
-                    indicatorColor: aqua,
-                    labelTextStyle: WidgetStateProperty.resolveWith(
-                      (states) => TextStyle(
-                        color: states.contains(WidgetState.selected)
-                            ? aqua
-                            : Colors.white70,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    iconTheme: WidgetStateProperty.resolveWith(
-                      (states) => IconThemeData(
-                        color: states.contains(WidgetState.selected)
-                            ? navy
-                            : Colors.white70,
-                      ),
-                    ),
-                  ),
-                  child: NavigationBar(
-                    height: 68,
-                    selectedIndex: _section,
-                    onDestinationSelected: _selectSection,
-                    destinations: [
-                      for (final d in _destinations)
-                        NavigationDestination(
-                          icon: Icon(d.$1),
-                          selectedIcon: Icon(d.$2),
-                          label: d.$3,
-                        ),
-                    ],
-                  ),
-                ),
-        );
-      },
-    );
-  }
+              ),
+      );
+    },
+  );
 
   Widget _buildTools(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('COLOMBE'),
+        title: const GlowTitle('Outils'),
         actions: [
           const NoticeBell(),
           if (_canManageLearning)
@@ -608,182 +573,54 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
           ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 900
-              ? 4
-              : constraints.maxWidth >= 600
-              ? 3
-              : 2;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 28),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors:
-                        Theme.of(context).extension<ColombePalette>()?.header ??
-                        ColombeTheme.midnight.theme
-                            .extension<ColombePalette>()!
-                            .header,
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  gradient: Nuit.envol,
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: const DefaultTextStyle(
+                  style: TextStyle(color: Nuit.ink),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Tous les outils'),
+                      SizedBox(height: 4),
+                      Text(
+                        'Communiquer · Apprendre · Collaborer',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                   ),
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondary,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Bienvenue dans COLOMBE',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Communiquer · Apprendre · Collaborer',
-                      style: TextStyle(color: Colors.white70, fontSize: 14),
-                    ),
-                  ],
                 ),
               ),
-              const SizedBox(height: 24),
-              Text(
-                translate(context, 'Vos outils'),
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _modules.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  mainAxisExtent: 194,
-                ),
-                itemBuilder: (context, index) {
-                  final module = _modules[index];
-                  return _ModuleCard(
-                    module: module,
-                    onTap: () => _openModule(context, module),
-                  );
-                },
+              const SizedBox(height: 16),
+              GlowGrid(
+                height: 150,
+                children: [
+                  for (var i = 0; i < _modules.length; i++)
+                    GlowTile(
+                      icon: _modules[i].icon,
+                      color: Nuit.at(i),
+                      title: translate(context, _modules[i].title),
+                      subtitle: translate(context, _modules[i].description),
+                      onTap: () => _openModule(context, _modules[i]),
+                    ),
+                ],
               ),
               const SizedBox(height: 16),
               const Text(
-                'Appels individuels et réunions de groupe (4 personnes maximum) sont intégrés. TURN reste à configurer pour certains réseaux. L’assistant IA nécessite sa clé fournisseur côté serveur.',
-                style: TextStyle(color: Colors.black54, fontSize: 12),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _ModuleCard extends StatelessWidget {
-  final _ProductModule module;
-  final VoidCallback onTap;
-
-  const _ModuleCard({required this.module, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    const palette = [
-      Color(0xFF315CE7),
-      Color(0xFF5264D9),
-      Color(0xFF078C82),
-      Color(0xFF7754D8),
-      Color(0xFFD46C28),
-      Color(0xFF386BC9),
-      Color(0xFFA46B24),
-      Color(0xFF168C9D),
-      Color(0xFF8058CA),
-    ];
-    final index = _modules.indexOf(module);
-    final color = module.available && index >= 0
-        ? Color.lerp(
-            Theme.of(context).colorScheme.primary,
-            palette[index],
-            0.35,
-          )!
-        : Colors.blueGrey;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: double.infinity,
-                height: 54,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      color,
-                      Color.lerp(color, const Color(0xFF102657), 0.5)!,
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    Icon(module.icon, color: Colors.white, size: 28),
-                    const Spacer(),
-                    const Icon(
-                      Icons.arrow_outward,
-                      color: Colors.white70,
-                      size: 17,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                translate(context, module.title),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                translate(context, module.description),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Colors.black54),
-              ),
-              const SizedBox(height: 9),
-              Text(
-                translate(
-                  context,
-                  module.available ? 'DISPONIBLE' : 'À CONSTRUIRE',
-                ),
-                style: TextStyle(
-                  color: color,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                ),
+                'Réunions de groupe : 4 personnes maximum. Certains réseaux peuvent bloquer les appels.',
+                style: TextStyle(color: Nuit.soft, fontSize: 13),
               ),
             ],
           ),
@@ -810,7 +647,7 @@ class _ModuleRoadmapPage extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(module.icon, size: 56, color: const Color(0xFF087F70)),
+                Icon(module.icon, size: 56, color: Nuit.aqua),
                 const SizedBox(height: 16),
                 Text(
                   module.title,
@@ -822,7 +659,7 @@ class _ModuleRoadmapPage extends StatelessWidget {
                 const Text(
                   'Ce module fait partie du plan COLOMBE, mais n’est pas encore connecté à un service opérationnel. Il sera activé après la mise en place de son stockage, de ses règles d’accès et de son parcours utilisateur.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.black54),
+                  style: TextStyle(color: Nuit.soft),
                 ),
               ],
             ),

@@ -1,10 +1,9 @@
-import '../widgets/colombe_brand.dart';
-
 import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/colombe_avatar.dart';
+import '../widgets/nuit.dart';
 import '../services/avatar_design_service.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -50,8 +49,9 @@ class _ChatSummary {
 enum HomeSection { all, messages, groups }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.section = HomeSection.all});
+  const HomePage({super.key, this.section = HomeSection.all, this.onSchool});
   final HomeSection section;
+  final VoidCallback? onSchool;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -62,6 +62,7 @@ class _HomePageState extends State<HomePage> {
   List<_ChatSummary> _groupChats = [];
   String _search = '';
   int _filter = 0;
+  bool _greeting = true;
   _ChatSummary? _selectedChat;
   final Set<String> _favorites = {};
   String? _loadError;
@@ -435,104 +436,193 @@ class _HomePageState extends State<HomePage> {
         ? profileStatus
         : (isGroup ? 'Ouvrir le groupe' : 'Ouvrir la conversation');
 
-    final avatarColor = chat.presenceStatus == 'busy'
-        ? const Color(0xFFB3261E)
-        : chat.presenceStatus == 'away'
-        ? Colors.grey
-        : const Color(0xFF087F70);
-
-    return ListTile(
+    final presence = switch (chat.presenceStatus) {
+      'busy' => Nuit.rouge,
+      'away' => Colors.grey,
+      _ => const Color(0xFF34E58A),
+    };
+    return GlowCard(
+      color: Nuit.of(chat.title),
       selected: _splitView && _selectedChat?.id == chat.id,
-      selectedTileColor: const Color(0xFF164458),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      leading: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          ColombeAvatar(
-            name: chat.title,
-            radius: 24,
-            group: isGroup,
-            photoUrl: chat.avatarUrl,
-            design: _avatarDesigns[chat.profileId],
-          ),
-          if (!isGroup)
-            Positioned(
-              right: -1,
-              bottom: -1,
-              child: Container(
-                width: 13,
-                height: 13,
-                decoration: BoxDecoration(
-                  color: avatarColor,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
-                ),
-              ),
-            ),
-        ],
-      ),
-      title: Text(
-        chat.title,
-        style: TextStyle(
-          fontWeight: chat.hasUnread ? FontWeight.bold : FontWeight.w600,
-        ),
-      ),
-      subtitle: Text(
-        subtitleText,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontWeight: chat.hasUnread ? FontWeight.w600 : FontWeight.normal,
-          color: Theme.of(context).brightness == Brightness.dark
-              ? (chat.hasUnread ? Colors.white : Colors.white70)
-              : (chat.hasUnread ? Colors.black87 : Colors.black54),
-        ),
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          if (_favorites.contains(chat.id))
-            const Icon(Icons.star_rounded, size: 16, color: Color(0xFFB77913)),
-          if (chat.lastAt != null)
-            Text(
-              formatChatListTime(chat.lastAt),
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: chat.hasUnread
-                    ? FontWeight.bold
-                    : FontWeight.normal,
-                color: chat.hasUnread
-                    ? const Color(0xFF087F70)
-                    : Theme.of(context).brightness == Brightness.dark
-                    ? Colors.white60
-                    : Colors.black54,
-              ),
-            ),
-          if (chat.hasUnread) ...[
-            const SizedBox(height: 5),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: const Color(0xFF087F70),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Text(
-                'Nouveau',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
       onLongPress: () => _toggleFavorite(chat.id),
       onTap: () => _openChat(chat),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        leading: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ColombeAvatar(
+              name: chat.title,
+              radius: 26,
+              group: isGroup,
+              photoUrl: chat.avatarUrl,
+              design: _avatarDesigns[chat.profileId],
+            ),
+            if (!isGroup)
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: presence,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Nuit.ink, width: 2),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        title: Text(
+          chat.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        ),
+        subtitle: Text(
+          subtitleText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontWeight: chat.hasUnread ? FontWeight.w600 : FontWeight.normal,
+            color: chat.hasUnread ? Colors.white : Nuit.soft,
+          ),
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_favorites.contains(chat.id))
+                  const Padding(
+                    padding: EdgeInsets.only(right: 4),
+                    child: Icon(
+                      Icons.star_rounded,
+                      size: 16,
+                      color: Color(0xFFFBBF24),
+                    ),
+                  ),
+                if (chat.lastAt != null)
+                  Text(
+                    formatChatListTime(chat.lastAt),
+                    style: const TextStyle(fontSize: 12, color: Nuit.soft),
+                  ),
+              ],
+            ),
+            if (chat.hasUnread) ...[
+              const SizedBox(height: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                decoration: BoxDecoration(
+                  gradient: Nuit.mine,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Nouveau',
+                  style: TextStyle(
+                    color: Nuit.ink,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
+  }
+
+  /// Bonjour du jour, avec le vrai nombre de discussions non lues.
+  Widget _greetingCard() {
+    final hour = DateTime.now().hour;
+    final name = (_profiles[_myId] ?? '').split(' ').first;
+    final unread = [
+      ..._directChats,
+      ..._groupChats,
+    ].where((chat) => chat.hasUnread).length;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0x4DFFFFFF)),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF7A4A22), Color(0xFF7B2F6B), Color(0xFF4C2A9A)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${hour < 18 ? '🌅 Bonjour' : '🌙 Bonsoir'} $name'.trim(),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            unread == 0
+                ? 'Tu as tout lu. Belle journée à toi.'
+                : '💬 $unread discussion${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}',
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              if (widget.onSchool != null)
+                ActionChip(
+                  label: const Text('🎓 Voir mon école'),
+                  onPressed: widget.onSchool,
+                ),
+              ActionChip(
+                label: const Text('Fermer'),
+                onPressed: () => setState(() => _greeting = false),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _newDiscussion() async {
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const GlowIcon(
+                Icons.chat_bubble_rounded,
+                color: Nuit.vert,
+                size: 40,
+              ),
+              title: const Text('Nouvelle discussion'),
+              onTap: () => Navigator.pop(context, 0),
+            ),
+            ListTile(
+              leading: const GlowIcon(
+                Icons.group_add_rounded,
+                color: Nuit.violet,
+                size: 40,
+              ),
+              title: const Text('Nouveau groupe'),
+              onTap: () => Navigator.pop(context, 1),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    await (choice == 0 ? _createPrivateChat() : _createGroup());
   }
 
   Future<void> _loadFavorites() async {
@@ -560,7 +650,7 @@ class _HomePageState extends State<HomePage> {
     return Row(
       children: [
         SizedBox(width: 350, child: _buildList(context)),
-        const VerticalDivider(width: 1, thickness: 1, color: Color(0xFF26394E)),
+        const VerticalDivider(width: 1, thickness: 1, color: Color(0x26FFFFFF)),
         Expanded(
           child: chat == null
               ? _welcomePanel()
@@ -581,8 +671,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _welcomePanel() => Container(
-    color: const Color(0xFF101B2A),
+  Widget _welcomePanel() => SizedBox.expand(
     child: Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
@@ -591,20 +680,7 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF173752), Color(0xFF125568)],
-                  ),
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Image.asset(
-                  'assets/colombe_icon.png',
-                  width: 72,
-                  height: 72,
-                ),
-              ),
+              const DoveOrb(size: 110),
               const SizedBox(height: 22),
               const Text(
                 'Messagerie COLOMBE',
@@ -643,12 +719,13 @@ class _HomePageState extends State<HomePage> {
   Widget _buildList(BuildContext context) {
     final groups = widget.section == HomeSection.groups;
     final all = widget.section == HomeSection.all;
-    final compact = MediaQuery.sizeOf(context).width < 900 && !all;
     final source = groups
         ? _groupChats
-        : all
-        ? [..._directChats, ..._groupChats]
-        : _directChats;
+        : ([..._directChats, ..._groupChats]..sort(
+            (a, b) => (b.lastAt ?? DateTime(1970)).compareTo(
+              a.lastAt ?? DateTime(1970),
+            ),
+          ));
     final query = _search.trim().toLowerCase();
     final chats = source
         .where(
@@ -658,23 +735,16 @@ class _HomePageState extends State<HomePage> {
                       .toLowerCase()
                       .contains(query)) &&
               (_filter == 0 ||
-                  (_filter == 1
-                      ? chat.hasUnread
-                      : _favorites.contains(chat.id))),
+                  switch (_filter) {
+                    1 => chat.hasUnread,
+                    2 => _favorites.contains(chat.id),
+                    _ => chat.kind == 'group',
+                  }),
         )
         .toList();
     return Scaffold(
       appBar: AppBar(
-        title: compact
-            ? const Row(children: [ColombeBrand(size: 34)])
-            : Text(
-                all
-                    ? appName
-                    : groups
-                    ? 'Groupes'
-                    : 'Messages',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
+        title: GlowTitle(groups ? 'Groupes' : 'Messages'),
         actions: [
           const NoticeBell(),
           if (all)
@@ -694,56 +764,39 @@ class _HomePageState extends State<HomePage> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF087F70),
-        foregroundColor: Colors.white,
+      floatingActionButton: RoundAction(
+        icon: groups ? Icons.group_add_rounded : Icons.add_rounded,
+        color: Nuit.violet,
+        size: 56,
         tooltip: groups ? 'Nouveau groupe' : 'Nouvelle discussion',
-        onPressed: groups ? _createGroup : _createPrivateChat,
-        child: Icon(groups ? Icons.group_add_rounded : Icons.edit_rounded),
+        onPressed: groups ? _createGroup : _newDiscussion,
       ),
       body: Column(
         children: [
-          if (compact)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  groups ? 'Groupes' : 'Messages',
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: TextField(
               onChanged: (value) => setState(() => _search = value),
-              decoration: InputDecoration(
-                hintText: 'Rechercher une discussion',
-                prefixIcon: const Icon(Icons.search_rounded),
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  borderSide: BorderSide.none,
-                ),
+              decoration: const InputDecoration(
+                hintText: 'Rechercher',
+                prefixIcon: Icon(Icons.search_rounded),
               ),
             ),
           ),
-          Padding(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Row(
               children: [
-                for (var i = 0; i < 3; i++) ...[
+                for (var i = 0; i < (groups ? 3 : 4); i++) ...[
                   ChoiceChip(
-                    label: Text(['Tous', 'Non lus', 'Favoris'][i]),
+                    label: Text(['Tous', 'Non lus', 'Favoris', 'Groupes'][i]),
                     selected: _filter == i,
-                    selectedColor: const Color(0xFF48DAE0),
+                    backgroundColor: Nuit.at(i).withValues(alpha: .3),
+                    side: BorderSide(color: Nuit.at(i)),
                     labelStyle: TextStyle(
-                      color: _filter == i ? const Color(0xFF102838) : null,
-                      fontWeight: FontWeight.w600,
+                      color: _filter == i ? Nuit.ink : Colors.white,
+                      fontWeight: FontWeight.w700,
                     ),
                     onSelected: (_) => setState(() => _filter = i),
                   ),
@@ -761,6 +814,8 @@ class _HomePageState extends State<HomePage> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 84),
                       children: [
+                        if (_greeting && !groups && _loadError == null)
+                          _greetingCard(),
                         if (_loadError != null)
                           ListTile(
                             leading: const Icon(Icons.cloud_off_outlined),
@@ -790,17 +845,10 @@ class _HomePageState extends State<HomePage> {
                             padding: const EdgeInsets.all(32),
                             child: Column(
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.all(19),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF17384A),
-                                    borderRadius: BorderRadius.circular(24),
-                                  ),
-                                  child: const Icon(
-                                    Icons.forum_rounded,
-                                    size: 34,
-                                    color: Color(0xFF48DAE0),
-                                  ),
+                                const GlowIcon(
+                                  Icons.forum_rounded,
+                                  color: Nuit.violet,
+                                  size: 68,
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
@@ -814,27 +862,14 @@ class _HomePageState extends State<HomePage> {
                               ],
                             ),
                           ),
-                        for (final chat in chats) ...[
+                        for (final chat in chats)
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
-                            child: Material(
-                              color: Theme.of(context).colorScheme.surface,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                side: BorderSide(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .outlineVariant,
-                                ),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: _buildChatTile(
-                                chat,
-                                isGroup: chat.kind == 'group',
-                              ),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: _buildChatTile(
+                              chat,
+                              isGroup: chat.kind == 'group',
                             ),
                           ),
-                        ],
                         if (chats.isNotEmpty)
                           const Padding(
                             padding: EdgeInsets.all(16),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'nuit.dart';
+
 class SchoolOverview extends StatelessWidget {
   const SchoolOverview({
     super.key,
@@ -55,7 +57,7 @@ class SchoolOverview extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF14243A), Color(0xFF15566A)],
+              colors: [Color(0xFF6D28D9), Color(0xFFBE185D)],
             ),
             borderRadius: BorderRadius.circular(24),
           ),
@@ -65,7 +67,7 @@ class SchoolOverview extends StatelessWidget {
               const Text(
                 'ESPACE ÉCOLE',
                 style: TextStyle(
-                  color: Color(0xFF6DE7E4),
+                  color: Color(0xFFFDE68A),
                   letterSpacing: 1.5,
                   fontWeight: FontWeight.bold,
                 ),
@@ -119,14 +121,19 @@ class SchoolOverview extends StatelessWidget {
                 for (final metric in metrics)
                   SizedBox(
                     width: width,
-                    child: Card(
+                    child: GlowCard(
                       margin: EdgeInsets.zero,
+                      color: Nuit.at(metrics.indexOf(metric)),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(metric.$3, color: const Color(0xFF087F70)),
+                            GlowIcon(
+                              metric.$3,
+                              color: Nuit.at(metrics.indexOf(metric)),
+                              size: 38,
+                            ),
                             const SizedBox(height: 8),
                             Text(
                               metric.$2,
@@ -163,7 +170,7 @@ class SchoolOverview extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: rate,
                       minHeight: 10,
-                      color: const Color(0xFF087F70),
+                      color: const Color(0xFF5CE1F2),
                     ),
                   ),
                   const SizedBox(height: 6),

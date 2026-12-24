@@ -143,8 +143,8 @@ class MessageContent extends StatelessWidget {
     final failed = message['failed'] == true;
     final time = DateTime.tryParse(message['created_at']?.toString() ?? '')
         ?.toLocal();
-    final ink = mine ? const Color(0xFF102838) : Colors.white;
-    final soft = mine ? const Color(0xFF24485A) : Colors.white70;
+    final ink = mine ? const Color(0xFF06102A) : Colors.white;
+    final soft = mine ? const Color(0xFF1B2A5E) : Colors.white70;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -8,6 +8,7 @@ import '../config/supabase_config.dart';
 import '../services/language_service.dart';
 import '../services/notice_service.dart';
 import '../widgets/fee_list.dart';
+import '../widgets/nuit.dart';
 import '../widgets/parent_overview.dart';
 import '../widgets/school_overview.dart';
 import 'chat_page.dart';
@@ -542,7 +543,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
     );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Établissements'),
+        title: const GlowTitle('Mon école'),
         actions: [
           const NoticeBell(),
           IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
@@ -555,10 +556,12 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                FilledButton.icon(
-                  onPressed: _openDirectory,
-                  icon: const Icon(Icons.school_outlined),
-                  label: const Text('Choisir un pays et une école'),
+                GlowRow(
+                  icon: Icons.school_rounded,
+                  color: Nuit.orange,
+                  title: 'Choisir un pays et une école',
+                  subtitle: 'Maternelle, primaire, secondaire, université',
+                  onTap: _openDirectory,
                 ),
                 const SizedBox(height: 16),
                 if (_platform || _memberships.any((m) => m['role'] == 'admin'))
@@ -1721,24 +1724,46 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     VoidCallback? add,
     void Function(SchoolRow)? tap,
     String Function(SchoolRow)? label,
-  }) => ExpansionTile(
-    title: Text('$title (${data.length})'),
-    trailing: add == null
-        ? null
-        : IconButton(
-            tooltip: 'Ajouter',
-            onPressed: add,
-            icon: const Icon(Icons.add),
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: ExpansionTile(
+      leading: GlowIcon(_sectionIcon(title), color: Nuit.of(title), size: 40),
+      title: Text(
+        '$title (${data.length})',
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      trailing: add == null
+          ? null
+          : IconButton(
+              tooltip: 'Ajouter',
+              onPressed: add,
+              icon: const Icon(Icons.add),
+            ),
+      children: [
+        if (data.isEmpty) const ListTile(title: Text('Aucun élément')),
+        for (final row in data)
+          ListTile(
+            title: Text(label?.call(row) ?? _label(row)),
+            onTap: tap == null ? null : () => tap(row),
           ),
-    children: [
-      if (data.isEmpty) const ListTile(title: Text('Aucun élément')),
-      for (final row in data)
-        ListTile(
-          title: Text(label?.call(row) ?? _label(row)),
-          onTap: tap == null ? null : () => tap(row),
-        ),
-    ],
+      ],
+    ),
   );
+
+  static IconData _sectionIcon(String title) => switch (title) {
+    'Notifications' => Icons.notifications_rounded,
+    'Discussion de classe' => Icons.forum_rounded,
+    'Cours, devoirs et annonces' => Icons.assignment_rounded,
+    'Remises' => Icons.upload_file_rounded,
+    'Bulletins' => Icons.description_rounded,
+    'Présences' => Icons.fact_check_rounded,
+    'Frais scolaires' || 'Paiements' => Icons.payments_rounded,
+    'Demandes' || 'Parents à valider' => Icons.pending_actions_rounded,
+    'Années' || 'Périodes' => Icons.calendar_month_rounded,
+    'Classes' || 'Inscriptions en classe' => Icons.class_rounded,
+    'Matières' => Icons.menu_book_rounded,
+    _ => Icons.groups_rounded,
+  };
 
   Widget _studentOverview() {
     final published = rows('school_items').where((r) => r['published'] == true);
@@ -1764,34 +1789,16 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         );
     Widget card(
       IconData icon,
+      Color color,
       String title,
       String subtitle,
       VoidCallback? onTap,
-    ) => Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Card(
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF304359)),
-        ),
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 6,
-          ),
-          leading: Icon(icon, color: const Color(0xFF48DAE0), size: 28),
-          title: Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          subtitle: Text(subtitle),
-          trailing: onTap == null
-              ? null
-              : const Icon(Icons.chevron_right_rounded),
-          onTap: onTap,
-        ),
-      ),
+    ) => GlowRow(
+      icon: icon,
+      color: color,
+      title: title,
+      subtitle: subtitle,
+      onTap: onTap,
     );
     final next = upcoming.firstOrNull;
     final start = next == null
@@ -1812,18 +1819,21 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         const SizedBox(height: 10),
         card(
           Icons.assignment_outlined,
+          Nuit.orange,
           'À rendre',
           '${assignments.length} devoir(s)',
           assignments.isEmpty ? null : () => _openItem(assignments.first),
         ),
         card(
           Icons.check_circle_outline,
+          Nuit.vert,
           'Devoirs rendus',
           '${submitted.length} remise(s)',
           null,
         ),
         card(
           Icons.event_outlined,
+          Nuit.rose,
           'Prochain cours',
           next == null
               ? 'Aucun cours prévu'
