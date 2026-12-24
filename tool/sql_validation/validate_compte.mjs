@@ -281,4 +281,78 @@ await admin("insert into public.conversation_attachments(conversation_id,uploade
 await admin("insert into private.account_state(user_id,state) values ($1,'active') on conflict do nothing", [gus]); await admin("update private.account_state set state='deleted' where user_id=$1", [gus]); assert.equal((await admin('select * from public.messages where sender_id=$1 and media is not null', [gus])).length, 0);
 await as(null); await non("select public.colombe_send_media(null,null,null,null)", [], /permission denied/);
 console.log('Photos et vocaux : fichiers vérifiés, accès coupé après suppression');
+// ===== Rôle parent =====
+await db.exec('reset role');
+for (const f of ['20261220_school_files', '20261224_role_parent']) await db.exec(await readFile(new URL(`../../backend/migrations/${f}.sql`, import.meta.url), 'utf8'));
+await db.exec('grant select,insert,update,delete on storage.objects to authenticated');
+const [dir, pro, pr2, kid, kd2, mum, dad, oth] = [31, 32, 33, 34, 35, 36, 37, 38].map(id);
+for (const [u, n] of [[dir, 'Direction'], [pro, 'Prof A'], [pr2, 'Prof B'], [kid, 'Enfant A'], [kd2, 'Enfant B'], [mum, 'Maman'], [dad, 'Papa B'], [oth, 'Curieux']]) {
+  await q('insert into auth.users values ($1,$2)', [u, u + '@ex.com']); await q('insert into public.profiles(id,display_name) values ($1,$2)', [u, n]);
+}
+const A2 = { aal: 'aal2' };
+await as(root, A2); const sc = (await q("select public.colombe_create_school('CD','RDC','École P','','UTC',$1) id", [dir]))[0].id;
+await admin("update public.school_subscriptions set status='active', valid_until=now()+interval '30 days' where school_id=$1", [sc]);
+for (const [u, ro] of [[pro, 'teacher'], [pr2, 'teacher'], [kid, 'student'], [kd2, 'student']]) await q('insert into public.school_memberships(school_id,user_id,role) values ($1,$2,$3)', [sc, u, ro]);
+const one = async (s, p) => Object.values((await q(s, p))[0])[0];
+const yr = await one("insert into public.school_years(school_id,name,starts_on,ends_on) values ($1,'26','2026-09-01','2027-07-01') returning id", [sc]);
+const tm = await one("insert into public.school_terms(school_id,year_id,name,starts_on,ends_on) values ($1,$2,'T1','2026-09-01','2027-06-30') returning id", [sc, yr]);
+const cA = await one("insert into public.school_classes(school_id,year_id,name) values ($1,$2,'6A') returning id", [sc, yr]), cB = await one("insert into public.school_classes(school_id,year_id,name) values ($1,$2,'6B') returning id", [sc, yr]);
+const mt = await one("insert into public.school_subjects(school_id,name) values ($1,'Maths') returning id", [sc]);
+await q('insert into public.school_enrollments values ($1,$2,$3),($1,$4,$5)', [sc, cA, kid, cB, kd2]);
+await q('insert into public.school_teacher_assignments values ($1,$2,$3,$4),($1,$5,$3,$6)', [sc, cA, mt, pro, cB, pr2]);
+const askChild = (n, rel = 'mother') => q("select public.colombe_request_child($1,$2,'6A',$3) id", [sc, n, rel]).then(x => x[0].id);
+// demande : elle ne donne aucun accès
+await as(mum); const l1 = await askChild('Enfant A'); await assert.rejects(askChild('enfant a'), /exists/); await assert.rejects(askChild('X'), /invalid/); await assert.rejects(askChild('Autre', 'voisin'), /invalid/);
+assert.equal((await q('select * from public.school_memberships')).length, 0); assert.deepEqual(await names(), ['Maman']); assert.equal((await q('select * from public.school_classes')).length, 0);
+await non('select public.colombe_review_child($1,true,$2)', [l1, kid], /Forbidden/); await non("insert into public.school_parent_links(school_id,parent_id,student_id,child_name,relation,status) values ($1,$2,$3,'abc','mother','accepted')", [sc, mum, kid], /permission denied/); await non("update public.school_parent_links set status='accepted'", [], /permission denied/);
+await as(kid); await assert.rejects(askChild('Enfant B'), /student_cannot/); assert.equal((await q('select * from public.school_parent_links')).length, 0);
+await as(pro); assert.equal((await q('select * from public.school_parent_links')).length, 0); await as(dir); await non('select public.colombe_review_child($1,true,$2)', [l1, kid], /Forbidden/); // sans double vérification
+await as(dir, A2); assert.ok((await names()).includes('Maman')); await non('select public.colombe_review_child($1,true,null)', [l1], /student_required/); await non('select public.colombe_review_child($1,true,$2)', [l1, pro], /student_required/); await non('select public.colombe_review_child($1,true,$2)', [l1, ela], /student_required/);
+const mk = async (c, ti, pub) => one("insert into public.school_items(school_id,class_id,subject_id,kind,title,max_points,published,created_by) values ($1,$2,$3,'assignment',$4,20,$5,$6) returning id", [sc, c, mt, ti, pub, dir]);
+const iA = await mk(cA, 'Devoir A', true); await mk(cB, 'Devoir B', true); await mk(cA, 'Brouillon', false);
+await q('select public.colombe_review_child($1,true,$2)', [l1, kid]); await non('select public.colombe_review_child($1,true,$2)', [l1, kid], /Invalid/);
+await as(dad); const l2 = await askChild('Enfant B', 'father'); await as(dir, A2); await q('select public.colombe_review_child($1,true,$2)', [l2, kd2]);
+await as(oth); const l3 = await askChild('Enfant A', 'guardian'); await as(dir, A2); await q('select public.colombe_review_child($1,false)', [l3]); await as(oth); assert.equal((await q('select * from public.school_items')).length + (await q('select * from public.school_memberships')).length, 0);
+await as(kid); await q("insert into public.school_submissions(school_id,item_id,student_id,answer) values ($1,$2,$3,'42')", [sc, iA, kid]); await as(kd2); const iB = (await q('select id from public.school_items'))[0].id; await q("insert into public.school_submissions(school_id,item_id,student_id,answer) values ($1,$2,$3,'B')", [sc, iB, kd2]);
+await as(pro); await q("insert into public.school_attendance(school_id,class_id,student_id,day,status,justified_by,justified_at) values ($1,$2,$3,'2026-12-01','absent',$4,now()),($1,$2,$3,'2026-12-02','present',null,null)", [sc, cA, kid, mum]);
+await as(pr2); await q("insert into public.school_attendance(school_id,class_id,student_id,day,status) values ($1,$2,$3,'2026-12-01','absent')", [sc, cB, kd2]);
+await as(dir, A2); const rA = await one('select public.colombe_publish_report($1,$2,$3,$4)', [sc, cA, kid, tm]), rB = await one('select public.colombe_publish_report($1,$2,$3,$4)', [sc, cB, kd2, tm]);
+await admin("insert into storage.objects(name,bucket_id) values ($1,'school-files'),($2,'school-files')", [`${sc}/${iA}/${dir}/a.pdf`, `${sc}/${iB}/${dir}/b.pdf`]); await q("update public.school_items set object_path=$2 where id=$1", [iA, `${sc}/${iA}/${dir}/a.pdf`]); await q("update public.school_items set object_path=$2 where id=$1", [iB, `${sc}/${iB}/${dir}/b.pdf`]);
+await admin("insert into public.school_messages(school_id,class_id,sender_id,body) values ($1,$2,$3,'entre élèves')", [sc, cA, kid]);
+// le parent voit son enfant et rien d'autre
+await as(mum);
+for (const [t, col] of [['school_attendance', 'student_id'], ['school_enrollments', 'user_id'], ['school_submissions', 'student_id'], ['school_report_cards', 'student_id']]) { const l = await q(`select * from public.${t}`); assert.ok(l.length > 0, t); assert.ok(l.every(x => x[col] === kid), t); }
+assert.deepEqual((await q('select title from public.school_items')).map(x => x.title), ['Devoir A']); assert.deepEqual((await q('select name from public.school_classes')).map(x => x.name), ['6A']);
+assert.equal((await q('select * from public.school_messages')).length, 0); await non("insert into public.school_messages(school_id,class_id,sender_id,body) values ($1,$2,$3,'coucou')", [sc, cA, mum], /row-level security/);
+assert.deepEqual((await q("select name from storage.objects where bucket_id='school-files'")).map(x => x.name.slice(-5)), ['a.pdf']);
+assert.equal((await q('select * from public.school_parent_links')).length, 1); assert.equal((await q('select * from public.school_memberships')).length, 1);
+await non("insert into public.school_submissions(school_id,item_id,student_id,answer) values ($1,$2,$3,'triche')", [sc, iA, kid], /row-level security/);
+await q("update public.school_attendance set status='present'"); assert.equal((await q("select * from public.school_attendance where status='absent'")).length, 1); await non("update public.school_report_cards set signed_at=now()", [], /permission denied/);
+// il parle à la direction, à l'enseignant et à son enfant ; jamais aux autres élèves ni aux autres parents
+assert.deepEqual(await names(), ['Direction', 'Enfant A', 'Maman', 'Prof A']); assert.deepEqual((await find('')).map(x => x.display_name).sort(), ['Direction', 'Enfant A', 'Prof A']);
+for (const u of [kd2, pr2, dad]) await non('select public.create_direct_conversation($1)', [u], /request_needed/); await q('select public.create_direct_conversation($1)', [pro]); await q('select public.create_direct_conversation($1)', [kid]);
+await as(kd2); await non('select public.create_direct_conversation($1)', [mum], /request_needed/); assert.ok(!(await names()).includes('Maman')); assert.ok((await names()).includes('Enfant A'));
+await as(kid); assert.equal((await q('select * from public.school_parent_links')).length, 1); await as(pro); assert.equal((await q('select * from public.school_parent_links')).length, 1);
+// justification : seulement le parent, seulement une absence, et infalsifiable
+const jus = (u, d, t) => q('select public.colombe_justify_absence($1,$2,$3,$4,$5)', [sc, u === kid ? cA : cB, u, d, t]); const abs = async () => (await admin("select * from public.school_attendance where student_id=$1 and status='absent'", [kid]))[0];
+assert.equal((await abs()).justified_by, null); await as(kid); await assert.rejects(jus(kid, '2026-12-01', 'malade'), /Forbidden/); await as(mum); await assert.rejects(jus(kd2, '2026-12-01', 'malade'), /Forbidden/); await assert.rejects(jus(kid, '2026-12-02', 'malade'), /nothing/); await assert.rejects(jus(kid, '2026-12-01', ' '), /invalid/);
+await jus(kid, '2026-12-01', 'Malade, voir le médecin'); assert.equal((await abs()).justified_by, mum);
+await as(pro); await q("update public.school_attendance set justified_by=null where student_id=$1", [kid]); assert.equal((await abs()).justified_by, mum); await as(pro); await q("update public.school_attendance set justification='autre', justified_by=$2 where student_id=$1", [kid, mum]); assert.equal((await abs()).justified_by, null);
+// signature
+await as(kid); await non('select public.colombe_sign_report($1)', [rA], /Forbidden/); await as(mum); await non('select public.colombe_sign_report($1)', [rB], /Forbidden/); await q('select public.colombe_sign_report($1)', [rA]); assert.equal((await q('select signed_by from public.school_report_cards'))[0].signed_by, mum);
+await admin("update public.school_report_cards set validated_at=now() where id=$1", [rA]); assert.equal((await q('select signed_by from public.school_report_cards where id=$1', [rA]))[0].signed_by, mum); await q("update public.school_report_cards set summary='changé' where id=$1", [rA]); assert.equal((await q('select signed_by from public.school_report_cards where id=$1', [rA]))[0].signed_by, null);
+// nouveautés de la classe de l'enfant seulement
+await as(mum); assert.equal((await q('select * from public.school_notifications')).length, 0); await as(dir, A2); await mk(cA, 'Nouveau A', true); await mk(cB, 'Nouveau B', true); await as(mum); assert.equal((await q('select * from public.school_notifications')).length, 1);
+// abonnement expiré : contenus et bulletins fermés comme pour l'élève
+await admin("update public.school_subscriptions set valid_until=now()-interval '1 day' where school_id=$1", [sc]); await as(mum); assert.equal((await q('select * from public.school_items')).length + (await q('select * from public.school_report_cards')).length, 0); await admin("update public.school_subscriptions set valid_until=now()+interval '30 days' where school_id=$1", [sc]);
+// un enseignant suit aussi son enfant sans perdre son rôle ; un parent peut devenir enseignant
+await as(pr2); const l4 = await askChild('Enfant A', 'father'); await as(dir, A2); await q('select public.colombe_review_child($1,true,$2)', [l4, kid]); await as(pr2); assert.equal((await q('select role from public.school_memberships'))[0].role, 'teacher'); assert.equal((await q('select * from public.school_items')).length, 4);
+await as(dad); const rq = await one('select public.colombe_request_school($1)', [sc]); await as(dir, A2); await non("select public.colombe_review_request($1,true,'student')", [rq], /parent_cannot/); await q("select public.colombe_review_request($1,true,'teacher')", [rq]); await as(dad); assert.equal((await q('select role from public.school_memberships'))[0].role, 'teacher'); await non('select public.colombe_request_school($1)', [sc], /Forbidden/);
+// copie des données, retrait, compte effacé
+await as(mum); assert.equal((await q('select public.colombe_export_my_data() e'))[0].e.enfants_suivis[0].enfant, 'Enfant A'); await as(oth); await non('select public.colombe_remove_child_link($1)', [l1], /Forbidden/);
+await as(dir, A2); await q('select public.colombe_remove_child_link($1)', [l1]); await as(mum); assert.equal((await q('select * from public.school_attendance')).length + (await q('select * from public.school_items')).length + (await q('select * from public.school_memberships')).length + (await q('select * from public.school_report_cards')).length, 0); await assert.rejects(jus(kid, '2026-12-01', 'malade'), /Forbidden/);
+const l5 = await askChild('Enfant A'); await as(dir, A2); await q('select public.colombe_review_child($1,true,$2)', [l5, kid]); await admin("insert into private.account_state(user_id,state) values ($1,'active') on conflict do nothing", [mum]); await admin("update private.account_state set state='deleted' where user_id=$1", [mum]);
+assert.equal((await admin('select * from public.school_parent_links where parent_id=$1', [mum])).length + (await admin('select * from public.school_memberships where user_id=$1', [mum])).length, 0);
+await as(null); await non('select public.colombe_request_child(null,null,null,null)', [], /permission denied/); await non('select * from public.school_parent_links', [], /permission denied/);
+console.log('Rôle parent : seulement son enfant, validé par l’école');
 await db.close();

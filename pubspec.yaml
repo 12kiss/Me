@@ -1,7 +1,7 @@
 name: colombe
 description: Plateforme COLOMBE de communication et d’apprentissage pour 1000 utilisateurs
 publish_to: 'none'
-version: 0.1.1+16
+version: 0.1.2+17
 
 environment:
   sdk: '>=3.14.0 <4.0.0'

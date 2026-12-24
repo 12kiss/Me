@@ -12,9 +12,11 @@ class SchoolDirectoryPage extends StatefulWidget {
     required this.requests,
     required this.memberships,
     required this.onRequest,
+    required this.onChildRequest,
   });
   final List<DirectoryRow> countries, schools, requests, memberships;
   final Future<bool> Function(BuildContext, DirectoryRow) onRequest;
+  final Future<bool> Function(BuildContext, DirectoryRow) onChildRequest;
   @override
   State<SchoolDirectoryPage> createState() => _SchoolDirectoryPageState();
 }
@@ -164,6 +166,12 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                       ],
                     ),
                   ),
+                  OutlinedButton.icon(
+                    onPressed: () => widget.onChildRequest(context, school),
+                    icon: const Icon(Icons.family_restroom_outlined),
+                    label: const Text('Je suis parent : suivre mon enfant'),
+                  ),
+                  const SizedBox(height: 10),
                   if (_status == null)
                     FilledButton.icon(
                       onPressed: _busy ? null : _send,

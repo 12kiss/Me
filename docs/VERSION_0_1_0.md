@@ -57,3 +57,14 @@ Limite connue : deux personnes ajoutées au même groupe par un contact commun p
 - Limite de 100 Mo par personne et par jour. Android 7 au minimum.
 
 Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer cette version.
+
+## Version 0.1.2 : rôle parent
+
+- Le parent choisit l’école, écrit le nom de son enfant et son lien avec lui. La direction vérifie son identité, puis choisit le vrai élève. Avant cette validation, il ne voit rien.
+- Il voit pour son enfant : présences, devoirs, notes, prochain cours, annonces et bulletins publiés. Il peut justifier une absence et signer un bulletin.
+- Il ne voit ni les autres élèves, ni les brouillons, ni la discussion de classe, ni les messages privés de son enfant.
+- Il écrit directement à la direction, aux enseignants de son enfant et à son enfant. Pour toute autre personne, une demande est nécessaire.
+- L’élève et ses enseignants voient quels parents sont reliés. La direction ou le parent peut retirer le lien.
+- Un bulletin modifié doit être signé de nouveau. Une justification changée par l’école n’est plus marquée « par le parent ».
+- Un enseignant ou un administrateur peut suivre son enfant sans perdre son rôle.
+- Migration à appliquer avant l’installation : `backend/migrations/20261224_role_parent.sql`.

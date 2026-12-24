@@ -6,7 +6,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/language_service.dart';
+import '../widgets/parent_overview.dart';
 import '../widgets/school_overview.dart';
+import 'chat_page.dart';
+import 'contact_pages.dart';
 import 'school_chat_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
@@ -176,6 +179,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
   List<SchoolRow> _countries = [];
   String _search = '';
   List<SchoolRow> _schools = [], _memberships = [], _requests = [];
+  List<SchoolRow> _children = [];
 
   @override
   void initState() {
@@ -208,6 +212,11 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
               .from('countries')
               .select('code,name')
               .order('name'),
+          () async => await supabase
+              .from('school_parent_links')
+              .select()
+              .eq('parent_id', uid)
+              .order('created_at'),
         ].map((call) => call()),
       );
       if (!mounted) return;
@@ -217,6 +226,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
         _requests = List<SchoolRow>.from(results[2] as List);
         _platform = results[3] == true;
         _countries = List<SchoolRow>.from(results[4] as List);
+        _children = List<SchoolRow>.from(results[5] as List);
         if (!_countries.any((c) => c['code'] == _country)) _country = '';
         if (!_memberships.any((m) => m['school_id'] == _school)) {
           _school = _memberships.isEmpty
@@ -286,6 +296,43 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
     }
   }
 
+  Future<bool> _requestChild(BuildContext context, SchoolRow school) async {
+    final data = await _form(context, 'Suivre mon enfant', const [
+      _Field('name', 'Nom et prénom de l’enfant'),
+      _Field('class', 'Sa classe (facultatif)', optional: true),
+      _Field('relation', 'Je suis', options: parentRelations),
+    ]);
+    if (data == null) return false;
+    try {
+      await supabase.rpc(
+        'colombe_request_child',
+        params: {
+          'p_school': _id(school),
+          'p_child_name': data['name'],
+          'p_child_class': data['class'],
+          'p_relation': data['relation'],
+        },
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Demande envoyée. L’école vérifie votre identité avant de donner l’accès.',
+            ),
+          ),
+        );
+      }
+      if (mounted) await _load();
+      return true;
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(parentError(e))));
+      }
+      return false;
+    }
+  }
+
   Future<void> _openDirectory() async {
     await Navigator.push(
       context,
@@ -296,6 +343,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
           requests: _requests,
           memberships: _memberships,
           onRequest: _requestFromDirectory,
+          onChildRequest: _requestChild,
         ),
       ),
     );
@@ -498,6 +546,37 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                   ),
                   const SizedBox(height: 16),
                 ],
+                if (_children.any((c) => c['status'] != 'removed')) ...[
+                  Text(
+                    'Mes enfants',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  for (final child in _children)
+                    if (child['status'] != 'removed')
+                      ListTile(
+                        leading: Icon(
+                          child['status'] == 'accepted'
+                              ? Icons.family_restroom_outlined
+                              : Icons.pending_outlined,
+                        ),
+                        title: Text(child['child_name'].toString()),
+                        subtitle: Text(
+                          '${_label(schoolsById[child['school_id']] ?? child)} · ${parentLinkStates[child['status']]}',
+                        ),
+                        trailing: child['status'] == 'pending'
+                            ? TextButton(
+                                onPressed: () => _run(
+                                  () => supabase.rpc(
+                                    'colombe_remove_child_link',
+                                    params: {'p_link': _id(child)},
+                                  ),
+                                ),
+                                child: const Text('Annuler'),
+                              )
+                            : null,
+                      ),
+                  const SizedBox(height: 16),
+                ],
                 if (_requests.isNotEmpty) ...[
                   Text(
                     'Mes demandes d’adhésion',
@@ -649,6 +728,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   String? _error;
   bool get _admin => widget.role == 'admin';
   bool get _teacher => widget.role == 'teacher';
+  bool get _parentOnly => widget.role == 'parent';
+  List<SchoolRow> get _myChildren => rows('school_parent_links')
+      .where(
+        (l) =>
+            l['parent_id'] == supabase.auth.currentUser?.id &&
+            l['status'] == 'accepted',
+      )
+      .toList();
   String get _school => widget.school;
   List<SchoolRow> rows(String table) => _data[table] ?? [];
   Map<String, String> options(String table) => {
@@ -680,6 +767,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         'school_attendance',
         'school_report_cards',
         'school_enrollments',
+        'school_parent_links',
         if (_admin) ...[
           'school_memberships',
           'school_membership_requests',
@@ -704,6 +792,10 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         for (final r in rows('school_memberships')) r['user_id'].toString(),
         for (final r in rows('school_membership_requests'))
           r['user_id'].toString(),
+        for (final r in rows('school_parent_links')) ...[
+          r['parent_id'].toString(),
+          if (r['student_id'] != null) r['student_id'].toString(),
+        ],
       };
       if (ids.isNotEmpty) {
         final profiles = await supabase
@@ -855,6 +947,178 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           'p_accept': data['decision'] == 'accept',
           'p_role': data['role'],
         },
+      ),
+    );
+  }
+
+  String _name(Object? id) => _names[id.toString()] ?? id.toString();
+
+  Future<void> _runParent(Future<dynamic> Function() action) async {
+    try {
+      await action();
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(parentError(e))));
+      }
+    }
+  }
+
+  Future<bool> _confirm(String title, String text, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(text),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(action),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  /// La direction choisit le vrai élève : le nom écrit par le parent ne suffit pas.
+  Future<void> _reviewChild(SchoolRow link) async {
+    final students = {
+      for (final r in rows('school_memberships'))
+        if (r['role'] == 'student')
+          r['user_id'].toString(): _name(r['user_id']),
+    };
+    final data = await _form(
+      context,
+      'Vérifiez l’identité du parent avant d’accepter',
+      [
+        const _Field(
+          'decision',
+          'Décision',
+          options: {'accept': 'Accepter', 'refuse': 'Refuser'},
+        ),
+        _Field(
+          'student',
+          'Élève à relier : ${link['child_name']} ${link['child_class'] ?? ''}',
+          options: students,
+          optional: true,
+        ),
+      ],
+    );
+    if (data == null) return;
+    await _runParent(
+      () => supabase.rpc(
+        'colombe_review_child',
+        params: {
+          'p_link': _id(link),
+          'p_accept': data['decision'] == 'accept',
+          'p_student': data['student']!.isEmpty ? null : data['student'],
+        },
+      ),
+    );
+  }
+
+  Future<void> _removeChild(SchoolRow link) async {
+    final own = link['parent_id'] == supabase.auth.currentUser?.id;
+    final ok = await _confirm(
+      'Retirer ce lien ?',
+      own
+          ? 'Vous ne verrez plus le suivi scolaire de cet enfant. Il faudra une nouvelle validation de l’école.'
+          : '${_name(link['parent_id'])} ne verra plus le suivi de ${_name(link['student_id'])}.',
+      'Retirer',
+    );
+    if (!ok) return;
+    if (own && _parentOnly && _myChildren.length == 1) {
+      try {
+        await supabase.rpc(
+          'colombe_remove_child_link',
+          params: {'p_link': _id(link)},
+        );
+        if (mounted) Navigator.pop(context);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(parentError(e))));
+        }
+      }
+      return;
+    }
+    await _runParent(
+      () => supabase.rpc(
+        'colombe_remove_child_link',
+        params: {'p_link': _id(link)},
+      ),
+    );
+  }
+
+  Future<void> _contact() async {
+    final chosen = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (_) => const FindPeoplePage()),
+    );
+    if (chosen == null || !mounted) return;
+    try {
+      final conversation = await supabase.rpc(
+        'create_direct_conversation',
+        params: {'other_user_id': chosen['id']},
+      );
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatPage(
+            conversationId: conversation.toString(),
+            title: (chosen['display_name'] ?? 'Discussion').toString(),
+            counterpartId: chosen['id']?.toString(),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Discussion impossible pour le moment.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _justify(SchoolRow absence) async {
+    final data = await _form(context, 'Justifier auprès de l’école', const [
+      _Field('text', 'Raison de l’absence ou du retard'),
+    ]);
+    if (data == null) return;
+    await _runParent(
+      () => supabase.rpc(
+        'colombe_justify_absence',
+        params: {
+          'p_school': _school,
+          'p_class': absence['class_id'],
+          'p_student': absence['student_id'],
+          'p_day': absence['day'],
+          'p_text': data['text'],
+        },
+      ),
+    );
+  }
+
+  Future<void> _sign(SchoolRow report) async {
+    if (!await _confirm(
+      'Signer ce bulletin ?',
+      'L’école verra que vous l’avez lu, avec la date et votre nom.',
+      'Signer',
+    )) {
+      return;
+    }
+    await _runParent(
+      () => supabase.rpc(
+        'colombe_sign_report',
+        params: {'p_report': _id(report)},
       ),
     );
   }
@@ -1162,6 +1426,17 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     );
   }
 
+  // La police du PDF connaît seulement les lettres d'Europe de l'Ouest.
+  String _latin(String text) => text
+      .replaceAll('’', "'")
+      .replaceAll('—', '-')
+      .replaceAll(RegExp(r'[^\x20-\xFF]'), '?');
+
+  String _day(Object? value) {
+    final day = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    return day == null ? '' : '${day.day}/${day.month}/${day.year}';
+  }
+
   Future<void> _exportReport(SchoolRow report) async {
     try {
       final document = pdf.Document();
@@ -1170,12 +1445,18 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           build: (_) => pdf.Column(
             crossAxisAlignment: pdf.CrossAxisAlignment.start,
             children: [
-              pdf.Text('COLOMBE — ${widget.name}'),
+              pdf.Text(_latin('COLOMBE - ${widget.name}')),
               pdf.SizedBox(height: 16),
-              pdf.Text('Bulletin · ${report['student_id']}'),
+              pdf.Text(_latin('Bulletin de ${_name(report['student_id'])}')),
               pdf.SizedBox(height: 12),
-              pdf.Text((report['summary'] ?? '').toString()),
-              pdf.Text('Validé le ${report['validated_at'] ?? ''}'),
+              pdf.Text(_latin((report['summary'] ?? '').toString())),
+              pdf.Text('Validé le ${_day(report['validated_at'])}'),
+              if (report['signed_at'] != null)
+                pdf.Text(
+                  _latin(
+                    'Signé par ${_name(report['signed_by'])} le ${_day(report['signed_at'])}',
+                  ),
+                ),
             ],
           ),
         ),
@@ -1353,7 +1634,25 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         : ListView(
             padding: const EdgeInsets.all(12),
             children: [
-              if (!_admin && !_teacher) _studentOverview(),
+              if (widget.role == 'student') _studentOverview(),
+              if (_parentOnly || _myChildren.isNotEmpty)
+                ParentOverview(
+                  links: _myChildren,
+                  classes: rows('school_classes'),
+                  enrollments: rows('school_enrollments'),
+                  items: rows('school_items'),
+                  submissions: rows('school_submissions'),
+                  attendance: rows('school_attendance'),
+                  reports: rows('school_report_cards'),
+                  terms: rows('school_terms'),
+                  nameFor: (id) => _names[id] ?? id,
+                  onOpenItem: _openItem,
+                  onJustify: _justify,
+                  onSign: _sign,
+                  onDownload: _exportReport,
+                  onContact: _contact,
+                  onRemove: _removeChild,
+                ),
               if (_admin)
                 SchoolOverview(
                   name: widget.name,
@@ -1369,7 +1668,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                   nameFor: (id) => _names[id] ?? id,
                 ),
               Text(
-                'Rôle · ${widget.role}',
+                'Rôle · ${const {'admin': 'Administrateur', 'teacher': 'Enseignant', 'student': 'Élève', 'parent': 'Parent'}[widget.role] ?? widget.role}',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               _section(
@@ -1380,11 +1679,12 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                     ? 'Nouvelle publication'
                     : 'Publication lue',
               ),
-              _section(
-                'Discussion de classe',
-                rows('school_classes'),
-                tap: _openClassChat,
-              ),
+              if (!_parentOnly)
+                _section(
+                  'Discussion de classe',
+                  rows('school_classes'),
+                  tap: _openClassChat,
+                ),
               _section(
                 'Cours, devoirs et annonces',
                 rows('school_items'),
@@ -1393,27 +1693,53 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                 label: (r) =>
                     '${_label(r)} · ${r['published'] == true ? 'Publié' : 'Brouillon'}',
               ),
-              _section(
-                'Remises',
-                rows('school_submissions'),
-                tap: _admin || _teacher ? _grade : null,
-                label: (r) =>
-                    (r['answer'] ?? '').toString() +
-                    (r['score'] == null ? '' : ' · ${r['score']}'),
-              ),
-              _section(
-                'Bulletins',
-                rows('school_report_cards'),
-                add: _admin ? _report : null,
-                tap: _exportReport,
-                label: (r) => (r['summary'] ?? '').toString(),
-              ),
-              _section(
-                'Présences',
-                rows('school_attendance'),
-                add: _admin || _teacher ? _attendance : null,
-                label: (r) => '${r['day']} · ${r['status']}',
-              ),
+              if (!_parentOnly) ...[
+                _section(
+                  'Remises',
+                  rows('school_submissions'),
+                  tap: _admin || _teacher ? _grade : null,
+                  label: (r) =>
+                      (r['answer'] ?? '').toString() +
+                      (r['score'] == null ? '' : ' · ${r['score']}'),
+                ),
+                _section(
+                  'Bulletins',
+                  rows('school_report_cards'),
+                  add: _admin ? _report : null,
+                  tap: _exportReport,
+                  label: (r) =>
+                      '${widget.role == 'student' ? '' : '${_name(r['student_id'])} · '}${r['summary'] ?? ''}${r['signed_at'] == null ? '' : ' · Signé par le parent'}',
+                ),
+                _section(
+                  'Présences',
+                  rows('school_attendance'),
+                  add: _admin || _teacher ? _attendance : null,
+                  label: (r) =>
+                      '${widget.role == 'student' ? '' : '${_name(r['student_id'])} · '}${r['day']} · ${const {'present': 'Présent', 'absent': 'Absent', 'late': 'Retard'}[r['status']] ?? r['status']}${(r['justification'] ?? '').toString().isEmpty ? '' : ' · ${r['justified_by'] == null ? 'Note' : 'Justifié par le parent'} : ${r['justification']}'}',
+                ),
+              ],
+              if (widget.role == 'student')
+                _section(
+                  'Parents qui suivent mon école',
+                  rows('school_parent_links')
+                      .where((r) => r['status'] == 'accepted')
+                      .toList(),
+                  label: (r) =>
+                      '${_name(r['parent_id'])} · ${parentRelations[r['relation']]}',
+                ),
+              if (_teacher)
+                _section(
+                  'Parents de mes élèves',
+                  rows('school_parent_links')
+                      .where(
+                        (r) =>
+                            r['status'] == 'accepted' &&
+                            r['parent_id'] != supabase.auth.currentUser?.id,
+                      )
+                      .toList(),
+                  label: (r) =>
+                      '${_name(r['parent_id'])} · ${parentRelations[r['relation']]} de ${_name(r['student_id'])}',
+                ),
               if (_admin) ...[
                 _section(
                   'Demandes',
@@ -1421,6 +1747,24 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                   tap: _review,
                   label: (r) =>
                       '${_names[r['user_id'].toString()] ?? r['user_id'].toString()} · ${r['status']}',
+                ),
+                _section(
+                  'Parents à valider',
+                  rows('school_parent_links')
+                      .where((r) => r['status'] == 'pending')
+                      .toList(),
+                  tap: _reviewChild,
+                  label: (r) =>
+                      '${_name(r['parent_id'])} · ${parentRelations[r['relation']]} de ${r['child_name']} ${r['child_class'] ?? ''}',
+                ),
+                _section(
+                  'Parents reliés',
+                  rows('school_parent_links')
+                      .where((r) => r['status'] == 'accepted')
+                      .toList(),
+                  tap: _removeChild,
+                  label: (r) =>
+                      '${_name(r['parent_id'])} · ${parentRelations[r['relation']]} de ${_name(r['student_id'])}',
                 ),
                 _section(
                   'Années',
@@ -1467,12 +1811,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                 _section(
                   'Membres',
                   rows('school_memberships'),
-                  label: (r) => '${r['user_id']} · ${r['role']}',
+                  label: (r) =>
+                      '${_name(r['user_id'])} · ${const {'admin': 'Administrateur', 'teacher': 'Enseignant', 'student': 'Élève', 'parent': 'Parent'}[r['role']] ?? r['role']}',
                 ),
                 _section(
                   'Inscriptions en classe',
                   rows('school_enrollments'),
-                  label: (r) => '${r['user_id']} · ${r['class_id']}',
+                  label: (r) =>
+                      '${_name(r['user_id'])} · ${options('school_classes')[r['class_id']] ?? r['class_id']}',
                   add: () => _insert('school_enrollments', 'Inscription', [
                     _Field(
                       'class_id',
@@ -1485,7 +1831,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       options: {
                         for (final r in rows('school_memberships'))
                           if (r['role'] == 'student')
-                            r['user_id'].toString(): r['user_id'].toString(),
+                            r['user_id'].toString(): _name(r['user_id']),
                       },
                     ),
                   ]),
@@ -1493,32 +1839,30 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                 _section(
                   'Affectations',
                   rows('school_teacher_assignments'),
-                  label: (r) => '${r['user_id']} · ${r['class_id']}',
-                  add: () => _insert(
-                    'school_teacher_assignments',
-                    'Affectation',
-                    [
-                      _Field(
-                        'class_id',
-                        'Classe',
-                        options: options('school_classes'),
-                      ),
-                      _Field(
-                        'subject_id',
-                        'Matière',
-                        options: options('school_subjects'),
-                      ),
-                      _Field(
-                        'user_id',
-                        'Enseignant',
-                        options: {
-                          for (final r in rows('school_memberships'))
-                            if (r['role'] == 'teacher')
-                              r['user_id'].toString(): r['user_id'].toString(),
-                        },
-                      ),
-                    ],
-                  ),
+                  label: (r) =>
+                      '${_name(r['user_id'])} · ${options('school_classes')[r['class_id']] ?? r['class_id']}',
+                  add: () =>
+                      _insert('school_teacher_assignments', 'Affectation', [
+                        _Field(
+                          'class_id',
+                          'Classe',
+                          options: options('school_classes'),
+                        ),
+                        _Field(
+                          'subject_id',
+                          'Matière',
+                          options: options('school_subjects'),
+                        ),
+                        _Field(
+                          'user_id',
+                          'Enseignant',
+                          options: {
+                            for (final r in rows('school_memberships'))
+                              if (r['role'] == 'teacher')
+                                r['user_id'].toString(): _name(r['user_id']),
+                          },
+                        ),
+                      ]),
                 ),
                 _section(
                   'Paiements',
