@@ -75,7 +75,7 @@ const tel = await open(430, 900, false); await shot(tel, 'tel_connexion'); await
 const p = await open(430, 900, true); const dock = x => p.mouse.click(x, 850);
 await shot(p, 'tel_messages'); await dock(130); await shot(p, 'tel_statuts'); await p.mouse.click(215, 420); await shot(p, 'tel_voir_statut'); await p.close();
 const p2 = await open(430, 900, true); const dock2 = x => p2.mouse.click(x, 850);
-await dock2(300); await shot(p2, 'tel_ecole'); await dock2(380); await shot(p2, 'tel_profil'); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
-const p3 = await open(430, 900, true); await p3.mouse.click(215, 400); await shot(p3, 'tel_conversation'); await p3.close();
+await dock2(300); await shot(p2, 'tel_ecole'); await p2.mouse.click(215, 285); await shot(p2, 'tel_eleve'); await p2.mouse.click(28, 28); await p2.waitForTimeout(1200); await dock2(380); await shot(p2, 'tel_profil'); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
+const p3 = await open(430, 900, true); await p3.mouse.click(215, 330); await shot(p3, 'tel_conversation'); await p3.close();
 const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 430); await shot(pc, 'pc_conversation'); await pc.close();
 await browser.close(); server.close();

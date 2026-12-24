@@ -9,6 +9,7 @@ import '../services/language_service.dart';
 import '../services/notice_service.dart';
 import '../widgets/fee_list.dart';
 import '../widgets/nuit.dart';
+import 'ai_assistant_page.dart';
 import '../widgets/parent_overview.dart';
 import '../widgets/school_overview.dart';
 import 'chat_page.dart';
@@ -580,6 +581,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                     'Établissement actif',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
+                  const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     initialValue: _school,
                     isExpanded: true,
@@ -592,6 +594,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                     ],
                     onChanged: (value) => setState(() => _school = value),
                   ),
+                  const SizedBox(height: 10),
                   FilledButton.icon(
                     onPressed: active == null
                         ? null
@@ -701,6 +704,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                   'Rechercher un établissement',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
+                const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   initialValue: _country,
                   isExpanded: true,
@@ -1750,18 +1754,56 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     ),
   );
 
+  void _openList(
+    String title,
+    List<SchoolRow> data,
+    Color color, {
+    void Function(SchoolRow)? tap,
+    String Function(SchoolRow)? label,
+  }) => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: GlowTitle(title)),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (data.isEmpty)
+                  GlowRow(
+                    icon: _sectionIcon(title),
+                    color: color,
+                    title: 'Rien pour le moment',
+                  ),
+                for (final row in data)
+                  GlowRow(
+                    icon: _sectionIcon(title),
+                    color: color,
+                    title: label?.call(row) ?? _label(row),
+                    onTap: tap == null ? null : () => tap(row),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   static IconData _sectionIcon(String title) => switch (title) {
     'Notifications' => Icons.notifications_rounded,
-    'Discussion de classe' => Icons.forum_rounded,
-    'Cours, devoirs et annonces' => Icons.assignment_rounded,
+    'Discussion de classe' || 'Ma classe' => Icons.forum_rounded,
+    'Cours, devoirs et annonces' || 'Devoirs' => Icons.assignment_rounded,
     'Remises' => Icons.upload_file_rounded,
-    'Bulletins' => Icons.description_rounded,
+    'Bulletins' || 'Bulletin' => Icons.description_rounded,
     'Présences' => Icons.fact_check_rounded,
     'Frais scolaires' || 'Paiements' => Icons.payments_rounded,
     'Demandes' || 'Parents à valider' => Icons.pending_actions_rounded,
     'Années' || 'Périodes' => Icons.calendar_month_rounded,
     'Classes' || 'Inscriptions en classe' => Icons.class_rounded,
-    'Matières' => Icons.menu_book_rounded,
+    'Matières' || 'Mes cours' => Icons.menu_book_rounded,
     _ => Icons.groups_rounded,
   };
 
@@ -1812,6 +1854,83 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 16),
+        const Text(
+          '🎒 Espace élève',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        GlowGrid(
+          children: [
+            GlowTile(
+              icon: Icons.assignment_rounded,
+              color: Nuit.orange,
+              title: 'Devoirs',
+              subtitle: '${assignments.length} à rendre',
+              onTap: () => _openList(
+                'Devoirs',
+                published.where((r) => r['kind'] == 'assignment').toList(),
+                Nuit.orange,
+                tap: _openItem,
+                label: (r) => submitted.contains(r['id'])
+                    ? '${_label(r)} · Rendu'
+                    : _label(r),
+              ),
+            ),
+            GlowTile(
+              icon: Icons.videocam_rounded,
+              color: Nuit.rose,
+              title: 'Mes cours',
+              subtitle: '${upcoming.length} à venir',
+              onTap: () =>
+                  _openList('Mes cours', upcoming, Nuit.rose, tap: _openItem),
+            ),
+            GlowTile(
+              icon: Icons.fact_check_rounded,
+              color: Nuit.vert,
+              title: 'Présences',
+              onTap: () => _openList(
+                'Présences',
+                rows('school_attendance'),
+                Nuit.vert,
+                label: (r) =>
+                    '${r['day']} · ${const {'present': 'Présent', 'absent': 'Absent', 'late': 'Retard'}[r['status']] ?? r['status']}',
+              ),
+            ),
+            GlowTile(
+              icon: Icons.description_rounded,
+              color: Nuit.bleu,
+              title: 'Bulletin',
+              onTap: () => _openList(
+                'Bulletin',
+                rows('school_report_cards'),
+                Nuit.bleu,
+                tap: _exportReport,
+                label: (r) => (r['summary'] ?? 'Bulletin').toString(),
+              ),
+            ),
+            GlowTile(
+              icon: Icons.forum_rounded,
+              color: Nuit.cyan,
+              title: 'Ma classe',
+              onTap: () => _openList(
+                'Ma classe',
+                rows('school_classes'),
+                Nuit.cyan,
+                tap: _openClassChat,
+              ),
+            ),
+            GlowTile(
+              icon: Icons.smart_toy_rounded,
+              color: Nuit.violet,
+              title: 'Assistant IA',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AiAssistantPage()),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
         const Text(
           'Aujourd’hui',
           style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
