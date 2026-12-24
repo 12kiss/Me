@@ -24,7 +24,7 @@ abstract final class Nuit {
 
   /// La même personne garde toujours la même couleur.
   static Color of(String name) =>
-      at(name.runes.fold<int>(0, (sum, rune) => sum + rune));
+      at(name.runes.fold<int>(7, (sum, rune) => (sum * 31 + rune) % 9973) ~/ 3);
 
   static const envol = LinearGradient(
     colors: [aqua, Color(0xFFA78BFA), Color(0xFFF9A8D4)],
@@ -571,7 +571,8 @@ class NuitDock extends StatelessWidget {
           for (var i = 0; i < items.length; i++) ...[
             if (i == items.length ~/ 2)
               Expanded(
-                child: Center(
+                child: Align(
+                  heightFactor: 1,
                   child: Tooltip(
                     message: 'COLOMBE IA',
                     child: InkResponse(

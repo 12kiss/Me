@@ -73,7 +73,7 @@ const shot = async (page, name) => {
 };
 const tel = await open(430, 900, false); await shot(tel, 'tel_connexion'); await tel.close();
 const p = await open(430, 900, true); const dock = x => p.mouse.click(x, 850);
-await shot(p, 'tel_messages'); await dock(130); await shot(p, 'tel_statuts'); await p.mouse.click(215, 460); await shot(p, 'tel_voir_statut'); await p.close();
+await shot(p, 'tel_messages'); await dock(130); await shot(p, 'tel_statuts'); await p.mouse.click(215, 420); await shot(p, 'tel_voir_statut'); await p.close();
 const p2 = await open(430, 900, true); const dock2 = x => p2.mouse.click(x, 850);
 await dock2(300); await shot(p2, 'tel_ecole'); await dock2(380); await shot(p2, 'tel_profil'); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
 const p3 = await open(430, 900, true); await p3.mouse.click(215, 400); await shot(p3, 'tel_conversation'); await p3.close();

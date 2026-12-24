@@ -1267,7 +1267,7 @@ class _ChatPageState extends State<ChatPage> {
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embedded,
         toolbarHeight: 66,
-        titleSpacing: 0,
+        titleSpacing: widget.embedded ? 16 : 0,
         flexibleSpace: Container(
           decoration: BoxDecoration(
             borderRadius: const BorderRadius.vertical(
@@ -1469,7 +1469,6 @@ class _ChatPageState extends State<ChatPage> {
 
                     final senderName = _profiles[senderId] ?? 'Membre';
                     final senderAvatar = _avatars[senderId];
-                    final senderStatus = _profileStatusFor(senderId);
 
                     return Column(
                       children: [
@@ -1503,112 +1502,127 @@ class _ChatPageState extends State<ChatPage> {
                             onTap: m['failed'] == true ? () => _retry(m) : null,
                             onLongPress: () => _openActions(m, mine),
                             onSecondaryTap: () => _openActions(m, mine),
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(vertical: 3),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 13,
-                                vertical: 8,
-                              ),
-                              constraints: BoxConstraints(
-                                maxWidth: widget.embedded
-                                    ? 480
-                                    : MediaQuery.of(context).size.width * 0.78,
-                              ),
-                              decoration: BoxDecoration(
-                                gradient: mine
-                                    ? Nuit.mine
-                                    : LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: [
-                                          Color.lerp(Nuit.panel, _tint, .55)!,
-                                          Color.lerp(Nuit.panel, _tint, .25)!,
-                                        ],
-                                      ),
-                                border: mine
-                                    ? null
-                                    : Border.all(
-                                        color: _tint.withValues(alpha: .7),
-                                      ),
-                                borderRadius: BorderRadius.only(
-                                  topLeft: const Radius.circular(20),
-                                  topRight: const Radius.circular(20),
-                                  bottomLeft: Radius.circular(mine ? 20 : 6),
-                                  bottomRight: Radius.circular(mine ? 6 : 20),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: .25),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (!mine)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      right: 7,
+                                      bottom: 3,
+                                    ),
+                                    child: ColombeAvatar(
+                                      name: senderName,
+                                      radius: 16,
+                                      photoUrl: senderAvatar,
+                                      design: _avatarDesigns[senderId],
+                                    ),
                                   ),
-                                ],
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (!mine) ...[
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        ColombeAvatar(
-                                          name: senderName,
-                                          radius: 12,
-                                          photoUrl: senderAvatar,
-                                          design: _avatarDesigns[senderId],
+                                Flexible(
+                                  child: Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      vertical: 3,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 13,
+                                      vertical: 8,
+                                    ),
+                                    constraints: BoxConstraints(
+                                      maxWidth: widget.embedded
+                                          ? 480
+                                          : MediaQuery.of(context).size.width *
+                                                0.78,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      gradient: mine
+                                          ? Nuit.mine
+                                          : LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: [
+                                                Color.lerp(
+                                                  Nuit.panel,
+                                                  _tint,
+                                                  .55,
+                                                )!,
+                                                Color.lerp(
+                                                  Nuit.panel,
+                                                  _tint,
+                                                  .25,
+                                                )!,
+                                              ],
+                                            ),
+                                      border: mine
+                                          ? null
+                                          : Border.all(
+                                              color: _tint.withValues(
+                                                alpha: .7,
+                                              ),
+                                            ),
+                                      borderRadius: BorderRadius.only(
+                                        topLeft: const Radius.circular(20),
+                                        topRight: const Radius.circular(20),
+                                        bottomLeft: Radius.circular(
+                                          mine ? 20 : 6,
                                         ),
-                                        const SizedBox(width: 6),
-                                        Flexible(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                senderName,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: Color(0xFF8EE9F7),
-                                                ),
-                                              ),
-                                              Text(
-                                                senderStatus,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                  color: Colors.white70,
-                                                ),
-                                              ),
-                                            ],
+                                        bottomRight: Radius.circular(
+                                          mine ? 6 : 20,
+                                        ),
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: .25,
                                           ),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 4),
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 4),
-                                  ],
-                                  MessageContent(
-                                    message: m,
-                                    mine: mine,
-                                    quotedAuthor: _authorOf(
-                                      byId[m['reply_to']],
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (!mine && widget.isGroup)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 4,
+                                            ),
+                                            child: Text(
+                                              senderName,
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF8EE9F7),
+                                              ),
+                                            ),
+                                          ),
+                                        MessageContent(
+                                          message: m,
+                                          mine: mine,
+                                          quotedAuthor: _authorOf(
+                                            byId[m['reply_to']],
+                                          ),
+                                          quotedText: m['reply_to'] == null
+                                              ? null
+                                              : byId[m['reply_to']]?['body']
+                                                        ?.toString() ??
+                                                    'Message plus ancien',
+                                          reactions: _reactionsOf(m['id']),
+                                          read:
+                                              mine &&
+                                              time != null &&
+                                              _otherReadAt != null &&
+                                              !time.isAfter(_otherReadAt!),
+                                          onDiscard: () => _discard(m),
+                                          preview: _pendingMediaOf(m)?.bytes,
+                                        ),
+                                      ],
                                     ),
-                                    quotedText: m['reply_to'] == null
-                                        ? null
-                                        : byId[m['reply_to']]?['body']
-                                                  ?.toString() ??
-                                              'Message plus ancien',
-                                    reactions: _reactionsOf(m['id']),
-                                    read:
-                                        mine &&
-                                        time != null &&
-                                        _otherReadAt != null &&
-                                        !time.isAfter(_otherReadAt!),
-                                    onDiscard: () => _discard(m),
-                                    preview: _pendingMediaOf(m)?.bytes,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
