@@ -72,18 +72,20 @@ class _LockGateState extends State<LockGate> {
         ),
         if (hidden)
           // Son propre navigateur : le champ du code a besoin d'une page.
-          Navigator(
-            onGenerateRoute: (_) => MaterialPageRoute(
-              builder: (_) => ValueListenableBuilder(
-                valueListenable: _ready,
-                builder: (_, ready, __) => ready
-                    ? LockScreen(
-                        user: widget.user!,
-                        onOpen: () => setState(() => _locked = false),
-                      )
-                    : const Scaffold(
-                        body: Center(child: CircularProgressIndicator()),
-                      ),
+          HeroControllerScope.none(
+            child: Navigator(
+              onGenerateRoute: (_) => MaterialPageRoute(
+                builder: (_) => ValueListenableBuilder(
+                  valueListenable: _ready,
+                  builder: (_, ready, __) => ready
+                      ? LockScreen(
+                          user: widget.user!,
+                          onOpen: () => setState(() => _locked = false),
+                        )
+                      : const Scaffold(
+                          body: Center(child: CircularProgressIndicator()),
+                        ),
+                ),
               ),
             ),
           ),
