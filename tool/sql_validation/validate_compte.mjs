@@ -373,4 +373,70 @@ await as(oth); const kl = (await one("select jsonb_agg(c) from public.colombe_di
 await as(nouv, A2); await q("select public.colombe_review_request($1,true,'student')", [rj]); await as(dad); const lk = await one("select public.colombe_request_child($1,'Curieux','','father')", [id(51)]); await as(nouv, A2); await q('select public.colombe_review_child($1,true,$2)', [lk, oth]); await as(dad); assert.ok((await q('select * from public.school_enrollments where school_id=$1', [id(51)])).every(x => x.user_id === oth));
 await as(null); await non("select public.colombe_direction_find('na')", [], /permission denied/);
 console.log('Création d’école : complète, sans doublon, réservée à la direction');
+// ===== Frais et notifications =====
+await db.exec('reset role');
+await db.exec(`alter table public.school_events add column id uuid default gen_random_uuid(), add column title text, add column starts_at timestamptz, add column created_by uuid, add column is_shared boolean not null default false;
+  alter table public.learning_exercises alter column id set default gen_random_uuid(), add column title text, add column due_at timestamptz, add column published boolean not null default false;
+  alter table public.learning_resources add column title text, add column created_by uuid; delete from auth.mfa_factors;`);
+await db.exec(await readFile(new URL('../../backend/migrations/20261224_notifications.sql', import.meta.url), 'utf8'));
+const [adm, tea, st1, st2, ma, pa, uni, out] = [61, 62, 63, 64, 65, 66, 67, 68].map(id);
+for (const [u, n] of [[adm, 'Dir'], [tea, 'Maître'], [st1, 'Amina'], [st2, 'Samuel'], [ma, 'Mère'], [pa, 'Père'], [uni, 'Majeur'], [out, 'Dehors']]) { await q('insert into auth.users values ($1,$2)', [u, u + '@ex.com']); await q('insert into public.profiles(id,display_name) values ($1,$2)', [u, n]); }
+const S = id(70); await as(root, A2); await setup({ i: S, n: 'Notif', d: adm, k: ['A', 'B'], m: ['Maths'] }); await admin('select 1');
+const [kA, kB] = (await q("select id from public.school_classes where school_id=$1 order by name", [S])).map(x => x.id), mat = await one('select id from public.school_subjects where school_id=$1', [S]);
+for (const [u, r] of [[tea, 'teacher'], [st1, 'student'], [st2, 'student'], [uni, 'student'], [ma, 'parent'], [pa, 'parent']]) await q('insert into public.school_memberships(school_id,user_id,role) values ($1,$2,$3)', [S, u, r]);
+await q('insert into public.school_enrollments values ($1,$2,$3),($1,$4,$5),($1,$2,$6)', [S, kA, st1, kB, st2, uni]); await q('insert into public.school_teacher_assignments values ($1,$2,$3,$4)', [S, kA, mat, tea]);
+await q("insert into public.school_parent_links(school_id,parent_id,student_id,child_name,relation,status) values ($1,$2,$3,'Amina','mother','accepted'),($1,$4,$5,'Samuel','father','accepted')", [S, ma, st1, pa, st2]);
+await q('delete from public.notices');
+const got = async u => (await admin('select title from public.notices where user_id=$1 order by id', [u])).map(x => x.title); const vide = () => admin('delete from public.notices');
+const each = async o => { for (const [u, l] of o) assert.deepEqual(await got(u), l); await vide(); };
+const item = (kind, titre, extra = {}) => one("insert into public.school_items(school_id,class_id,subject_id,kind,title,max_points,published,created_by,starts_at,due_at) values ($1,$2,$3,$4,$5,20,$6,$7,$8,$9) returning id", [S, kA, mat, kind, titre, extra.pub ?? true, tea, extra.s ?? null, extra.d ?? null]);
+const inH = h => new Date(Date.now() + h * 36e5).toISOString();
+// devoir envoyé : l'élève de la classe et son parent, jamais l'autre classe ; un brouillon ne prévient personne
+await as(tea); const dv = await item('assignment', 'Fractions', { d: inH(30) }); await item('assignment', 'Secret', { pub: false }); await each([[st1, ['Nouveau devoir']], [ma, ['Nouveau devoir · Amina']], [uni, ['Nouveau devoir']], [st2, []], [pa, []], [tea, []]]);
+await as(tea); await q('update public.school_items set due_at=$2 where id=$1', [dv, inH(40)]); await each([[st1, ['Date du devoir modifiée']], [st2, []]]);
+await as(tea); await q("update public.school_items set body='x' where id=$1", [dv]); await each([[st1, []]]);
+const crs = await (async () => { await as(tea); return item('timetable', 'Leçon 1', { s: inH(5) }); })(); await each([[st1, ['Cours programmé']], [ma, ['Cours programmé · Amina']]]);
+// rappels : cours pour l'élève et l'enseignant ; devoir pour l'élève et le parent
+const rem = async u => (await admin('select key,title,at from private.reminders($1)', [u]));
+const mins = r => Math.round((new Date(r.at) - Date.now()) / 6e4);
+let R = await rem(st1); assert.deepEqual(R.map(x => x.title), ['Cours dans 15 minutes', 'Devoir à rendre demain', 'Devoir à rendre dans 2 heures']); assert.ok(Math.abs(mins(R[0]) - 285) < 2);
+assert.deepEqual((await rem(tea)).map(x => x.title), ['Cours dans 15 minutes']); assert.deepEqual((await rem(ma)).map(x => x.title), ['Devoir à rendre demain · Amina']); assert.equal((await rem(st2)).length + (await rem(pa)).length + (await rem(out)).length, 0);
+await as(tea); await q('update public.school_items set published=false where id=$1', [crs]); await each([[st1, ['Cours annulé']]]); assert.equal((await rem(tea)).length, 0);
+// devoir rendu, corrigé
+await as(st1); await q("insert into public.school_submissions(school_id,item_id,student_id,answer) values ($1,$2,$3,'1/2')", [S, dv, st1]); await each([[tea, ['Devoir rendu · Amina']], [st1, []]]); assert.equal((await rem(st1)).length + (await rem(ma)).length, 0);
+const rendu = await one('select id from public.school_submissions where item_id=$1', [dv]); await as(tea); await q('select public.colombe_grade($1,15,null)', [rendu]); const nt = await admin('select body from public.notices where user_id=$1', [st1]); assert.ok(!nt[0].body.includes('15')); await each([[st1, ['Devoir corrigé']], [ma, ['Devoir corrigé · Amina']], [pa, []]]);
+// absence, justification
+const jour = new Date().toISOString().slice(0, 10); await as(tea); await q("insert into public.school_attendance(school_id,class_id,student_id,day,status) values ($1,$2,$3,$4,'absent')", [S, kA, st1, jour]); await each([[ma, ['Absence · Amina']], [st1, []], [pa, []]]);
+await as(ma); await q("select public.colombe_justify_absence($1,$2,$3,$4,'Malade')", [S, kA, st1, jour]); await each([[adm, ['Absence justifiée · Amina']]]);
+// frais : le parent est prévenu, l'élève mineur non ; l'étudiant sans parent oui
+await as(tea); await non("select public.colombe_create_fee($1,null,'Minerval',50,'USD',current_date+2)", [S], /Forbidden/); await as(adm); await non("select public.colombe_create_fee($1,null,'Minerval',50,'USD',current_date+2)", [S], /Forbidden/);
+await as(adm, A2); await non("select public.colombe_create_fee($1,null,'Minerval',-5,'USD',current_date+2)", [S], /fee_invalid/); const fr = await one("select public.colombe_create_fee($1,$2,'Minerval',50,'usd',current_date+5)", [S, kA]);
+await each([[ma, ['Nouveau frais scolaire · Amina']], [st1, []], [uni, ['Nouveau frais scolaire · Majeur']], [pa, []]]);
+const fees = async (u, o) => { await as(u, o); return (await q('select * from public.school_fees')).length; }; assert.deepEqual([await fees(ma), await fees(st1), await fees(uni), await fees(pa), await fees(tea), await fees(adm, A2), await fees(out)], [1, 0, 1, 0, 0, 1, 0]);
+assert.deepEqual((await rem(ma)).map(x => x.title), ['Frais à payer dans 3 jours · Amina', 'Frais à payer aujourd’hui · Amina', 'Frais en retard · Amina']); assert.equal((await rem(st1)).length, 0);
+const pay = (i, m, st = st1) => q("select public.colombe_record_fee_payment($1,$2,$3,$4,'cash')", [id(i), fr, st, m]); await as(ma); await assert.rejects(pay(81, 50), /Forbidden/); await as(adm, A2); await assert.rejects(pay(81, 60), /too_high/); await assert.rejects(pay(81, 10, st2), /payment_invalid/);
+await pay(81, 20.5); await pay(81, 20.5); assert.equal(await one('select count(*)::int from public.school_fee_payments', []), 1); assert.ok((await admin('select body from public.notices where user_id=$1', [ma]))[0].body.includes('reste 29,50 USD')); await each([[ma, ['Paiement enregistré · Amina']], [uni, []]]);
+await as(uni); assert.equal((await q('select * from public.school_fee_payments')).length, 0); await as(ma); assert.equal((await q('select * from public.school_fee_payments')).length, 1); await non("insert into public.school_fee_payments values ($1,$2,$3,$4,1,'cash')", [id(82), S, fr, st1], /permission denied/);
+await as(adm, A2); await non('select public.colombe_cancel_fee($1)', [fr], /has_payments/); await pay(83, 29.5); assert.equal((await rem(ma)).length, 0); await as(adm, A2); await q('select public.colombe_cancel_fee_payment($1)', [id(83)]); assert.equal((await rem(ma)).length, 3); await vide();
+// agenda, groupes, demandes
+await admin("insert into public.school_events(title,starts_at,is_shared,created_by) values ('Réunion',$1,true,$2)", [inH(3), adm]); assert.deepEqual(await got(out), ['Nouveau dans l’agenda']); assert.deepEqual(await got(adm), []); await vide();
+await q("insert into public.school_events(title,starts_at,user_id) values ('Privé',$1,$2)", [inH(4), out]); assert.equal((await got(out)).length + (await got(ma)).length, 0); assert.deepEqual((await rem(out)).map(x => x.title), ['Dans 30 minutes', 'Dans 30 minutes']); await q('delete from public.school_events');
+await as(tea); const gg = await one('select public.colombe_create_group($1,$2)', ['Profs', [adm, st1]]); await each([[adm, ['Ajouté au groupe']], [st1, ['Ajouté au groupe']], [tea, []]]);
+await as(out); await q('select public.colombe_request_school($1)', [S]); await each([[adm, ['Demande d’adhésion']], [tea, []]]);
+// appareil : jeton secret, lié à la session
+const J = 'ab'.repeat(32), J2 = 'cd'.repeat(32); await admin("insert into auth.sessions(id,user_id) values ($1,$2),($3,$4)", [id(91), st1, id(92), ma]); const sync = async (t, vu = null) => { await as(null); return one('select public.colombe_device_sync($1,$2)', [t, vu]); };
+await as(st1); await non('select public.colombe_register_device($1)', [J], /device_invalid/); await as(st1, { sid: id(92) }); await non('select public.colombe_register_device($1)', [J], /device_invalid/); await as(st1, { sid: id(91) }); await non('select public.colombe_register_device($1)', ['court'], /device_invalid/); await q('select public.colombe_register_device($1)', [J]);
+await as(null); await non('select public.colombe_register_device($1)', [J], /permission denied/); await non('select * from public.notices', [], /permission denied/); assert.deepEqual(await sync(J2), { stop: true }); assert.deepEqual(await sync("' or 1=1"), { stop: true });
+await as(tea); await send(gg, 'Bonjour à tous'); await send(gg, 'Deuxième'); let F = await sync(J); assert.equal(F.chats.length, 1); assert.deepEqual([F.chats[0].count, F.chats[0].title, F.chats[0].body], [2, 'Profs', 'Maître : Deuxième']); assert.ok(!JSON.stringify(F).includes('Secret'));
+await admin("update public.messages set created_at=created_at-interval '1 minute' where conversation_id=$1", [gg]); F = await sync(J, new Date().toISOString()); assert.equal(F.chats.length, 0);
+await as(tea); await send(gg, 'Trois'); await as(st1); await q("select public.colombe_set_notice_prefs('{preview}')"); F = await sync(J); assert.equal(F.chats[0].body, 'Nouveau message'); await as(st1); await non("select public.colombe_set_notice_prefs('{tout}')", [], /check/);
+await as(st1); await q('select public.colombe_mute_conversation($1,true)', [gg]); assert.equal((await sync(J)).chats.length, 0); await as(st1); await q('select public.colombe_mute_conversation($1,false)', [gg]); assert.equal((await sync(J)).chats.length, 1); await as(out); await non('select public.colombe_mute_conversation($1,true)', [gg], /Forbidden/);
+await admin("insert into public.conversation_reads values ($1,$2,now()+interval '1 second') on conflict (conversation_id,user_id) do update set last_read_at=excluded.last_read_at", [gg, st1]); assert.equal((await sync(J)).chats.length, 0);
+await as(st2); await non("insert into public.school_messages(school_id,class_id,sender_id,body) values ($1,$2,$3,'x')", [S, kA, st2], /row-level/); await as(tea); await q("insert into public.school_messages(school_id,class_id,sender_id,body) values ($1,$2,$3,'Classe !')", [S, kA, tea]); assert.equal((await sync(J)).chats[0].key, 'class:' + kA);
+await as(tea); await item('announcement', 'Demain férié'); F = await sync(J); assert.deepEqual(F.notices.map(x => x.title), ['Annonce de l’école']); assert.equal(F.unread, 1); await as(st1); await q("select public.colombe_set_notice_prefs('{school,groups}')"); F = await sync(J); assert.equal(F.notices.length + F.chats.length, 0); assert.equal(F.unread, 1);
+await as(st1); await q('select public.colombe_read_notices()'); assert.equal((await sync(J)).unread, 0); await as(ma); await q('select public.colombe_read_notices($1)', [[1]]); assert.ok((await q('select * from public.notices')).every(x => x.user_id === ma));
+await admin('delete from auth.sessions where id=$1', [id(91)]); assert.deepEqual(await sync(J), { stop: true });
+await as(ma, { sid: id(92) }); await q('select public.colombe_register_device($1)', [J2]); await admin("insert into private.account_state(user_id,state) values ($1,'paused') on conflict (user_id) do update set state='paused'", [ma]); assert.deepEqual(await sync(J2), { stop: true }); await admin("update private.account_state set state='deleted' where user_id=$1", [ma]); assert.equal((await admin('select * from private.notice_devices where user_id=$1', [ma])).length + (await admin('select * from public.notices where user_id=$1', [ma])).length, 0);
+const ouverts = (await admin("select proname from pg_proc where pronamespace='public'::regnamespace and proname like 'colombe_%' and has_function_privilege('anon',oid,'execute') order by 1")).map(x => x.proname); assert.deepEqual(ouverts, ['colombe_device_sync', 'colombe_forget_device']);
+console.log('Frais et notifications : bonnes personnes, bon moment, rien de plus');
 await db.close();

@@ -9,9 +9,11 @@ import 'call_pages.dart';
 import 'content_pages.dart';
 import 'group_call_page.dart';
 import 'home_page.dart';
+import 'notices_page.dart';
 import 'profile_page.dart';
 import 'school_workspace_page.dart';
 import '../services/language_service.dart';
+import '../services/notice_service.dart';
 import '../services/theme_service.dart';
 import '../widgets/colombe_brand.dart';
 
@@ -107,6 +109,15 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     _visited.add(_section);
     unawaited(_listenForCallInvitations());
     unawaited(_loadLearningRole());
+    NoticeService.opened.addListener(_openNotice);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openNotice());
+  }
+
+  void _openNotice() {
+    final target = NoticeService.opened.value;
+    if (target == null || !mounted) return;
+    NoticeService.opened.value = null;
+    unawaited(openNotice(context, target).then((_) {}, onError: (Object _) {}));
   }
 
   Future<void> _loadLearningRole() async {
@@ -367,6 +378,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
 
   @override
   void dispose() {
+    NoticeService.opened.removeListener(_openNotice);
     for (final channel in _callInvitations) {
       unawaited(supabase.removeChannel(channel));
     }
@@ -522,6 +534,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       appBar: AppBar(
         title: const Text('COLOMBE'),
         actions: [
+          const NoticeBell(),
           if (_canManageLearning)
             IconButton(
               tooltip: 'Gestion pédagogique',

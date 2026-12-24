@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/account_service.dart';
 import '../utils/ui_helpers.dart';
 import 'security_page.dart';
+import 'notices_page.dart';
 
 /// « Mon compte » : modifier, sécuriser, récupérer ses données, mettre en pause, supprimer.
 class AccountPage extends StatefulWidget {
@@ -465,6 +466,19 @@ class _AccountPageState extends State<AccountPage> {
                           context,
                           MaterialPageRoute(
                             builder: (_) => BlockedPage(api: _api),
+                          ),
+                        ),
+                      ),
+                    ]),
+                    _section('Notifications', [
+                      _row(
+                        Icons.notifications_outlined,
+                        'Réglages des notifications',
+                        'Messages, cours, devoirs, frais et rappels',
+                        () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const NoticeSettingsPage(),
                           ),
                         ),
                       ),

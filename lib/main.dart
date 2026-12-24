@@ -8,6 +8,7 @@ import 'screens/feature_hub_page.dart';
 import 'screens/login_page.dart';
 import 'screens/security_page.dart';
 import 'services/language_service.dart';
+import 'services/notice_service.dart';
 import 'services/theme_service.dart';
 import 'widgets/account_gate.dart';
 
@@ -39,6 +40,9 @@ class _ColombeAppState extends State<ColombeApp> {
     super.initState();
     _authSubscription = supabase.auth.onAuthStateChange.listen(
       (event) {
+        if (event.event == AuthChangeEvent.signedOut) {
+          unawaited(NoticeService.forget());
+        }
         if (!mounted) return;
         setState(() {
           if (event.event == AuthChangeEvent.signedIn) {

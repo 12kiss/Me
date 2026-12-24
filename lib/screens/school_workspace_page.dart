@@ -6,10 +6,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/language_service.dart';
+import '../services/notice_service.dart';
+import '../widgets/fee_list.dart';
 import '../widgets/parent_overview.dart';
 import '../widgets/school_overview.dart';
 import 'chat_page.dart';
 import 'contact_pages.dart';
+import 'fee_page.dart';
+import 'notices_page.dart';
 import 'school_chat_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
@@ -540,6 +544,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       appBar: AppBar(
         title: const Text('Établissements'),
         actions: [
+          const NoticeBell(),
           IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
         ],
       ),
@@ -803,6 +808,38 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
   }
 }
 
+/// Ouvre directement l'espace d'une école, par exemple depuis une notification.
+Future<void> openSchool(BuildContext context, String school) async {
+  Map<String, dynamic>? row;
+  try {
+    row = await supabase
+        .from('school_memberships')
+        .select('role, schools(name)')
+        .eq('school_id', school)
+        .eq('user_id', supabase.auth.currentUser!.id)
+        .maybeSingle();
+  } catch (_) {
+    // La page des établissements explique ce qui ne va pas.
+  }
+  if (!context.mounted) return;
+  final verified =
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel().currentLevel ==
+      AuthenticatorAssuranceLevels.aal2;
+  final direct = row != null && (row['role'] != 'admin' || verified);
+  await Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => direct
+          ? SchoolConsolePage(
+              school: school,
+              role: row!['role'].toString(),
+              name: ((row['schools'] as Map?)?['name'] ?? 'École').toString(),
+            )
+          : const SchoolWorkspacePage(),
+    ),
+  );
+}
+
 class SchoolConsolePage extends StatefulWidget {
   const SchoolConsolePage({
     super.key,
@@ -863,6 +900,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         'school_report_cards',
         'school_enrollments',
         'school_parent_links',
+        'school_fees',
+        'school_fee_payments',
         if (_admin) ...[
           'school_memberships',
           'school_membership_requests',
@@ -1233,6 +1272,69 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     );
   }
 
+  Future<void> _createFee() async {
+    final data = await _form(context, 'Demander un frais', [
+      const _Field('title', 'Nom (ex. Minerval 2e trimestre)'),
+      const _Field('amount', 'Montant par élève', kind: _Kind.number),
+      const _Field(
+        'currency',
+        'Devise',
+        options: {
+          'USD': 'Dollar américain (USD)',
+          'CDF': 'Franc congolais (CDF)',
+          'EUR': 'Euro (EUR)',
+          'XAF': 'Franc CFA (XAF)',
+          'XOF': 'Franc CFA Ouest (XOF)',
+          'BIF': 'Franc burundais (BIF)',
+          'RWF': 'Franc rwandais (RWF)',
+          'ZAR': 'Rand (ZAR)',
+        },
+        initial: 'USD',
+      ),
+      _Field(
+        'class',
+        'Classe (vide = toute l’école)',
+        options: options('school_classes'),
+        optional: true,
+      ),
+      const _Field('due', 'À payer avant le', kind: _Kind.day),
+    ]);
+    if (data == null) return;
+    try {
+      await supabase.rpc(
+        'colombe_create_fee',
+        params: {
+          'p_school': _school,
+          'p_class': data['class']!.isEmpty ? null : data['class'],
+          'p_title': data['title'],
+          'p_amount': num.parse(data['amount']!),
+          'p_currency': data['currency'],
+          'p_due': data['due'],
+        },
+      );
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(feeError(e))));
+      }
+    }
+  }
+
+  Future<void> _openFee(SchoolRow fee) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FeePage(
+          fee: fee,
+          students: _students,
+          enrollments: rows('school_enrollments'),
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   Future<void> _attachFile(SchoolRow item) async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
@@ -1414,6 +1516,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           'answer': data['answer'],
         });
       }
+      // Le rappel de ce devoir n'est plus utile.
+      NoticeService.soon();
     });
   }
 
@@ -1735,7 +1839,10 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(widget.name),
-      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+      actions: [
+        const NoticeBell(),
+        IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+      ],
     ),
     body: _loading
         ? const Center(child: CircularProgressIndicator())
@@ -1755,6 +1862,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                   attendance: rows('school_attendance'),
                   reports: rows('school_report_cards'),
                   terms: rows('school_terms'),
+                  fees: rows('school_fees'),
+                  feePayments: rows('school_fee_payments'),
                   nameFor: (id) => _names[id] ?? id,
                   onOpenItem: _openItem,
                   onJustify: _justify,
@@ -1828,6 +1937,21 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       '${widget.role == 'student' ? '' : '${_name(r['student_id'])} · '}${r['day']} · ${const {'present': 'Présent', 'absent': 'Absent', 'late': 'Retard'}[r['status']] ?? r['status']}${(r['justification'] ?? '').toString().isEmpty ? '' : ' · ${r['justified_by'] == null ? 'Note' : 'Justifié par le parent'} : ${r['justification']}'}',
                 ),
               ],
+              if (widget.role == 'student' && rows('school_fees').isNotEmpty)
+                ExpansionTile(
+                  title: const Text('Frais scolaires'),
+                  children: [
+                    FeeList(
+                      states: feesOf(
+                        supabase.auth.currentUser!.id,
+                        fees: rows('school_fees'),
+                        payments: rows('school_fee_payments'),
+                        enrollments: rows('school_enrollments'),
+                        now: DateTime.now(),
+                      ),
+                    ),
+                  ],
+                ),
               if (widget.role == 'student')
                 _section(
                   'Parents qui suivent mon école',
@@ -1851,6 +1975,16 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       '${_name(r['parent_id'])} · ${parentRelations[r['relation']]} de ${_name(r['student_id'])}',
                 ),
               if (_admin) ...[
+                _section(
+                  'Frais scolaires',
+                  rows('school_fees')
+                      .where((r) => r['cancelled_at'] == null)
+                      .toList(),
+                  add: _createFee,
+                  tap: _openFee,
+                  label: (r) =>
+                      '${r['title']} · ${money(num.parse(r['amount'].toString()), r['currency'])} · ${options('school_classes')[r['class_id']] ?? 'Toute l’école'} · avant le ${feeDay(r['due_on'])}',
+                ),
                 _section(
                   'Demandes',
                   rows('school_membership_requests'),

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../config/supabase_config.dart';
+import '../services/notice_service.dart';
 import '../services/product_content_service.dart';
 import '../utils/ui_helpers.dart';
 
@@ -282,6 +283,7 @@ class _SchoolAgendaPageState extends State<SchoolAgendaPage> {
         context,
         event == null ? 'Événement ajouté.' : 'Événement modifié.',
       );
+      NoticeService.soon();
       await _reload();
     } catch (_) {
       if (mounted) {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/account_service.dart';
 import '../services/media_service.dart';
+import '../services/notice_service.dart';
 import '../utils/ui_helpers.dart';
 
 /// Ouvre l'application, ou l'écran d'arrêt si le compte est en pause ou en suppression.
@@ -33,12 +34,16 @@ class _AccountGateState extends State<AccountGate> {
     if (widget.trackPresence) {
       _presence.start();
       unawaited(MediaService.clean());
+      unawaited(NoticeService.start());
     }
   }
 
   @override
   void dispose() {
-    if (widget.trackPresence) _presence.stop();
+    if (widget.trackPresence) {
+      _presence.stop();
+      NoticeService.stop();
+    }
     // Un autre compte peut se connecter ensuite sur cet appareil.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => AccountService.info.value = null,

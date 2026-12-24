@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'fee_list.dart';
+
 typedef ParentRow = Map<String, dynamic>;
 
 const parentRelations = {
@@ -73,11 +75,13 @@ class ParentOverview extends StatefulWidget {
     required this.onDownload,
     required this.onContact,
     required this.onRemove,
+    this.fees = const [],
+    this.feePayments = const [],
     this.now,
   });
 
   final List<ParentRow> links, classes, enrollments, items, submissions;
-  final List<ParentRow> attendance, reports, terms;
+  final List<ParentRow> attendance, reports, terms, fees, feePayments;
   final String Function(String) nameFor;
   final ValueChanged<ParentRow> onOpenItem, onJustify, onSign, onDownload;
   final ValueChanged<ParentRow> onRemove;
@@ -400,6 +404,16 @@ class _ParentOverviewState extends State<ParentOverview> {
               ),
             ),
           ),
+        _title('Frais scolaires'),
+        FeeList(
+          states: feesOf(
+            child,
+            fees: widget.fees,
+            payments: widget.feePayments,
+            enrollments: widget.enrollments,
+            now: now,
+          ),
+        ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: widget.onContact,

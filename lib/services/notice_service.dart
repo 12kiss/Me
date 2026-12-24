@@ -1,0 +1,607 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:timezone/timezone.dart' as tz;
+import 'package:workmanager/workmanager.dart';
+
+import '../config/supabase_config.dart';
+
+typedef NoticeMap = Map<String, dynamic>;
+
+/// Types de notification, dans l'ordre des réglages.
+const noticeKinds = {
+  'messages': 'Messages privés',
+  'groups': 'Groupes, classes et réunions',
+  'courses': 'Cours et documents',
+  'homework': 'Devoirs et corrections',
+  'school': 'Absences, bulletins et annonces',
+  'agenda': 'Agenda',
+  'fees': 'Frais scolaires',
+  'requests': 'Demandes et validations',
+};
+
+class LocalNotice {
+  const LocalNotice({
+    required this.key,
+    required this.stamp,
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.target,
+    this.at,
+  });
+  final String key, stamp, kind, title, body;
+  final NoticeMap target;
+  final DateTime? at;
+
+  int get id => noticeId(key);
+  String get payload => jsonEncode(target);
+}
+
+/// Numéro stable : le même sujet remplace sa notification, même après un redémarrage.
+int noticeId(String key) {
+  var hash = 0x811c9dc5;
+  for (final byte in utf8.encode(key)) {
+    hash = ((hash ^ byte) * 0x01000193) & 0xffffffff;
+  }
+  return hash & 0x7fffffff;
+}
+
+/// Ce qu'il faut afficher maintenant. [shown] se souvient de ce qui l'a déjà été.
+List<LocalNotice> noticesToShow(
+  NoticeMap feed,
+  Map<String, String> shown, {
+  String? openChat,
+}) {
+  final result = <LocalNotice>[];
+  void add(LocalNotice notice, {bool silent = false}) {
+    if (shown[notice.key] == notice.stamp) return;
+    shown[notice.key] = notice.stamp;
+    if (!silent) result.add(notice);
+  }
+
+  for (final raw in (feed['chats'] as List?) ?? const []) {
+    final chat = Map<String, dynamic>.from(raw as Map);
+    final key = chat['key'].toString();
+    final count = (chat['count'] as num?)?.toInt() ?? 1;
+    final classroom = key.startsWith('class:');
+    add(
+      LocalNotice(
+        key: key,
+        stamp: chat['last_at'].toString(),
+        kind: chat['group'] == true ? 'groups' : 'messages',
+        title: count > 1
+            ? '${chat['title']} · $count messages'
+            : chat['title'].toString(),
+        body: chat['body'].toString(),
+        target: {
+          'page': classroom ? 'class' : 'chat',
+          'conversation': chat['conversation'],
+          'group': chat['group'] == true,
+          'title': chat['title'],
+          if (classroom) 'school': chat['school'],
+          if (chat['group'] != true) 'person': chat['sender'],
+        },
+      ),
+      silent: key == openChat,
+    );
+  }
+  for (final raw in (feed['notices'] as List?) ?? const []) {
+    final notice = Map<String, dynamic>.from(raw as Map);
+    add(
+      LocalNotice(
+        key: 'notice:${notice['id']}',
+        stamp: '1',
+        kind: notice['kind'].toString(),
+        title: notice['title'].toString(),
+        body: notice['body'].toString(),
+        target: Map<String, dynamic>.from((notice['target'] as Map?) ?? {}),
+      ),
+    );
+  }
+  while (shown.length > 300) {
+    shown.remove(shown.keys.first);
+  }
+  return result;
+}
+
+List<LocalNotice> remindersOf(NoticeMap feed, DateTime now) => [
+  for (final raw in (feed['reminders'] as List?) ?? const [])
+    if (DateTime.tryParse((raw as Map)['at'].toString()) case final at?
+        when at.isAfter(now))
+      LocalNotice(
+        key: 'rappel:${raw['key']}',
+        stamp: '${at.toUtc().toIso8601String()}|${raw['title']}|${raw['body']}',
+        kind: raw['kind'].toString(),
+        title: raw['title'].toString(),
+        body: raw['body'].toString(),
+        target: Map<String, dynamic>.from((raw['target'] as Map?) ?? {}),
+        at: at,
+      ),
+];
+
+/// Point d'entrée d'Android quand l'application est fermée.
+@pragma('vm:entry-point')
+void noticeBackground() {
+  Workmanager().executeTask((task, data) async {
+    try {
+      await NoticeService.sync();
+    } catch (_) {
+      // Prochain essai dans un quart d'heure.
+    }
+    return true;
+  });
+}
+
+/// Notifications de l'appareil. L'appareil demande au serveur ce qui est nouveau
+/// avec un jeton à lui : la session de la personne n'est jamais touchée en arrière-plan.
+abstract final class NoticeService {
+  static final unread = ValueNotifier<int>(0);
+
+  /// Notification touchée par la personne, à ouvrir dans l'application.
+  static final opened = ValueNotifier<NoticeMap?>(null);
+
+  /// Discussion affichée en ce moment, par exemple « chat:… ».
+  static String? openChat;
+
+  static const _tokenKey = 'notice_token', _userKey = 'notice_user';
+  static const _seenKey = 'notice_seen', _shownKey = 'notice_shown';
+  static const _plannedKey = 'notice_planned', _askedKey = 'notice_asked';
+  static const _task = 'colombe-notifications';
+
+  static final _plugin = FlutterLocalNotificationsPlugin();
+  static bool _ready = false, _resumed = false;
+  static Future<void>? _running;
+  static bool _again = false;
+  static RealtimeChannel? _channel;
+  static Timer? _debounce, _periodic;
+  static final _timers = <Timer>[];
+  static AppLifecycleListener? _lifecycle;
+
+  static bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get _windows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  /// Dans un navigateur, seul le centre de notifications de l'application existe.
+  static bool get supported => _android || _windows;
+
+  static AndroidFlutterLocalNotificationsPlugin? get _androidPlugin => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  static Future<void> _prepare() async {
+    if (_ready || !supported) return;
+    await _plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('ic_notification'),
+        windows: WindowsInitializationSettings(
+          appName: 'COLOMBE',
+          appUserModelId: 'Colombe.Colombe.App',
+          guid: '6f1d1c0e-3a57-4c1b-9a52-7c0be7a2d931',
+          groupName: 'COLOMBE',
+        ),
+      ),
+      onDidReceiveNotificationResponse: (response) => _open(response.payload),
+    );
+    _ready = true;
+  }
+
+  static void _open(String? payload) {
+    if (payload == null || payload.isEmpty) return;
+    try {
+      opened.value = Map<String, dynamic>.from(jsonDecode(payload) as Map);
+    } catch (_) {
+      // Une notification illisible ouvre simplement l'application.
+    }
+  }
+
+  /// À l'ouverture de l'espace personnel.
+  static Future<void> start() async {
+    final user = supabase.auth.currentUser?.id;
+    if (user == null) return;
+    stop();
+    _resumed = true;
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        _resumed = state == AppLifecycleState.resumed;
+        if (_resumed || state == AppLifecycleState.paused) soon();
+      },
+    );
+    void changed(PostgresChangePayload _) => soon();
+    _channel = supabase
+        .channel('colombe_notices_$user')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'notices',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: user,
+          ),
+          callback: changed,
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'messages',
+          callback: changed,
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'school_messages',
+          callback: changed,
+        )
+        .subscribe();
+    _periodic = Timer.periodic(const Duration(minutes: 5), (_) => soon());
+    try {
+      await _register(user);
+      if (_android) {
+        final launch = await _plugin.getNotificationAppLaunchDetails();
+        if (launch?.didNotificationLaunchApp == true) {
+          _open(launch!.notificationResponse?.payload);
+        }
+        await Workmanager().initialize(noticeBackground);
+        await Workmanager().registerPeriodicTask(
+          _task,
+          _task,
+          frequency: const Duration(minutes: 15),
+          constraints: Constraints(networkType: NetworkType.connected),
+          existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+        );
+        final prefs = await SharedPreferences.getInstance();
+        if (prefs.getBool(_askedKey) != true) {
+          await prefs.setBool(_askedKey, true);
+          await _androidPlugin?.requestNotificationsPermission();
+        }
+      }
+    } catch (_) {
+      // Sans réseau ou sans autorisation, l'application fonctionne quand même.
+    }
+    soon();
+  }
+
+  /// L'espace personnel se ferme : les vérifications en arrière-plan continuent.
+  static void stop() {
+    _debounce?.cancel();
+    _periodic?.cancel();
+    _lifecycle?.dispose();
+    _lifecycle = null;
+    _resumed = false;
+    for (final timer in _timers) {
+      timer.cancel();
+    }
+    _timers.clear();
+    final channel = _channel;
+    _channel = null;
+    if (channel != null) unawaited(supabase.removeChannel(channel));
+  }
+
+  /// Déconnexion : cet appareil ne reçoit plus rien pour ce compte.
+  static Future<void> forget() async {
+    stop();
+    unread.value = 0;
+    opened.value = null;
+    if (!supported) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_tokenKey);
+      for (final key in [
+        _tokenKey,
+        _userKey,
+        _seenKey,
+        _shownKey,
+        _plannedKey,
+      ]) {
+        await prefs.remove(key);
+      }
+      await _prepare();
+      await _plugin.cancelAll();
+      if (_android) await Workmanager().cancelByUniqueName(_task);
+      if (token != null) {
+        await _call('colombe_forget_device', {'p_token': token});
+      }
+    } catch (_) {
+      // Le jeton meurt aussi avec la session.
+    }
+  }
+
+  static Future<void> _register(String user) async {
+    if (!supported) return;
+    await _prepare();
+    final prefs = await SharedPreferences.getInstance();
+    var token = prefs.getString(_tokenKey);
+    if (token == null || prefs.getString(_userKey) != user) {
+      final random = Random.secure();
+      token = List.generate(
+        32,
+        (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      await _plugin.cancelAll();
+      for (final key in [_seenKey, _shownKey, _plannedKey]) {
+        await prefs.remove(key);
+      }
+    }
+    await supabase.rpc('colombe_register_device', params: {'p_token': token});
+    await prefs.setString(_tokenKey, token);
+    await prefs.setString(_userKey, user);
+  }
+
+  static Future<dynamic> _call(String name, NoticeMap params) async {
+    final response = await http
+        .post(
+          Uri.parse('$supabaseUrl/rest/v1/rpc/$name'),
+          headers: const {
+            'apikey': supabasePublishableKey,
+            'content-type': 'application/json',
+          },
+          body: jsonEncode(params),
+        )
+        .timeout(const Duration(seconds: 25));
+    if (response.statusCode >= 300) {
+      throw StateError('notifications ${response.statusCode}');
+    }
+    return response.body.isEmpty
+        ? null
+        : jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  /// Vérifie bientôt : plusieurs messages d'un coup font une seule demande.
+  static void soon() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 900), () {
+      unawaited(refreshUnread());
+      unawaited(sync().then((_) {}, onError: (Object _) {}));
+    });
+  }
+
+  static Future<void> refreshUnread() async {
+    if (supabase.auth.currentUser == null) return;
+    try {
+      unread.value = await supabase
+          .from('notices')
+          .count()
+          .isFilter('read_at', null);
+    } catch (_) {
+      // Le nombre se corrige à la prochaine connexion.
+    }
+  }
+
+  /// Une seule vérification à la fois, avec une dernière si du nouveau arrive pendant.
+  static Future<void> sync() async {
+    if (!supported) return;
+    if (_running != null) {
+      _again = true;
+      return _running;
+    }
+    final run = _sync();
+    _running = run;
+    try {
+      await run;
+    } finally {
+      _running = null;
+    }
+    if (_again) {
+      _again = false;
+      await sync();
+    }
+  }
+
+  static Future<void> _sync() async {
+    final prefs = await SharedPreferences.getInstance();
+    // L'autre moitié de l'application a pu écrire entre-temps.
+    await prefs.reload();
+    final token = prefs.getString(_tokenKey);
+    if (token == null) return;
+    final answer = await _call('colombe_device_sync', {
+      'p_token': token,
+      'p_seen': prefs.getString(_seenKey),
+    });
+    await prefs.reload();
+    if (prefs.getString(_tokenKey) != token) return;
+    await _prepare();
+    final feed = Map<String, dynamic>.from(answer as Map);
+    if (feed['stop'] == true) {
+      // Session fermée, compte en pause ou supprimé.
+      await _plugin.cancelAll();
+      await prefs.remove(_plannedKey);
+      return;
+    }
+    final shown = _read(prefs, _shownKey);
+    for (final notice in noticesToShow(
+      feed,
+      shown,
+      openChat: _resumed ? openChat : null,
+    )) {
+      await _show(notice);
+    }
+    await prefs.setString(_shownKey, jsonEncode(shown));
+    await prefs.setString(_seenKey, feed['now'].toString());
+    await _plan(prefs, remindersOf(feed, DateTime.now()));
+  }
+
+  static Map<String, String> _read(SharedPreferences prefs, String key) {
+    try {
+      return Map<String, String>.from(
+        jsonDecode(prefs.getString(key) ?? '{}') as Map,
+      );
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static NotificationDetails _details(LocalNotice notice) {
+    final chat = notice.kind == 'messages' || notice.kind == 'groups';
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        'colombe_${notice.kind}',
+        noticeKinds[notice.kind] ?? 'COLOMBE',
+        importance: Importance.high,
+        priority: Priority.high,
+        color: const Color(0xFF087F70),
+        styleInformation: BigTextStyleInformation(notice.body),
+        // Sur l'écran verrouillé, le contenu reste caché.
+        visibility: NotificationVisibility.private,
+        category: chat
+            ? AndroidNotificationCategory.message
+            : AndroidNotificationCategory.reminder,
+      ),
+      windows: const WindowsNotificationDetails(),
+    );
+  }
+
+  static Future<void> _show(LocalNotice notice) => _plugin.show(
+    id: notice.id,
+    title: notice.title,
+    body: notice.body,
+    notificationDetails: _details(notice),
+    payload: notice.payload,
+  );
+
+  /// Les rappels partent à l'heure, même sans réseau. Un devoir rendu ou un cours
+  /// annulé retire son rappel.
+  static Future<void> _plan(
+    SharedPreferences prefs,
+    List<LocalNotice> reminders,
+  ) async {
+    if (!_android) {
+      for (final timer in _timers) {
+        timer.cancel();
+      }
+      _timers.clear();
+      for (final reminder in reminders) {
+        final wait = reminder.at!.difference(DateTime.now());
+        if (wait > const Duration(hours: 24)) continue;
+        _timers.add(Timer(wait, () => unawaited(_show(reminder))));
+      }
+      return;
+    }
+    final planned = _read(prefs, _plannedKey);
+    final exact =
+        await _androidPlugin?.canScheduleExactNotifications() ?? false;
+    final mode = exact ? '1' : '0';
+    final wanted = {for (final r in reminders) r.key: r};
+    for (final key in planned.keys.toList()) {
+      if (wanted.containsKey(key)) continue;
+      final at = DateTime.tryParse(planned[key]!.split('|')[1]);
+      // Un rappel déjà affiché reste visible ; un rappel devenu inutile s'annule.
+      if (at == null || at.isAfter(DateTime.now())) {
+        await _plugin.cancel(id: noticeId(key));
+      }
+      planned.remove(key);
+    }
+    for (final reminder in reminders) {
+      final stamp = '$mode|${reminder.stamp}';
+      if (planned[reminder.key] == stamp) continue;
+      await _plugin.zonedSchedule(
+        id: reminder.id,
+        title: reminder.title,
+        body: reminder.body,
+        scheduledDate: tz.TZDateTime.from(reminder.at!, tz.UTC),
+        notificationDetails: _details(reminder),
+        androidScheduleMode: exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: reminder.payload,
+      );
+      planned[reminder.key] = stamp;
+    }
+    await prefs.setString(_plannedKey, jsonEncode(planned));
+  }
+
+  /// La discussion est ouverte : sa notification n'a plus de raison d'être.
+  static void entered(String chat) {
+    openChat = chat;
+    if (_ready) {
+      unawaited(
+        _plugin.cancel(id: noticeId(chat)).then((_) {}, onError: (Object _) {}),
+      );
+    }
+  }
+
+  static void left(String chat) {
+    if (openChat == chat) openChat = null;
+  }
+
+  // Centre de notifications et réglages ------------------------------------------
+
+  static Future<List<NoticeMap>> list() async => List<NoticeMap>.from(
+    await supabase
+        .from('notices')
+        .select()
+        .order('id', ascending: false)
+        .limit(100),
+  );
+
+  static Future<void> markRead([List<int>? ids]) async {
+    await supabase.rpc('colombe_read_notices', params: {'p_ids': ids});
+    await refreshUnread();
+  }
+
+  static Future<({Set<String> off, Set<String> muted})> settings() async {
+    final row = Map<String, dynamic>.from(
+      await supabase.rpc('colombe_notice_prefs') as Map,
+    );
+    return (
+      off: {for (final x in row['off'] as List) x.toString()},
+      muted: {for (final x in row['muted'] as List) x.toString()},
+    );
+  }
+
+  static Future<void> save(Set<String> off) async {
+    await supabase.rpc(
+      'colombe_set_notice_prefs',
+      params: {'p_off': off.toList()},
+    );
+    soon();
+  }
+
+  static Future<void> mute(String conversation, bool on) => supabase.rpc(
+    'colombe_mute_conversation',
+    params: {'p_conversation': conversation, 'p_mute': on},
+  );
+
+  static Future<({bool allowed, bool exact})> permissions() async {
+    if (!_android) return (allowed: supported, exact: true);
+    await _prepare();
+    return (
+      allowed: await _androidPlugin?.areNotificationsEnabled() ?? false,
+      exact: await _androidPlugin?.canScheduleExactNotifications() ?? false,
+    );
+  }
+
+  static Future<void> allow() async {
+    if (!_android) return;
+    final granted = await _androidPlugin?.requestNotificationsPermission();
+    if (granted != true) await _plugin.openAppNotificationSettings();
+  }
+
+  static Future<void> allowExact() async {
+    await _androidPlugin?.requestExactAlarmsPermission();
+    soon();
+  }
+
+  static Future<void> test() async {
+    await _prepare();
+    await _show(
+      const LocalNotice(
+        key: 'essai',
+        stamp: '',
+        kind: 'messages',
+        title: 'COLOMBE fonctionne',
+        body: 'Les notifications arrivent bien sur cet appareil.',
+        target: {},
+      ),
+    );
+  }
+}

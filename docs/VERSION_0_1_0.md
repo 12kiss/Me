@@ -77,3 +77,14 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Les dates se choisissent dans un calendrier, partout dans l’espace école.
 - L’activation de la double vérification est guidée, avec copie de la clé.
 - Migration à appliquer avant l’installation : `backend/migrations/20261224_creation_ecole.sql`.
+
+## Version 0.1.4 : notifications et frais scolaires
+
+- Centre de notifications (cloche), réglages par type, texte des messages masquable, discussion mise en silence, essai.
+- Messages privés, groupes et classes ; devoirs, cours, documents, annonces ; changements de date ; absences, bulletins, corrections ; frais ; agenda ; demandes et réunions.
+- Rappels programmés dans l’appareil : cours 15 minutes avant, devoir 24 heures et 2 heures avant, agenda 30 minutes avant, frais 3 jours avant, le jour même et le lendemain.
+- Application fermée : Android vérifie environ toutes les 15 minutes. Sous Windows, l’application doit rester ouverte. Dans un navigateur, seulement le centre de notifications.
+- L’appareil utilise un jeton à lui, gardé en empreinte sur le serveur et lié à la session. `colombe_device_sync` et `colombe_forget_device` sont les deux seules fonctions ouvertes sans connexion ; elles exigent ce jeton.
+- Des notifications immédiates et la sonnerie des appels application fermée demandent un projet Firebase.
+- Frais scolaires : la direction demande un frais, note les paiements reçus et peut les annuler. Rien ne s’efface. L’argent ne passe pas par COLOMBE. Le parent est prévenu ; l’élève seulement s’il n’a pas de parent relié.
+- Migration à appliquer avant l’installation : `backend/migrations/20261224_notifications.sql`.

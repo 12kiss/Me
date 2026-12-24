@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../config/supabase_config.dart';
+import '../services/notice_service.dart';
 
 class SchoolChatPage extends StatefulWidget {
   const SchoolChatPage({
@@ -22,6 +23,7 @@ class _SchoolChatPageState extends State<SchoolChatPage> {
   @override
   void initState() {
     super.initState();
+    NoticeService.entered('class:${widget.classId}');
     _messages = supabase
         .from('school_messages')
         .stream(primaryKey: ['id'])
@@ -32,6 +34,7 @@ class _SchoolChatPageState extends State<SchoolChatPage> {
 
   @override
   void dispose() {
+    NoticeService.left('class:${widget.classId}');
     _input.dispose();
     super.dispose();
   }

@@ -18,6 +18,7 @@ import '../utils/ui_helpers.dart';
 import 'chat_page.dart';
 import 'contact_pages.dart';
 import 'group_pages.dart';
+import 'notices_page.dart';
 import 'profile_page.dart';
 
 class _ChatSummary {
@@ -675,6 +676,7 @@ class _HomePageState extends State<HomePage> {
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
         actions: [
+          const NoticeBell(),
           if (all)
             IconButton(
               tooltip: 'Profil utilisateur',

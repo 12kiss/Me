@@ -1,4 +1,5 @@
 import '../widgets/colombe_avatar.dart';
+import '../services/notice_service.dart';
 import '../services/avatar_design_service.dart';
 import 'call_pages.dart';
 
@@ -98,6 +99,7 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    NoticeService.entered('chat:${widget.conversationId}');
     _inputController.addListener(_textChanged);
     _profiles = Map<String, String>.from(widget.initialProfiles ?? {});
     _avatars = Map<String, String>.from(widget.initialAvatars ?? {});
@@ -114,6 +116,7 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    NoticeService.left('chat:${widget.conversationId}');
     _inputController.dispose();
     _scrollController.dispose();
     _messagesSubscription?.cancel();
@@ -813,6 +816,21 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _safetyAction(String action) async {
     try {
+      if (action == 'mute') {
+        final muted = (await NoticeService.settings()).muted.contains(
+          widget.conversationId,
+        );
+        await NoticeService.mute(widget.conversationId, !muted);
+        if (mounted) {
+          showMsg(
+            context,
+            muted
+                ? 'Les notifications de cette discussion sont remises.'
+                : 'Les notifications de cette discussion sont coupées.',
+          );
+        }
+        return;
+      }
       if (action == 'block' && widget.counterpartId != null) {
         final existing = await supabase
             .from('user_blocks')
@@ -1276,6 +1294,10 @@ class _ChatPageState extends State<ChatPage> {
                   value: 'block',
                   child: Text('Bloquer ou débloquer'),
                 ),
+              const PopupMenuItem(
+                value: 'mute',
+                child: Text('Couper ou remettre les notifications'),
+              ),
               const PopupMenuItem(value: 'report', child: Text('Signaler')),
             ],
           ),
