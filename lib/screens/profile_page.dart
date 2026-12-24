@@ -720,8 +720,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                 ),
-                Card(
-                  child: const ListTile(
+                const Card(
+                  child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: Color(0xFF26307A),
                       child: Text(appEmoji, style: TextStyle(fontSize: 20)),
