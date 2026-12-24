@@ -679,7 +679,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     title: Text(defaultGroupName),
                     subtitle: Text(
-                      'Membre autorisé · espace fermé (jusqu’à $maxAuthorizedMembers membres)',
+                      'Annonces de la direction · liste des membres protégée',
                     ),
                   ),
                 ),

@@ -1,0 +1,384 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../services/contact_service.dart';
+import '../utils/ui_helpers.dart';
+import '../widgets/colombe_avatar.dart';
+
+/// Cherche une personne. Renvoie celle à qui l'on peut écrire tout de suite.
+/// Pour un inconnu, propose d'envoyer une demande.
+class FindPeoplePage extends StatefulWidget {
+  const FindPeoplePage({
+    super.key,
+    this.find = ContactService.find,
+    this.request = ContactService.request,
+  });
+  final Future<List<Map<String, dynamic>>> Function(String query) find;
+  final Future<String> Function(String userId, String message) request;
+
+  @override
+  State<FindPeoplePage> createState() => _FindPeoplePageState();
+}
+
+class _FindPeoplePageState extends State<FindPeoplePage> {
+  Timer? _delay;
+  String _query = '';
+  int _search = 0;
+  List<Map<String, dynamic>>? _people;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final search = ++_search;
+    try {
+      final people = await widget.find(_query);
+      if (!mounted || search != _search) return;
+      setState(() {
+        _people = people;
+        _failed = false;
+      });
+    } catch (_) {
+      if (mounted && search == _search) setState(() => _failed = true);
+    }
+  }
+
+  void _changed(String value) {
+    _query = value;
+    _delay?.cancel();
+    _delay = Timer(const Duration(milliseconds: 350), () => unawaited(_load()));
+  }
+
+  Future<void> _open(Map<String, dynamic> person) async {
+    if (relationOf(person) != Relation.stranger) {
+      Navigator.pop(context, person);
+      return;
+    }
+    final message = await showDialog<String>(
+      context: context,
+      builder: (_) => _RequestDialog(name: person['display_name'].toString()),
+    );
+    if (message == null || !mounted) return;
+    try {
+      final result = await widget.request(person['id'].toString(), message);
+      if (!mounted) return;
+      if (result == 'sent') {
+        showMsg(
+          context,
+          'Demande envoyée. Vous pourrez parler si la personne accepte.',
+        );
+      } else {
+        Navigator.pop(context, person);
+      }
+    } catch (error) {
+      if (mounted) {
+        showMsg(context, ContactService.friendlyError(error), isError: true);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final people = _people;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Nouvelle discussion')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: TextField(
+              onChanged: _changed,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                hintText: 'Nom, ou @nom d’utilisateur exact',
+                prefixIcon: Icon(Icons.search_rounded),
+              ),
+            ),
+          ),
+          Expanded(
+            child: _failed
+                ? Center(
+                    child: FilledButton(
+                      onPressed: _load,
+                      child: const Text('Réessayer'),
+                    ),
+                  )
+                : people == null
+                ? const Center(child: CircularProgressIndicator())
+                : people.isEmpty
+                ? Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(28),
+                      child: Text(
+                        _query.trim().isEmpty
+                            ? 'Rejoignez votre école pour voir vos camarades et vos enseignants. Pour une autre personne, écrivez son nom d’utilisateur exact.'
+                            : 'Personne ne correspond. Pour quelqu’un en dehors de votre école, écrivez son nom d’utilisateur exact.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: people.length,
+                    itemBuilder: (context, index) {
+                      final person = people[index];
+                      final name =
+                          person['display_name']?.toString() ?? 'Membre';
+                      final username = person['username'];
+                      final relation = relationOf(person);
+                      return ListTile(
+                        leading: ColombeAvatar(
+                          name: name,
+                          photoUrl: person['avatar_url']?.toString(),
+                          design: person['avatar_design'] as int?,
+                          radius: 22,
+                        ),
+                        title: Text(name),
+                        subtitle: Text(
+                          [
+                            if (username != null) '@$username',
+                            switch (relation) {
+                              Relation.contact => 'Déjà en discussion',
+                              Relation.school => 'Même école',
+                              Relation.stranger => 'Demande nécessaire',
+                            },
+                          ].join(' · '),
+                        ),
+                        trailing: Icon(
+                          relation == Relation.stranger
+                              ? Icons.person_add_alt_1_outlined
+                              : Icons.chat_bubble_outline_rounded,
+                        ),
+                        onTap: () => _open(person),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RequestDialog extends StatefulWidget {
+  const _RequestDialog({required this.name});
+  final String name;
+
+  @override
+  State<_RequestDialog> createState() => _RequestDialogState();
+}
+
+class _RequestDialogState extends State<_RequestDialog> {
+  final _message = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    final error = ContactService.messageError(_message.text);
+    if (error != null) {
+      setState(() => _error = error);
+    } else {
+      Navigator.pop(context, _message.text.trim());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Écrire à ${widget.name} ?'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Vous n’êtes pas dans la même école. La personne choisit d’accepter ou non.',
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _message,
+          autofocus: true,
+          maxLength: 200,
+          minLines: 2,
+          maxLines: 4,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          decoration: InputDecoration(
+            labelText: 'Présentez-vous',
+            errorText: _error,
+            errorMaxLines: 3,
+          ),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Annuler'),
+      ),
+      FilledButton(onPressed: _send, child: const Text('Envoyer la demande')),
+    ],
+  );
+}
+
+class ContactRequestsPage extends StatefulWidget {
+  const ContactRequestsPage({
+    super.key,
+    this.load = ContactService.received,
+    this.answer = ContactService.answer,
+  });
+  final Future<List<ContactRequest>> Function() load;
+  final Future<String?> Function(String id, RequestAnswer answer) answer;
+
+  @override
+  State<ContactRequestsPage> createState() => _ContactRequestsPageState();
+}
+
+class _ContactRequestsPageState extends State<ContactRequestsPage> {
+  late Future<List<ContactRequest>> _requests = widget.load();
+  bool _busy = false;
+
+  Future<void> _answer(ContactRequest request, RequestAnswer answer) async {
+    if (answer == RequestAnswer.report) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Bloquer et signaler ${request.name} ?'),
+          content: const Text(
+            'La personne ne pourra plus vous contacter. La direction de COLOMBE verra sa demande. En cas de danger, parlez-en tout de suite à un adulte de confiance.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Bloquer et signaler'),
+            ),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
+    }
+    setState(() => _busy = true);
+    try {
+      await widget.answer(request.id, answer);
+      if (mounted) {
+        showMsg(context, switch (answer) {
+          RequestAnswer.accept =>
+            'Demande acceptée. La discussion est dans vos messages.',
+          RequestAnswer.decline =>
+            'Demande refusée. La personne n’est pas prévenue.',
+          RequestAnswer.report => 'Personne bloquée et signalée.',
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        showMsg(context, ContactService.friendlyError(error), isError: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _requests = widget.load();
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Demandes de discussion')),
+    body: FutureBuilder<List<ContactRequest>>(
+      future: _requests,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: FilledButton(
+              onPressed: () => setState(() => _requests = widget.load()),
+              child: const Text('Réessayer'),
+            ),
+          );
+        }
+        final requests = snapshot.data;
+        if (requests == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                requests.isEmpty ? 'Aucune demande pour le moment.' : 'Ces personnes ne sont pas dans votre école. Acceptez seulement si vous les connaissez.',
+              ),
+            ),
+            for (final request in requests)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        request.name,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      if (request.username != null)
+                        Text('@${request.username}'),
+                      const SizedBox(height: 8),
+                      Text(request.message),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _answer(request, RequestAnswer.accept),
+                            child: const Text('Accepter'),
+                          ),
+                          OutlinedButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _answer(request, RequestAnswer.decline),
+                            child: const Text('Refuser'),
+                          ),
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _answer(request, RequestAnswer.report),
+                            child: const Text('Bloquer et signaler'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}

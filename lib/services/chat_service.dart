@@ -94,30 +94,13 @@ class ChatService {
     params: {'p_conversation': id, 'p_user': user},
   );
 
-  /// Les personnes avec qui j'ai déjà une conversation : les seules qu'on peut ajouter à un groupe.
-  static Future<List<Map<String, dynamic>>> contacts() async {
-    final me = supabase.auth.currentUser!.id;
-    final rows = await supabase
-        .from('conversation_members')
-        .select('user_id, conversations!inner(kind)')
-        .eq('conversations.kind', 'direct')
-        .neq('user_id', me);
-    final ids = {for (final row in rows) row['user_id'].toString()}.toList();
-    if (ids.isEmpty) return const [];
-    return supabase
-        .from('profiles')
-        .select('id, display_name, username, avatar_url, avatar_design')
-        .inFilter('id', ids)
-        .order('display_name');
-  }
-
   static String groupError(Object error) {
     final text = error.toString();
     if (text.contains('group_title_invalid')) {
       return 'Choisissez un nom de 2 à 60 caractères.';
     }
     if (text.contains('group_needs_members')) {
-      return 'Ajoutez au moins une personne avec qui vous parlez déjà.';
+      return 'Ajoutez au moins une personne de votre école ou de vos discussions.';
     }
     if (text.contains('group_full')) return 'Un groupe accepte 256 personnes.';
     if (text.contains('too_many_groups')) {

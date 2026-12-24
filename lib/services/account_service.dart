@@ -12,6 +12,7 @@ class AccountInfo {
   final DateTime? deleteAfter;
   final bool showPresence;
   final bool readReceipts;
+  final bool acceptRequests;
   final String? username;
   final String? countryCode;
 
@@ -20,6 +21,7 @@ class AccountInfo {
     this.deleteAfter,
     this.showPresence = true,
     this.readReceipts = true,
+    this.acceptRequests = true,
     this.username,
     this.countryCode,
   });
@@ -34,6 +36,7 @@ class AccountInfo {
         ?.toLocal(),
     showPresence: row['show_presence'] != false,
     readReceipts: row['read_receipts'] != false,
+    acceptRequests: row['accept_requests'] != false,
     username: row['username']?.toString(),
     countryCode: row['country_code']?.toString(),
   );
@@ -83,6 +86,7 @@ abstract class AccountApi {
   Future<void> changePassword(String password);
   Future<void> confirmIdentity(String secret);
   Future<void> setPrivacy({bool? showPresence, bool? readReceipts});
+  Future<void> setAcceptRequests(bool accept);
   Future<List<Map<String, dynamic>>> countries();
   Future<void> setCountry(String? code);
   Future<void> pause(bool paused);
@@ -159,6 +163,12 @@ class SupabaseAccountApi implements AccountApi {
           'p_read_receipts': readReceipts,
         },
       );
+
+  @override
+  Future<void> setAcceptRequests(bool accept) => supabase.rpc(
+    'colombe_set_contact_requests',
+    params: {'p_accept': accept},
+  );
 
   @override
   Future<List<Map<String, dynamic>>> countries() =>

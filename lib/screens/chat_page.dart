@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/chat_service.dart';
+import '../services/contact_service.dart';
 import '../services/message_cache_service.dart';
 import '../services/message_outbox_service.dart';
 import '../services/product_content_service.dart';
@@ -82,6 +83,7 @@ class _ChatPageState extends State<ChatPage> {
   String? _typingName;
   Map<String, dynamic>? _replyingTo;
   Map<String, dynamic>? _editing;
+  bool _canPost = true;
 
   String get _myId => supabase.auth.currentUser!.id;
 
@@ -120,6 +122,14 @@ class _ChatPageState extends State<ChatPage> {
 
   /// Réactions, lecture, présence et « écrit… ». Rien ici ne bloque les messages.
   void _subscribeExtras() {
+    if (widget.isGroup && widget.title == defaultGroupName) {
+      _canPost = false;
+      unawaited(
+        ContactService.canPost(widget.conversationId).then((allowed) {
+          if (mounted) setState(() => _canPost = allowed);
+        }),
+      );
+    }
     _reactionsSubscription = supabase
         .from('message_reactions')
         .stream(primaryKey: ['message_id', 'user_id'])
@@ -1104,7 +1114,7 @@ class _ChatPageState extends State<ChatPage> {
                     )
                   else if (widget.isGroup)
                     const Text(
-                      'Jusqu’à $maxAuthorizedMembers membres',
+                      'Groupe',
                       style: TextStyle(fontSize: 11, color: Colors.white70),
                     )
                   else if (widget.counterpartId != null)
@@ -1379,86 +1389,101 @@ class _ChatPageState extends State<ChatPage> {
                 ],
               ),
             ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  IconButton(
-                    tooltip: 'Joindre un fichier (25 Mo maximum)',
-                    onPressed: _uploadingAttachment
-                        ? null
-                        : _pickAndUploadAttachment,
-                    icon: _uploadingAttachment
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.attach_file, color: Colors.white70),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _inputController,
-                      focusNode: _inputFocus,
-                      onChanged: _onTyping,
-                      style: const TextStyle(color: Colors.white),
-                      minLines: 1,
-                      maxLines: 5,
-                      textCapitalization: TextCapitalization.sentences,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: InputDecoration(
-                        hintText: 'Écrire un message...',
-                        prefixIcon: IconButton(
-                          tooltip: 'Choisir un emoji',
-                          onPressed: _pickEmoji,
-                          icon: const Icon(
-                            Icons.emoji_emotions_outlined,
-                            color: Colors.white70,
+          if (!_canPost)
+            const SafeArea(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Seule la direction de COLOMBE publie des annonces ici.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ),
+            )
+          else
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      tooltip: 'Joindre un fichier (25 Mo maximum)',
+                      onPressed: _uploadingAttachment
+                          ? null
+                          : _pickAndUploadAttachment,
+                      icon: _uploadingAttachment
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(
+                              Icons.attach_file,
+                              color: Colors.white70,
+                            ),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _inputController,
+                        focusNode: _inputFocus,
+                        onChanged: _onTyping,
+                        style: const TextStyle(color: Colors.white),
+                        minLines: 1,
+                        maxLines: 5,
+                        textCapitalization: TextCapitalization.sentences,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _send(),
+                        decoration: InputDecoration(
+                          hintText: 'Écrire un message...',
+                          prefixIcon: IconButton(
+                            tooltip: 'Choisir un emoji',
+                            onPressed: _pickEmoji,
+                            icon: const Icon(
+                              Icons.emoji_emotions_outlined,
+                              color: Colors.white70,
+                            ),
                           ),
-                        ),
-                        filled: true,
-                        fillColor: const Color(0xFF24374C),
-                        hintStyle: const TextStyle(color: Colors.white60),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide.none,
+                          filled: true,
+                          fillColor: const Color(0xFF24374C),
+                          hintStyle: const TextStyle(color: Colors.white60),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  CircleAvatar(
-                    radius: 23,
-                    backgroundColor: const Color(0xFF087F70),
-                    child: IconButton(
-                      onPressed: _sending ? null : _send,
-                      icon: _sending
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
+                    const SizedBox(width: 8),
+                    CircleAvatar(
+                      radius: 23,
+                      backgroundColor: const Color(0xFF087F70),
+                      child: IconButton(
+                        onPressed: _sending ? null : _send,
+                        icon: _sending
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.send,
                                 color: Colors.white,
+                                size: 20,
                               ),
-                            )
-                          : const Icon(
-                              Icons.send,
-                              color: Colors.white,
-                              size: 20,
-                            ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

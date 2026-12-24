@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../config/supabase_config.dart';
 import '../services/chat_service.dart';
+import '../services/contact_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/colombe_avatar.dart';
 
@@ -275,7 +276,7 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
           multiple: true,
           action: 'Ajouter',
           empty: 'Tous vos contacts sont déjà dans ce groupe.',
-          load: () async => (await ChatService.contacts())
+          load: () async => (await ContactService.known())
               .where((p) => !present.contains(p['id'].toString()))
               .toList(),
         ),
@@ -343,7 +344,18 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
         ? const Center(child: CircularProgressIndicator())
         : ListView(
             children: [
-              ListTile(title: Text('${_members!.length} membres')),
+              ListTile(
+                title: Text(
+                  _official
+                      ? 'Annonces de COLOMBE'
+                      : '${_members!.length} membres',
+                ),
+                subtitle: _official
+                    ? const Text(
+                        'Seule la direction publie ici. La liste des membres est protégée.',
+                      )
+                    : null,
+              ),
               if (_admin)
                 ListTile(
                   leading: const Icon(Icons.person_add_alt_1_outlined),

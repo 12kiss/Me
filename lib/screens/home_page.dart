@@ -12,9 +12,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/chat_service.dart';
+import '../services/contact_service.dart';
 import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
 import 'chat_page.dart';
+import 'contact_pages.dart';
 import 'group_pages.dart';
 import 'profile_page.dart';
 
@@ -62,6 +64,7 @@ class _HomePageState extends State<HomePage> {
   _ChatSummary? _selectedChat;
   final Set<String> _favorites = {};
   String? _loadError;
+  int _requestCount = 0;
   Timer? _refreshTimer;
   List<_ChatSummary> _directChats = [];
   Map<String, String> _profiles = {};
@@ -109,6 +112,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadChats({bool silent = false}) async {
     if (!silent && mounted) setState(() => _loading = true);
+    unawaited(_loadRequests());
 
     try {
       final profileRows = await supabase
@@ -306,6 +310,24 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _loadRequests() async {
+    if (widget.section == HomeSection.groups) return;
+    try {
+      final count = (await ContactService.received()).length;
+      if (mounted) setState(() => _requestCount = count);
+    } catch (_) {
+      // La liste des discussions reste utilisable.
+    }
+  }
+
+  Future<void> _openRequests() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ContactRequestsPage()),
+    );
+    if (mounted) await _loadChats(silent: true);
+  }
+
   Future<void> _openChat(_ChatSummary chat) async {
     if (_splitView && mounted) {
       setState(() => _selectedChat = chat);
@@ -333,24 +355,10 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _createPrivateChat() async {
     try {
-      final people = await Navigator.push<List<Map<String, dynamic>>>(
+      final chosen = await Navigator.push<Map<String, dynamic>>(
         context,
-        MaterialPageRoute(
-          builder: (_) => PeoplePickerPage(
-            title: 'Nouvelle discussion',
-            empty: 'Aucun autre membre disponible pour le moment.',
-            load: () => supabase
-                .from('profiles')
-                .select(
-                  'id, display_name, username, avatar_url, avatar_design, status_text, presence_status',
-                )
-                .neq('id', _myId)
-                .neq('display_name', 'Compte supprimé')
-                .order('display_name'),
-          ),
-        ),
+        MaterialPageRoute(builder: (_) => const FindPeoplePage()),
       );
-      final chosen = people?.firstOrNull;
       if (chosen == null) return;
 
       final result = await supabase.rpc(
@@ -395,8 +403,8 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => const PeoplePickerPage(
           title: 'Nouveau groupe',
           multiple: true,
-          empty: 'Commencez d’abord une discussion. Vous pourrez ensuite créer un groupe avec cette personne.',
-          load: ChatService.contacts,
+          empty: 'Rejoignez votre école ou commencez une discussion. Vous pourrez ensuite créer un groupe avec ces personnes.',
+          load: ContactService.known,
         ),
       ),
     );
@@ -424,9 +432,7 @@ class _HomePageState extends State<HomePage> {
         ? chat.lastBody!.trim()
         : profileStatus.isNotEmpty
         ? profileStatus
-        : (isGroup
-              ? 'Groupe privé · jusqu’à $maxAuthorizedMembers membres'
-              : 'Ouvrir la conversation');
+        : (isGroup ? 'Ouvrir le groupe' : 'Ouvrir la conversation');
 
     final avatarColor = chat.presenceStatus == 'busy'
         ? const Color(0xFFB3261E)
@@ -762,6 +768,20 @@ class _HomePageState extends State<HomePage> {
                               onPressed: () => _loadChats(),
                               icon: const Icon(Icons.refresh),
                             ),
+                          ),
+                        if (_requestCount > 0)
+                          ListTile(
+                            leading: const Icon(
+                              Icons.person_add_alt_1_outlined,
+                            ),
+                            title: Text(
+                              _requestCount == 1
+                                  ? '1 demande de discussion'
+                                  : '$_requestCount demandes de discussion',
+                            ),
+                            subtitle: const Text('Accepter ou refuser'),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: _openRequests,
                           ),
                         if (chats.isEmpty && _loadError == null)
                           Padding(

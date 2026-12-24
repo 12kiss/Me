@@ -20,17 +20,23 @@ await db.exec(`
   create unique index on public.messages(sender_id,client_message_id) where client_message_id is not null;
   create table public.conversation_reads(conversation_id uuid, user_id uuid, last_read_at timestamptz not null default now(), primary key(conversation_id,user_id));
   create table public.conversation_attachments(id uuid primary key default gen_random_uuid(), conversation_id uuid, uploader_id uuid, object_path text);
-  create table public.colombe_ai_usage(user_id uuid); create table public.learning_exercise_submissions(user_id uuid); create table public.school_events(user_id uuid);
+  create table public.colombe_ai_usage(user_id uuid); create table public.learning_exercises(id uuid primary key, created_by uuid); create table public.learning_exercise_submissions(user_id uuid, exercise_id uuid);
+  create table public.group_call_sessions(conversation_id uuid, call_id text, host_user_id uuid); create table public.group_call_participants(conversation_id uuid, call_id text, user_id uuid, status text);
+  grant select,insert on public.group_call_sessions, public.group_call_participants, public.conversation_attachments to authenticated;
+  create function private.can_invite_to_conversation(p_conversation_id uuid, p_target_user_id uuid) returns boolean language sql as 'select true'; create table public.school_events(user_id uuid);
   create function private.is_conversation_member(p uuid) returns boolean language sql stable security definer set search_path='' as
     'select exists(select 1 from public.conversation_members where conversation_id=p and user_id=auth.uid())';
   alter table public.conversations enable row level security; alter table public.conversation_members enable row level security;
   alter table public.messages enable row level security; alter table public.conversation_reads enable row level security; alter table public.profiles enable row level security;
   create policy a on public.conversations for select to authenticated using(private.is_conversation_member(id));
-  create policy a on public.conversation_members for select to authenticated using(private.is_conversation_member(conversation_id));
+  create policy "members see conversation membership" on public.conversation_members for select to authenticated using(private.is_conversation_member(conversation_id));
+  create policy "creators add direct conversation members" on public.conversation_members for insert to authenticated with check(exists(select 1 from public.conversations c where c.id=conversation_id and c.kind='direct' and c.created_by=auth.uid()));
+  create policy "users create direct conversations" on public.conversations for insert to authenticated with check(kind='direct' and created_by=auth.uid());
   create policy a on public.messages for select to authenticated using(private.is_conversation_member(conversation_id));
   create policy b on public.messages for insert to authenticated with check(sender_id=auth.uid() and private.is_conversation_member(conversation_id));
   create policy a on public.conversation_reads for select to authenticated using(user_id=auth.uid() and private.is_conversation_member(conversation_id));
-  create policy a on public.profiles for select to authenticated using(true);
+  create policy "profiles visible to signed-in users" on public.profiles for select to authenticated using(true);
+  create policy u on public.profiles for update to authenticated using(id=auth.uid());
   grant usage on schema public, private, auth, storage to anon, authenticated, service_role;
   grant select,insert,update,delete on public.messages, public.conversations, public.conversation_members, public.conversation_reads to authenticated;
   grant select, update(display_name,avatar_url,status_text,presence_status,avatar_design) on public.profiles to authenticated;
@@ -157,4 +163,75 @@ await non('select public.colombe_dashboard()', [], /Forbidden/); await q("select
 await as(root, { aal: 'aal2' }); const d = (await q('select public.colombe_dashboard() d'))[0].d; assert.equal(d.accounts, 4); assert.equal(d.online, 1); assert.deepEqual(d.countries, [{ name: 'RDC', accounts: 1, online: 1 }]);
 await as(root); await non('select public.colombe_dashboard()', [], /Forbidden/);
 console.log('Compte, messages, groupes, suppression et tableau de bord : tout est conforme');
+
+// ===== Protection des élèves =====
+await db.exec('reset role');
+await db.exec(await readFile(new URL('../../backend/migrations/20261224_protection_contacts.sql', import.meta.url), 'utf8'));
+const [ela, fox, gus, hal, ivy] = [11, 12, 13, 14, 15].map(id);
+for (const [u, n, un] of [[ela, 'Ela Élève', 'ela.eleve'], [fox, 'Fox', 'fox.inconnu'], [gus, 'Gus', 'gus.ecole'], [hal, 'Hal', 'hal.autre'], [ivy, 'Ivy', null]]) {
+  await q('insert into auth.users values ($1,$2)', [u, n + '@ex.com']); await q('insert into public.profiles(id,display_name,username) values ($1,$2,$3)', [u, n, un]);
+}
+await q("insert into public.school_memberships(school_id,user_id,role) values ($1,$2,'student'),($1,$3,'teacher')", [school, ela, gus]);
+const off = (await q("insert into public.conversations(kind,title) values ('group','Groupe COLOMBE') returning id"))[0].id;
+for (const u of [root, ela, fox, gus, hal]) await q('insert into public.conversation_members values ($1,$2)', [off, u]);
+const names = async () => (await q('select display_name n from public.profiles')).map(x => x.n).sort();
+const find = async t => (await q('select public.colombe_find_people($1) p', [t]))[0].p;
+
+// un inconnu ne voit personne, même dans le groupe commun
+await as(fox); assert.deepEqual(await names(), ['Fox']);
+assert.equal((await q('select * from public.conversation_members where conversation_id=$1', [off])).length, 1);
+assert.deepEqual(await find(''), []); assert.deepEqual(await find('Ela'), []); assert.deepEqual(await find('ela.el'), []);
+assert.deepEqual((await find('@Ela.Eleve')).map(x => [x.display_name, x.relation]), [['Ela Élève', 'stranger']]);
+// il ne peut ni écrire, ni contourner l'application, ni publier ou appeler dans le groupe commun
+await non('select public.create_direct_conversation($1)', [ela], /request_needed/);
+await non("insert into public.conversations(kind,created_by) values ('direct',$1)", [fox], /row-level security/);
+await non('select public.colombe_send_message($1,$2,$3)', [off, cid(), 'coucou'], /announcements_only/);
+await non("insert into public.messages(conversation_id,sender_id,body) values ($1,$2,'x')", [off, fox], /announcements_only/);
+await non("insert into public.group_call_sessions values ($1,'abcdef12',$2)", [off, fox], /announcements_only/);
+await non("insert into public.conversation_attachments(conversation_id,uploader_id,object_path) values ($1,$2,'x')", [off, fox], /announcements_only/);
+await non('select public.colombe_create_group($1,$2)', ['Piège', [ela]], /needs_members/);
+assert.equal((await q('select public.colombe_presence($1) p', [ela]))[0].p.visible, false);
+assert.equal((await q('select public.colombe_can_post($1) c', [off]))[0].c, false);
+await non('select * from private.contact_requests', [], /permission denied/);
+// la demande : pas de lien, pas de numéro, pas de doublon
+const ask = async (u, t) => (await q('select public.colombe_request_contact($1,$2) r', [u, t]))[0].r;
+for (const t of ['va sur https://x.y', 'ecris a moi@x', 'www.site', 'appelle 0812 345 678', 'app.com vite']) await non('select public.colombe_request_contact($1,$2)', [ela, t], /no_links/);
+await non('select public.colombe_request_contact($1,$2)', [ela, '  '], /message_invalid/);
+assert.equal(await ask(ela, 'Bonjour, je suis Fox'), 'sent'); assert.equal(await ask(ela, 'Encore moi'), 'sent');
+await as(ela); let inbox = (await q('select public.colombe_contact_requests() r'))[0].r; assert.equal(inbox.length, 1); assert.equal(inbox[0].message, 'Bonjour, je suis Fox'); assert.ok(!('requester_id' in inbox[0]));
+assert.ok(!(await names()).includes('Fox'));
+await as(hal); await non("select public.colombe_answer_request($1,'accept')", [inbox[0].id], /request_closed/);
+await as(fox); await non("select public.colombe_answer_request($1,'accept')", [inbox[0].id], /request_closed/);
+// refus discret, sans nouvelle demande pendant 30 jours
+await as(ela); await q("select public.colombe_answer_request($1,'decline')", [inbox[0].id]);
+await as(fox); assert.equal(await ask(ela, 'Allez'), 'sent'); await as(ela); assert.equal((await q('select public.colombe_contact_requests() r'))[0].r.length, 0);
+// acceptation : la discussion s'ouvre avec le premier message
+await as(hal); assert.equal(await ask(ela, 'Salut, c’est Hal'), 'sent'); await as(ela); inbox = (await q('select public.colombe_contact_requests() r'))[0].r;
+const eh = (await q("select public.colombe_answer_request($1,'accept') c", [inbox[0].id]))[0].c; assert.equal((await q('select body from public.messages where conversation_id=$1', [eh]))[0].body, 'Salut, c’est Hal');
+await send(eh, 'Bienvenue'); await as(hal); assert.equal(await ask(ela, 'x'), 'direct'); assert.ok((await names()).includes('Ela Élève')); assert.equal((await q('select public.create_direct_conversation($1) c', [ela]))[0].c, eh);
+// signalement : bloqué, transmis à la direction, et plus aucun appel
+await admin("update private.contact_requests set created_at=now()-interval '31 days'"); await as(fox); await ask(ela, 'Me revoilà');
+await as(ela); inbox = (await q('select public.colombe_contact_requests() r'))[0].r; await q("select public.colombe_answer_request($1,'report')", [inbox[0].id]);
+assert.equal((await admin('select * from public.message_reports where reported_user_id=$1', [fox])).length, 1);
+await admin("update private.contact_requests set created_at=now()-interval '31 days'"); await as(fox); assert.equal(await ask(ela, 'Encore'), 'sent'); assert.deepEqual(await find('ela.eleve'), []);
+await as(ela); assert.equal((await q('select public.colombe_contact_requests() r'))[0].r.length, 0);
+await q('insert into public.user_blocks(blocker_id,blocked_id) values ($1,$2)', [ela, hal]);
+await admin('grant execute on function private.can_invite_to_conversation(uuid,uuid) to authenticated'); await as(hal); assert.equal((await q('select private.can_invite_to_conversation($1,$2) c', [eh, ela]))[0].c, false);
+// même école : direct
+await as(gus); assert.deepEqual((await find('')).map(x => x.relation), ['school', 'school']); await q('select public.create_direct_conversation($1)', [ela]); assert.equal(await ask(ela, 'x'), 'direct');
+const g2 = (await q('select public.colombe_create_group($1,$2) g', ['Classe', [ela]]))[0].g; await q("insert into public.group_call_sessions values ($1,'abcdef12',$2)", [g2, gus]);
+await non("insert into public.group_call_participants values ($1,'abcdef12',$2,'invited')", [g2, fox], /not_in_group/);
+// deux demandes croisées s'ouvrent ; réglage « aucun inconnu » ; limite par jour
+await as(hal); await ask(gus, 'Bonjour'); await as(gus); assert.equal(await ask(hal, 'Bonjour aussi'), 'accepted');
+await as(gus); await q('select public.colombe_set_contact_requests(false)'); assert.equal((await q('select public.colombe_my_account() a'))[0].a.accept_requests, false);
+await as(ivy); assert.deepEqual(await find('gus.ecole'), []); assert.equal(await ask(gus, 'Bonjour'), 'sent'); await as(gus); assert.equal((await q('select public.colombe_contact_requests() r'))[0].r.length, 0);
+await admin("insert into private.contact_requests(requester_id,recipient_id,message,status) select $1,$2,'x','declined' from generate_series(1,10)", [ivy, cyr]);
+await as(ivy); await non('select public.colombe_request_contact($1,$2)', [hal, 'Bonjour'], /too_many_requests/);
+// la direction publie les annonces et voit les membres
+await as(root); await send(off, 'Bonne rentrée'); assert.ok((await names()).length > 5); await as(ela); assert.equal((await q('select * from public.messages where conversation_id=$1', [off])).length, 1);
+// l'inscription d'un nouveau compte ajoute encore au groupe d'annonces, et la suppression efface les demandes
+await admin("insert into private.account_state(user_id,state) values ($1,'active') on conflict do nothing", [hal]); await admin("update private.account_state set state='deleted' where user_id=$1", [hal]);
+assert.equal((await admin('select * from private.contact_requests where requester_id=$1 or recipient_id=$1', [hal])).length, 0);
+await as(null); for (const f of ["colombe_find_people('x')", 'colombe_contact_requests()', 'colombe_can_post(null)']) await non('select public.' + f, [], /permission denied/);
+console.log('Protection des élèves : toutes les portes sont fermées');
 await db.close();

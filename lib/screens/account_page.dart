@@ -416,6 +416,20 @@ class _AccountPageState extends State<AccountPage> {
                     ]),
                     _section('Confidentialité', [
                       SwitchListTile(
+                        secondary: const Icon(Icons.person_add_alt_1_outlined),
+                        title: const Text('Recevoir des demandes d’inconnus'),
+                        subtitle: const Text(
+                          'Si vous le désactivez, seule votre école peut vous écrire en premier.',
+                        ),
+                        value: info.acceptRequests,
+                        onChanged: _busy
+                            ? null
+                            : (value) => _run(
+                                () => _api.setAcceptRequests(value),
+                                'Réglage enregistré.',
+                              ),
+                      ),
+                      SwitchListTile(
                         secondary: const Icon(Icons.visibility_outlined),
                         title: const Text('Montrer quand je suis en ligne'),
                         subtitle: const Text(

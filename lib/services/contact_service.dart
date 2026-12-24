@@ -1,0 +1,113 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config/supabase_config.dart';
+
+enum Relation { contact, school, stranger }
+
+Relation relationOf(Map<String, dynamic> person) =>
+    switch (person['relation']) {
+      'contact' => Relation.contact,
+      'school' => Relation.school,
+      _ => Relation.stranger,
+    };
+
+class ContactRequest {
+  final String id;
+  final String name;
+  final String? username;
+  final String message;
+
+  const ContactRequest({
+    required this.id,
+    required this.name,
+    required this.message,
+    this.username,
+  });
+
+  factory ContactRequest.fromMap(Map<String, dynamic> row) => ContactRequest(
+    id: row['id'].toString(),
+    name: row['name']?.toString() ?? 'Membre',
+    username: row['username']?.toString(),
+    message: row['message']?.toString() ?? '',
+  );
+}
+
+enum RequestAnswer { accept, decline, report }
+
+class ContactService {
+  /// Mes contacts et mon école par nom ; une autre personne par son nom d'utilisateur exact.
+  static Future<List<Map<String, dynamic>>> find(String query) async => [
+    for (final row in await supabase.rpc(
+      'colombe_find_people',
+      params: {'p_query': query},
+    ) as List)
+      Map<String, dynamic>.from(row as Map),
+  ];
+
+  static Future<List<Map<String, dynamic>>> known() async => [
+    for (final person in await find(''))
+      if (relationOf(person) != Relation.stranger) person,
+  ];
+
+  /// 'direct', 'accepted' ou 'sent'.
+  static Future<String> request(String userId, String message) async =>
+      (await supabase.rpc(
+        'colombe_request_contact',
+        params: {'p_user': userId, 'p_message': message},
+      )).toString();
+
+  static Future<List<ContactRequest>> received() async => [
+    for (final row in await supabase.rpc('colombe_contact_requests') as List)
+      ContactRequest.fromMap(Map<String, dynamic>.from(row as Map)),
+  ];
+
+  /// Renvoie la discussion ouverte si la demande est acceptée.
+  static Future<String?> answer(String id, RequestAnswer answer) async =>
+      (await supabase.rpc(
+        'colombe_answer_request',
+        params: {'p_id': id, 'p_action': answer.name},
+      ))?.toString();
+
+  static Future<bool> canPost(String conversationId) async {
+    try {
+      return await supabase.rpc(
+            'colombe_can_post',
+            params: {'p_conversation': conversationId},
+          ) !=
+          false;
+    } catch (_) {
+      return true; // Le serveur refusera lui-même si besoin.
+    }
+  }
+
+  static String? messageError(String value) {
+    final text = value.trim();
+    if (text.isEmpty) return 'Présentez-vous en une phrase.';
+    if (text.length > 200) return '200 caractères au maximum.';
+    if (RegExp(
+          r'(https?:|www\.|@|\.(com|net|org|me|io|cd|fr)\b)',
+          caseSensitive: false,
+        ).hasMatch(text) ||
+        RegExp(r'\d{7,}').hasMatch(text.replaceAll(RegExp(r'[\s.\-()]'), ''))) {
+      return 'Pas de lien, d’adresse ni de numéro dans une demande.';
+    }
+    return null;
+  }
+
+  static String friendlyError(Object error) {
+    final text = error is PostgrestException ? error.message : '$error';
+    if (text.contains('request_no_links')) {
+      return 'Pas de lien, d’adresse ni de numéro dans une demande.';
+    }
+    if (text.contains('too_many_requests')) {
+      return 'Vous avez envoyé 10 demandes aujourd’hui. Réessayez demain.';
+    }
+    if (text.contains('request_closed')) {
+      return 'Cette demande n’est plus disponible.';
+    }
+    if (text.contains('recipient_unavailable')) {
+      return 'Cette personne n’est pas disponible.';
+    }
+    return 'Action impossible. Vérifiez votre connexion.';
+  }
+}

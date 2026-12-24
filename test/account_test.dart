@@ -38,6 +38,9 @@ class FakeApi implements AccountApi {
   Future<void> setPrivacy({bool? showPresence, bool? readReceipts}) async =>
       calls.add('privacy:$showPresence:$readReceipts');
   @override
+  Future<void> setAcceptRequests(bool accept) async =>
+      calls.add('requests:$accept');
+  @override
   Future<List<Map<String, dynamic>>> countries() async => [
     {'code': 'CD', 'name': 'RD Congo'},
   ];
