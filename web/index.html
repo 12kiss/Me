@@ -56,36 +56,48 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script>
-    // Le navigateur garde les fichiers 10 minutes. On demande d'abord la vraie
-    // version au site, et on retélécharge l'application seulement si elle a changé.
+    // Le navigateur garde les fichiers 10 minutes. On demande la vraie version
+    // au site, puis on charge l'application sous le nom de cette version :
+    // un seul téléchargement, et jamais une ancienne copie.
     (async () => {
-      const start = () => {
+      const note = document.querySelector('#attente small');
+      const say = (text) => { if (note) note.textContent = text; };
+      const wait = (ms) => new Promise((_, stop) => setTimeout(() => stop(new Error('lent')), ms));
+      const slow = setTimeout(() => say('Premier chargement : 1 à 2 minutes si le réseau est lent.'), 7000);
+      addEventListener('flutter-first-frame', () => clearTimeout(slow));
+      const failed = () => {
+        clearTimeout(slow);
+        say('Ouverture impossible. Vérifie Internet, puis touche ici pour réessayer.');
+        document.getElementById('attente')?.addEventListener('click', () => location.reload());
+      };
+      addEventListener('error', (event) => {
+        if (event.target?.tagName === 'SCRIPT') failed();
+      }, true);
+      const run = (fill) => {
         const script = document.createElement('script');
-        script.src = 'flutter_bootstrap.js';
+        fill(script);
         document.body.append(script);
       };
       try {
-        const limit = new Promise((_, stop) => setTimeout(stop, 6000));
         const info = await Promise.race([
           fetch('version.json', { cache: 'no-store' }).then((r) => r.json()),
-          limit,
+          wait(5000),
         ]);
-        const version = info.version + '+' + info.build_number;
-        if (localStorage.getItem('colombe_version') !== version) {
-          await Promise.race([
-            Promise.all(
-              ['flutter_bootstrap.js', 'main.dart.js', 'assets/FontManifest.json', 'assets/AssetManifest.bin.json'].map(
-                (file) => fetch(file, { cache: 'reload' }).then((r) => r.blob()),
-              ),
-            ),
-            new Promise((_, stop) => setTimeout(stop, 60000)),
-          ]);
-          localStorage.setItem('colombe_version', version);
-        }
+        const version = encodeURIComponent(info.version + '-' + info.build_number);
+        const code = await Promise.race([
+          fetch('flutter_bootstrap.js?v=' + version).then((r) => {
+            if (!r.ok) throw new Error('absent');
+            return r.text();
+          }),
+          wait(20000),
+        ]);
+        run((script) => {
+          script.textContent = code.replaceAll('"main.dart.js"', '"main.dart.js?v=' + version + '"');
+        });
       } catch (_) {
-        // Hors connexion : on ouvre la copie du navigateur.
+        // Réseau coupé ou très lent : la copie du navigateur suffit.
+        run((script) => { script.src = 'flutter_bootstrap.js'; });
       }
-      start();
     })();
   </script>
 </body>

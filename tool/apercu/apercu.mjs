@@ -83,4 +83,17 @@ await dock2(300); await shot(p2, 'tel_ecole'); await p2.mouse.click(110, 217); a
 await dock2(380); await shot(p2, 'tel_profil'); await p2.mouse.click(320, 632); await shot(p2, 'tel_outils'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
 const p3 = await open(430, 900, true); await p3.mouse.click(215, 360); await shot(p3, 'tel_conversation'); await p3.mouse.click(130, 32); await shot(p3, 'tel_contact'); await p3.close();
 const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 480); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
+// Un téléphone Android 10 avec un réseau lent (1,6 Mb/s).
+const phone = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36' });
+const m = await phone.newPage();
+m.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
+m.on('response', r => /main\.dart|bootstrap/.test(r.url()) && console.log('CHARGE', r.status(), r.url()));
+await m.route(/supabase\.co/, answer); await m.routeWebSocket(/supabase\.co/, () => {});
+const cdp = await phone.newCDPSession(m); await cdp.send('Network.enable');
+await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 200000, uploadThroughput: 90000 });
+const debut = Date.now(); await m.goto(`http://localhost:8099${base}`);
+await m.waitForTimeout(8000); await shot(m, 'tel_lent');
+await m.waitForFunction(() => !document.getElementById('attente'), null, { timeout: 180000 }).catch(() => console.log('ERREUR PAGE le téléphone lent n’ouvre pas'));
+console.log('OUVERTURE LENTE', Math.round((Date.now() - debut) / 1000), 's'); await shot(m, 'tel_android');
+await phone.close();
 await browser.close(); server.close();

@@ -35,7 +35,7 @@ jobs:
       - name: Generate launcher icon
         run: dart run flutter_launcher_icons
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm,android-arm64
       - name: Prepare APK download
         run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/COLOMBE.apk
       - name: Upload APK
