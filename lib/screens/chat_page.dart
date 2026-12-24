@@ -5,15 +5,19 @@ import 'call_pages.dart';
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/chat_service.dart';
 import '../services/message_cache_service.dart';
 import '../services/message_outbox_service.dart';
 import '../services/product_content_service.dart';
 import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/message_bubble.dart';
+import 'group_pages.dart';
 
 class ChatPage extends StatefulWidget {
   final String conversationId;
@@ -65,6 +69,19 @@ class _ChatPageState extends State<ChatPage> {
   List<PendingMessage> _pendingMessages = [];
   StreamSubscription<List<Map<String, dynamic>>>? _messagesSubscription;
   Timer? _outboxRetryTimer;
+  final _inputFocus = FocusNode();
+  StreamSubscription<List<Map<String, dynamic>>>? _reactionsSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _readsSubscription;
+  RealtimeChannel? _typingChannel;
+  Timer? _presenceTimer;
+  Timer? _typingTimer;
+  DateTime _lastTypingSent = DateTime(2000);
+  List<Map<String, dynamic>> _reactions = [];
+  DateTime? _otherReadAt;
+  String? _presenceText;
+  String? _typingName;
+  Map<String, dynamic>? _replyingTo;
+  Map<String, dynamic>? _editing;
 
   String get _myId => supabase.auth.currentUser!.id;
 
@@ -76,6 +93,7 @@ class _ChatPageState extends State<ChatPage> {
     _statuses = Map<String, String>.from(widget.initialStatuses ?? {});
     _presence = Map<String, String>.from(widget.initialPresence ?? {});
     _loadProfiles();
+    _subscribeExtras();
     unawaited(_restoreCacheAndSubscribe());
     _outboxRetryTimer = Timer.periodic(
       const Duration(seconds: 25),
@@ -89,7 +107,255 @@ class _ChatPageState extends State<ChatPage> {
     _scrollController.dispose();
     _messagesSubscription?.cancel();
     _outboxRetryTimer?.cancel();
+    _inputFocus.dispose();
+    _reactionsSubscription?.cancel();
+    _readsSubscription?.cancel();
+    _presenceTimer?.cancel();
+    _typingTimer?.cancel();
+    if (_typingChannel != null) {
+      unawaited(supabase.removeChannel(_typingChannel!));
+    }
     super.dispose();
+  }
+
+  /// Réactions, lecture, présence et « écrit… ». Rien ici ne bloque les messages.
+  void _subscribeExtras() {
+    _reactionsSubscription = supabase
+        .from('message_reactions')
+        .stream(primaryKey: ['message_id', 'user_id'])
+        .eq('conversation_id', widget.conversationId)
+        .listen((rows) {
+          if (mounted) setState(() => _reactions = rows);
+        }, onError: (Object _) {});
+    if (!widget.isGroup && widget.counterpartId != null) {
+      _readsSubscription = supabase
+          .from('conversation_reads')
+          .stream(primaryKey: ['conversation_id', 'user_id'])
+          .eq('conversation_id', widget.conversationId)
+          .listen((rows) {
+            final row = rows
+                .where((r) => r['user_id'] == widget.counterpartId)
+                .firstOrNull;
+            if (mounted) {
+              setState(
+                () => _otherReadAt = DateTime.tryParse(
+                  row?['last_read_at']?.toString() ?? '',
+                )?.toLocal(),
+              );
+            }
+          }, onError: (Object _) {});
+      unawaited(_loadPresence());
+      _presenceTimer = Timer.periodic(
+        const Duration(seconds: 45),
+        (_) => unawaited(_loadPresence()),
+      );
+    }
+    _typingChannel = supabase
+        .channel('colombe_typing_${widget.conversationId}')
+        .onBroadcast(
+          event: 'typing',
+          callback: (payload) {
+            final id = payload['user']?.toString();
+            if (!mounted || id == null || id == _myId) return;
+            final name = _profiles[id];
+            if (name == null) return;
+            setState(() => _typingName = name);
+            _typingTimer?.cancel();
+            _typingTimer = Timer(const Duration(seconds: 4), () {
+              if (mounted) setState(() => _typingName = null);
+            });
+          },
+        )
+        .subscribe();
+  }
+
+  Future<void> _loadPresence() async {
+    try {
+      final row = await supabase.rpc(
+        'colombe_presence',
+        params: {'p_user': widget.counterpartId},
+      );
+      if (mounted) {
+        setState(
+          () => _presenceText = ChatService.presenceLabel(
+            row as Map,
+            DateTime.now(),
+          ),
+        );
+      }
+    } catch (_) {
+      // Sans réseau, on garde le statut choisi par la personne.
+    }
+  }
+
+  void _onTyping(String text) {
+    final now = DateTime.now();
+    if (text.trim().isEmpty ||
+        _editing != null ||
+        now.difference(_lastTypingSent) < const Duration(seconds: 3)) {
+      return;
+    }
+    _lastTypingSent = now;
+    unawaited(
+      _typingChannel
+              ?.sendBroadcastMessage(event: 'typing', payload: {'user': _myId})
+              .then((_) {}, onError: (Object _) {}) ??
+          Future.value(),
+    );
+  }
+
+  String? _authorOf(Map<String, dynamic>? message) {
+    final id = message?['sender_id']?.toString();
+    if (id == null) return null;
+    return id == _myId ? 'Vous' : _profiles[id] ?? 'Membre';
+  }
+
+  Map<String, int> _reactionsOf(Object? messageId) {
+    final result = <String, int>{};
+    for (final row in _reactions) {
+      if (row['message_id'] != messageId) continue;
+      final emoji = row['emoji'].toString();
+      result[emoji] = (result[emoji] ?? 0) + 1;
+    }
+    return result;
+  }
+
+  Future<void> _openActions(Map<String, dynamic> message, bool mine) async {
+    final actions = actionsFor(
+      message: message,
+      mine: mine,
+      now: DateTime.now(),
+    );
+    if (actions.isEmpty) return;
+    final id = message['id'].toString();
+    final choice = await showMessageActions(
+      context,
+      actions: actions,
+      myReaction: _reactions
+          .where((r) => r['message_id'] == id && r['user_id'] == _myId)
+          .firstOrNull?['emoji']
+          ?.toString(),
+    );
+    if (choice == null || !mounted) return;
+    if (choice.reaction != null) {
+      await _change(
+        () => ChatService.react(
+          id,
+          choice.reaction!.isEmpty ? null : choice.reaction,
+        ),
+      );
+      return;
+    }
+    switch (choice.action!) {
+      case MessageAction.reply:
+        if (_editing != null) _inputController.clear();
+        setState(() {
+          _editing = null;
+          _replyingTo = message;
+        });
+        _inputFocus.requestFocus();
+      case MessageAction.copy:
+        await Clipboard.setData(
+          ClipboardData(text: message['body']?.toString() ?? ''),
+        );
+        if (mounted) showMsg(context, 'Message copié.');
+      case MessageAction.edit:
+        setState(() {
+          _replyingTo = null;
+          _editing = message;
+        });
+        _inputController.text = message['body']?.toString() ?? '';
+        _inputFocus.requestFocus();
+      case MessageAction.delete:
+        await _confirmDelete(id);
+    }
+  }
+
+  Future<void> _confirmDelete(String id) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Supprimer pour tous ?'),
+        content: const Text('Le message disparaît chez tout le monde.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    await _change(() => ChatService.delete(id), () {
+      _patch(id, {
+        'body': 'Message supprimé',
+        'deleted_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    });
+  }
+
+  /// Le serveur décide d'abord ; l'écran change ensuite.
+  Future<bool> _change(
+    Future<void> Function() action, [
+    VoidCallback? onDone,
+  ]) async {
+    try {
+      await action();
+      if (mounted) onDone?.call();
+      return true;
+    } catch (error) {
+      if (mounted) {
+        showMsg(
+          context,
+          ChatService.isRefused(error)
+              ? 'Ce message ne peut plus être changé.'
+              : 'Action impossible. Vérifiez la connexion.',
+          isError: true,
+        );
+      }
+      return false;
+    }
+  }
+
+  void _patch(String id, Map<String, dynamic> values) {
+    List<Map<String, dynamic>> apply(List<Map<String, dynamic>> rows) => [
+      for (final row in rows) row['id'] == id ? {...row, ...values} : row,
+    ];
+    setState(() {
+      _messages = apply(_messages);
+      _olderMessages = apply(_olderMessages);
+    });
+  }
+
+  Future<void> _saveEdit(String text) async {
+    final id = _editing!['id'].toString();
+    if (text == _editing!['body']) {
+      _cancelCompose();
+      return;
+    }
+    setState(() => _sending = true);
+    final saved = await _change(
+      () => ChatService.edit(id, text),
+      () => _patch(id, {
+        'body': text,
+        'edited_at': DateTime.now().toUtc().toIso8601String(),
+      }),
+    );
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (saved) _cancelCompose();
+  }
+
+  void _cancelCompose() {
+    if (_editing != null) _inputController.clear();
+    setState(() {
+      _editing = null;
+      _replyingTo = null;
+    });
   }
 
   Future<void> _restoreCacheAndSubscribe() async {
@@ -249,9 +515,12 @@ class _ChatPageState extends State<ChatPage> {
       return;
     }
 
+    if (_editing != null) return _saveEdit(text);
+
     setState(() => _sending = true);
     try {
       final pending = PendingMessage(
+        replyTo: _replyingTo?['id']?.toString(),
         clientMessageId: MessageOutboxService.newClientMessageId(),
         conversationId: widget.conversationId,
         senderId: _myId,
@@ -261,7 +530,10 @@ class _ChatPageState extends State<ChatPage> {
       await MessageOutboxService.enqueue(pending);
       if (!mounted) return;
       _inputController.clear();
-      setState(() => _pendingMessages = [..._pendingMessages, pending]);
+      setState(() {
+        _pendingMessages = [..._pendingMessages, pending];
+        _replyingTo = null;
+      });
       _scrollToBottomIfNeeded(_visibleMessages.length);
       await _flushOutbox();
     } catch (_) {
@@ -468,14 +740,7 @@ class _ChatPageState extends State<ChatPage> {
       );
       for (final message in pending) {
         try {
-          final serverId = await supabase.rpc(
-            'send_message_idempotent',
-            params: {
-              'p_conversation_id': message.conversationId,
-              'p_client_message_id': message.clientMessageId,
-              'p_body': message.body,
-            },
-          );
+          final serverId = await ChatService.send(message);
           await MessageOutboxService.remove(message);
           if (!mounted) return;
           setState(() {
@@ -486,8 +751,7 @@ class _ChatPageState extends State<ChatPage> {
                 .toList();
             _messages = _deduplicateAndSort([
               ..._messages,
-              message.toMessageRow(deliveryState: 'sent')
-                ..['id'] = serverId.toString(),
+              message.toMessageRow(deliveryState: 'sent')..['id'] = serverId,
             ]);
             _messagesError = null;
           });
@@ -499,10 +763,12 @@ class _ChatPageState extends State<ChatPage> {
             ),
           );
           _scrollToBottomIfNeeded(_visibleMessages.length);
-        } catch (_) {
+        } catch (error) {
           if (mounted) {
             setState(() {
-              _messagesError = 'Envoi en attente : le message sera réessayé dès que possible.';
+              _messagesError = ChatService.isRefused(error)
+                  ? 'Cette discussion n’accepte pas de nouveaux messages pour le moment.'
+                  : 'Envoi en attente : le message sera réessayé dès que possible.';
             });
           }
           break;
@@ -786,6 +1052,20 @@ class _ChatPageState extends State<ChatPage> {
               const PopupMenuItem(value: 'report', child: Text('Signaler')),
             ],
           ),
+          if (widget.isGroup)
+            IconButton(
+              tooltip: 'Membres du groupe',
+              icon: const Icon(Icons.group_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => GroupInfoPage(
+                    conversationId: widget.conversationId,
+                    title: widget.title,
+                  ),
+                ),
+              ),
+            ),
           IconButton(
             tooltip: 'Fichiers partagés',
             icon: const Icon(Icons.folder_open_outlined),
@@ -814,14 +1094,22 @@ class _ChatPageState extends State<ChatPage> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (widget.isGroup)
+                  if (_typingName != null)
+                    Text(
+                      widget.isGroup ? '$_typingName écrit…' : 'écrit…',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF62E5E8),
+                      ),
+                    )
+                  else if (widget.isGroup)
                     const Text(
                       'Jusqu’à $maxAuthorizedMembers membres',
                       style: TextStyle(fontSize: 11, color: Colors.white70),
                     )
                   else if (widget.counterpartId != null)
                     Text(
-                      _profileStatusFor(widget.counterpartId!),
+                      _presenceText ?? _profileStatusFor(widget.counterpartId!),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -855,6 +1143,7 @@ class _ChatPageState extends State<ChatPage> {
                 }
 
                 final rows = _visibleMessages;
+                final byId = {for (final row in rows) row['id']: row};
                 if (rows.isEmpty) {
                   return Center(
                     child: Text(
@@ -944,139 +1233,99 @@ class _ChatPageState extends State<ChatPage> {
                           alignment: mine
                               ? Alignment.centerRight
                               : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(vertical: 3),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 13,
-                              vertical: 8,
-                            ),
-                            constraints: BoxConstraints(
-                              maxWidth: widget.embedded
-                                  ? 480
-                                  : MediaQuery.of(context).size.width * 0.78,
-                            ),
-                            decoration: BoxDecoration(
-                              color: mine
-                                  ? const Color(0xFF48DAE0)
-                                  : const Color(0xFF24374C),
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.04),
-                                  blurRadius: 2,
-                                  offset: const Offset(0, 1),
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (!mine) ...[
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      ColombeAvatar(
-                                        name: senderName,
-                                        radius: 12,
-                                        photoUrl: senderAvatar,
-                                        design: _avatarDesigns[senderId],
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              senderName,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                                color: Color(0xFF62E5E8),
-                                              ),
-                                            ),
-                                            Text(
-                                              senderStatus,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                                color: Colors.white70,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
+                          child: GestureDetector(
+                            onLongPress: () => _openActions(m, mine),
+                            onSecondaryTap: () => _openActions(m, mine),
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 13,
+                                vertical: 8,
+                              ),
+                              constraints: BoxConstraints(
+                                maxWidth: widget.embedded
+                                    ? 480
+                                    : MediaQuery.of(context).size.width * 0.78,
+                              ),
+                              decoration: BoxDecoration(
+                                color: mine
+                                    ? const Color(0xFF48DAE0)
+                                    : const Color(0xFF24374C),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.04),
+                                    blurRadius: 2,
+                                    offset: const Offset(0, 1),
                                   ),
-                                  const SizedBox(height: 4),
                                 ],
-                                SelectableText(
-                                  (m['body'] ?? '').toString(),
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    color: mine
-                                        ? const Color(0xFF102838)
-                                        : Colors.white,
-                                  ),
-                                ),
-                                if (time != null) ...[
-                                  const SizedBox(height: 3),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      if (m['delivery_state'] == 'pending') ...[
-                                        const Icon(
-                                          Icons.schedule,
-                                          size: 11,
-                                          color: Colors.black45,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (!mine) ...[
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        ColombeAvatar(
+                                          name: senderName,
+                                          radius: 12,
+                                          photoUrl: senderAvatar,
+                                          design: _avatarDesigns[senderId],
                                         ),
-                                        const SizedBox(width: 3),
-                                      ],
-                                      Text(
-                                        DateFormat('HH:mm').format(time),
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: mine
-                                              ? const Color(0xFF24485A)
-                                              : Colors.white70,
-                                        ),
-                                      ),
-                                      if (mine &&
-                                          m['delivery_state'] != 'pending') ...[
-                                        const SizedBox(width: 4),
-                                        const Icon(
-                                          Icons.check_rounded,
-                                          size: 14,
-                                          color: Color(0xFF087F70),
-                                        ),
-                                      ],
-                                      if (m['delivery_state'] == 'pending')
-                                        IconButton(
-                                          tooltip:
-                                              'Supprimer le message en attente',
-                                          visualDensity: VisualDensity.compact,
-                                          constraints:
-                                              const BoxConstraints.tightFor(
-                                                width: 26,
-                                                height: 26,
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                senderName,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF62E5E8),
+                                                ),
                                               ),
-                                          padding: EdgeInsets.zero,
-                                          onPressed: () =>
-                                              _discardPendingMessage(
-                                                m['client_message_id']
-                                                    .toString(),
+                                              Text(
+                                                senderStatus,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 10,
+                                                  color: Colors.white70,
+                                                ),
                                               ),
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            size: 14,
+                                            ],
                                           ),
                                         ),
-                                    ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  MessageContent(
+                                    message: m,
+                                    mine: mine,
+                                    quotedAuthor: _authorOf(
+                                      byId[m['reply_to']],
+                                    ),
+                                    quotedText: m['reply_to'] == null
+                                        ? null
+                                        : byId[m['reply_to']]?['body']
+                                                  ?.toString() ??
+                                              'Message plus ancien',
+                                    reactions: _reactionsOf(m['id']),
+                                    read:
+                                        mine &&
+                                        time != null &&
+                                        _otherReadAt != null &&
+                                        !time.isAfter(_otherReadAt!),
+                                    onDiscard: () => _discardPendingMessage(
+                                      m['client_message_id'].toString(),
+                                    ),
                                   ),
                                 ],
-                              ],
+                              ),
                             ),
                           ),
                         ),
@@ -1087,6 +1336,49 @@ class _ChatPageState extends State<ChatPage> {
               },
             ),
           ),
+          if (_editing != null || _replyingTo != null)
+            Container(
+              color: const Color(0xFF1B2D42),
+              padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
+              child: Row(
+                children: [
+                  Icon(
+                    _editing != null
+                        ? Icons.edit_outlined
+                        : Icons.reply_rounded,
+                    color: const Color(0xFF62E5E8),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _editing != null
+                              ? 'Modifier le message'
+                              : 'Réponse à ${_authorOf(_replyingTo) ?? 'Membre'}',
+                          style: const TextStyle(
+                            color: Color(0xFF62E5E8),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          (_editing ?? _replyingTo)!['body'].toString(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Annuler',
+                    onPressed: _cancelCompose,
+                    icon: const Icon(Icons.close, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
@@ -1109,6 +1401,8 @@ class _ChatPageState extends State<ChatPage> {
                   Expanded(
                     child: TextField(
                       controller: _inputController,
+                      focusNode: _inputFocus,
+                      onChanged: _onTyping,
                       style: const TextStyle(color: Colors.white),
                       minLines: 1,
                       maxLines: 5,

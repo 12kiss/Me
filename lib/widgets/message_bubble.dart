@@ -1,0 +1,240 @@
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+const messageReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+enum MessageAction { reply, copy, edit, delete }
+
+/// Ce que l'on peut faire sur un message. Le serveur vérifie aussi ces règles.
+Set<MessageAction> actionsFor({
+  required Map<String, dynamic> message,
+  required bool mine,
+  required DateTime now,
+}) {
+  final deleted = message['deleted_at'] != null;
+  final pending = message['delivery_state'] == 'pending';
+  final local = message['id']?.toString().startsWith('local_') ?? true;
+  if (deleted || pending || local) {
+    return deleted ? const {} : const {MessageAction.copy};
+  }
+  final sent = DateTime.tryParse(message['created_at']?.toString() ?? '');
+  final age = sent == null ? const Duration(days: 999) : now.difference(sent);
+  return {
+    MessageAction.reply,
+    MessageAction.copy,
+    if (mine && age < const Duration(minutes: 15)) MessageAction.edit,
+    if (mine && age < const Duration(hours: 48)) MessageAction.delete,
+  };
+}
+
+class MessageChoice {
+  final MessageAction? action;
+  final String? reaction;
+  const MessageChoice({this.action, this.reaction});
+}
+
+Future<MessageChoice?> showMessageActions(
+  BuildContext context, {
+  required Set<MessageAction> actions,
+  required String? myReaction,
+}) {
+  const labels = {
+    MessageAction.reply: (Icons.reply_rounded, 'Répondre'),
+    MessageAction.copy: (Icons.copy_rounded, 'Copier'),
+    MessageAction.edit: (Icons.edit_outlined, 'Modifier'),
+    MessageAction.delete: (Icons.delete_outline_rounded, 'Supprimer pour tous'),
+  };
+  return showModalBottomSheet<MessageChoice>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (actions.contains(MessageAction.reply))
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 4,
+                  children: [
+                    for (final emoji in messageReactions)
+                      IconButton(
+                        tooltip: emoji == myReaction
+                            ? 'Retirer $emoji'
+                            : 'Réagir $emoji',
+                        isSelected: emoji == myReaction,
+                        style: IconButton.styleFrom(
+                          backgroundColor: emoji == myReaction
+                              ? Theme.of(context).colorScheme.primaryContainer
+                              : null,
+                        ),
+                        onPressed: () => Navigator.pop(
+                          context,
+                          MessageChoice(
+                            reaction: emoji == myReaction ? '' : emoji,
+                          ),
+                        ),
+                        icon: Text(emoji, style: const TextStyle(fontSize: 26)),
+                      ),
+                  ],
+                ),
+              ),
+            for (final entry in labels.entries)
+              if (actions.contains(entry.key))
+                ListTile(
+                  leading: Icon(entry.value.$1),
+                  title: Text(entry.value.$2),
+                  onTap: () =>
+                      Navigator.pop(context, MessageChoice(action: entry.key)),
+                ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Texte, citation, réactions, heure et état d'envoi d'un message.
+class MessageContent extends StatelessWidget {
+  const MessageContent({
+    super.key,
+    required this.message,
+    required this.mine,
+    this.quotedAuthor,
+    this.quotedText,
+    this.reactions = const {},
+    this.read = false,
+    this.onDiscard,
+  });
+  final Map<String, dynamic> message;
+  final bool mine;
+  final String? quotedAuthor;
+  final String? quotedText;
+  final Map<String, int> reactions;
+  final bool read;
+  final VoidCallback? onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    final deleted = message['deleted_at'] != null;
+    final pending = message['delivery_state'] == 'pending';
+    final time = DateTime.tryParse(message['created_at']?.toString() ?? '')
+        ?.toLocal();
+    final ink = mine ? const Color(0xFF102838) : Colors.white;
+    final soft = mine ? const Color(0xFF24485A) : Colors.white70;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (quotedText != null && !deleted)
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: .13),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  quotedAuthor ?? 'Membre',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+                Text(
+                  quotedText!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: soft),
+                ),
+              ],
+            ),
+          ),
+        Text(
+          deleted ? 'Message supprimé' : (message['body'] ?? '').toString(),
+          style: TextStyle(
+            fontSize: 15,
+            color: deleted ? soft : ink,
+            fontStyle: deleted ? FontStyle.italic : null,
+          ),
+        ),
+        if (reactions.isNotEmpty && !deleted)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(
+              spacing: 4,
+              children: [
+                for (final entry in reactions.entries)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      entry.value > 1
+                          ? '${entry.key} ${entry.value}'
+                          : entry.key,
+                      style: TextStyle(fontSize: 13, color: ink),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        if (time != null) ...[
+          const SizedBox(height: 3),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (message['edited_at'] != null && !deleted)
+                Text('modifié · ', style: TextStyle(fontSize: 11, color: soft)),
+              Text(
+                DateFormat('HH:mm').format(time),
+                style: TextStyle(fontSize: 11, color: soft),
+              ),
+              if (mine && !deleted) ...[
+                const SizedBox(width: 4),
+                Icon(
+                  pending
+                      ? Icons.schedule
+                      : read
+                      ? Icons.done_all_rounded
+                      : Icons.check_rounded,
+                  size: 14,
+                  color: read && !pending ? const Color(0xFF0B4FA8) : soft,
+                  semanticLabel: pending
+                      ? 'En attente'
+                      : read
+                      ? 'Lu'
+                      : 'Envoyé',
+                ),
+              ],
+              if (pending && onDiscard != null)
+                IconButton(
+                  tooltip: 'Supprimer le message en attente',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: onDiscard,
+                  icon: Icon(Icons.delete_outline, size: 17, color: ink),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}

@@ -1,10 +1,14 @@
 import '../config/supabase_config.dart';
 
 class ColombeAiService {
-  static Future<String> ask(String prompt) async {
+  /// [history] : les derniers échanges, pour que l'assistant suive la leçon.
+  static Future<String> ask(
+    String prompt, {
+    List<Map<String, String>> history = const [],
+  }) async {
     final response = await supabase.functions.invoke(
       'colombe-ai',
-      body: {'prompt': prompt},
+      body: {'prompt': prompt, 'history': history},
     );
     final data = response.data;
     if (data is Map && data['answer'] is String) {

@@ -9,6 +9,7 @@ import 'screens/login_page.dart';
 import 'screens/security_page.dart';
 import 'services/language_service.dart';
 import 'services/theme_service.dart';
+import 'widgets/account_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -91,7 +92,10 @@ class _ColombeAppState extends State<ColombeApp> {
                             .nextLevel ==
                         AuthenticatorAssuranceLevels.aal2
               ? SecurityPage(onComplete: () => setState(() {}))
-              : FeatureHubPage(initialSection: _initialSection),
+              : AccountGate(
+                  key: ValueKey(supabase.auth.currentUser?.id),
+                  child: FeatureHubPage(initialSection: _initialSection),
+                ),
         ),
       ),
     );

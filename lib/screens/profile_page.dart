@@ -14,6 +14,7 @@ import '../services/app_update_service.dart';
 import '../services/language_service.dart';
 import '../services/theme_service.dart';
 import '../utils/ui_helpers.dart';
+import 'account_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -485,7 +486,27 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ),
                   ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AccountPage(
+                        displayName: _displayName,
+                        onNameChanged: (name) {
+                          if (!mounted) return;
+                          setState(() {
+                            _displayName = name;
+                            _nameController.text = name;
+                          });
+                        },
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.manage_accounts_outlined),
+                  label: const Text('Mon compte'),
+                ),
+                const SizedBox(height: 18),
                 const ThemePicker(),
                 ValueListenableBuilder<Locale>(
                   valueListenable: LanguageService.locale,

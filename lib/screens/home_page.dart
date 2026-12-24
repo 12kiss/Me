@@ -11,9 +11,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/chat_service.dart';
 import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
 import 'chat_page.dart';
+import 'group_pages.dart';
 import 'profile_page.dart';
 
 class _ChatSummary {
@@ -331,59 +333,24 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _createPrivateChat() async {
     try {
-      final users = await supabase
-          .from('profiles')
-          .select('id, display_name, avatar_url, status_text, presence_status')
-          .neq('id', _myId)
-          .order('display_name');
-
-      if (!mounted) return;
-      if (users.isEmpty) {
-        showMsg(context, 'Aucun autre membre disponible pour le moment.');
-        return;
-      }
-
-      final chosen = await showModalBottomSheet<Map<String, dynamic>>(
-        context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-        ),
-        builder: (context) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Text(
-                  'Nouvelle discussion privée',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                ),
-              ),
-              const Divider(height: 1),
-              ...users.map((u) {
-                final name =
-                    (u['display_name']?.toString().trim().isNotEmpty ?? false)
-                    ? u['display_name'].toString().trim()
-                    : 'Membre';
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: const Color(0xFF087F70),
-                    child: Text(
-                      initialsFor(name),
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                  ),
-                  title: Text(name),
-                  onTap: () =>
-                      Navigator.pop(context, Map<String, dynamic>.from(u)),
-                );
-              }),
-              const SizedBox(height: 8),
-            ],
+      final people = await Navigator.push<List<Map<String, dynamic>>>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PeoplePickerPage(
+            title: 'Nouvelle discussion',
+            empty: 'Aucun autre membre disponible pour le moment.',
+            load: () => supabase
+                .from('profiles')
+                .select(
+                  'id, display_name, username, avatar_url, avatar_design, status_text, presence_status',
+                )
+                .neq('id', _myId)
+                .neq('display_name', 'Compte supprimé')
+                .order('display_name'),
           ),
         ),
       );
-
+      final chosen = people?.firstOrNull;
       if (chosen == null) return;
 
       final result = await supabase.rpc(
@@ -410,7 +377,43 @@ class _HomePageState extends State<HomePage> {
       }
     } catch (e) {
       if (mounted) {
-        showMsg(context, 'Création impossible : $e', isError: true);
+        showMsg(
+          context,
+          e.toString().contains('recipient_unavailable')
+              ? 'Cette personne n’est pas disponible.'
+              : 'Création impossible. Vérifiez votre connexion.',
+          isError: true,
+        );
+      }
+    }
+  }
+
+  Future<void> _createGroup() async {
+    final people = await Navigator.push<List<Map<String, dynamic>>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const PeoplePickerPage(
+          title: 'Nouveau groupe',
+          multiple: true,
+          empty: 'Commencez d’abord une discussion. Vous pourrez ensuite créer un groupe avec cette personne.',
+          load: ChatService.contacts,
+        ),
+      ),
+    );
+    if (people == null || people.isEmpty || !mounted) return;
+    final title = await askGroupName(context);
+    if (title == null) return;
+    try {
+      final id = await ChatService.createGroup(title, [
+        for (final person in people) person['id'].toString(),
+      ]);
+      await _loadChats(silent: true);
+      if (mounted) {
+        await _openChat(_ChatSummary(id: id, kind: 'group', title: title));
+      }
+    } catch (error) {
+      if (mounted) {
+        showMsg(context, ChatService.groupError(error), isError: true);
       }
     }
   }
@@ -683,15 +686,13 @@ class _HomePageState extends State<HomePage> {
             ),
         ],
       ),
-      floatingActionButton: groups
-          ? null
-          : FloatingActionButton(
-              backgroundColor: const Color(0xFF087F70),
-              foregroundColor: Colors.white,
-              tooltip: 'Nouvelle discussion',
-              onPressed: _createPrivateChat,
-              child: const Icon(Icons.edit_rounded),
-            ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: const Color(0xFF087F70),
+        foregroundColor: Colors.white,
+        tooltip: groups ? 'Nouveau groupe' : 'Nouvelle discussion',
+        onPressed: groups ? _createGroup : _createPrivateChat,
+        child: Icon(groups ? Icons.group_add_rounded : Icons.edit_rounded),
+      ),
       body: Column(
         children: [
           if (compact)
@@ -784,7 +785,7 @@ class _HomePageState extends State<HomePage> {
                                   query.isNotEmpty || _filter != 0
                                       ? 'Aucune discussion ne correspond.'
                                       : groups
-                                      ? 'Aucun groupe disponible pour le moment.'
+                                      ? 'Créez un groupe avec le bouton en bas à droite.'
                                       : 'Démarrez une discussion avec le bouton en bas à droite.',
                                   textAlign: TextAlign.center,
                                 ),

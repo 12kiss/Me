@@ -9,6 +9,7 @@ class PendingMessage {
   final String senderId;
   final String body;
   final DateTime createdAt;
+  final String? replyTo;
 
   const PendingMessage({
     required this.clientMessageId,
@@ -16,6 +17,7 @@ class PendingMessage {
     required this.senderId,
     required this.body,
     required this.createdAt,
+    this.replyTo,
   });
 
   factory PendingMessage.fromMap(Map<String, dynamic> value) => PendingMessage(
@@ -24,14 +26,16 @@ class PendingMessage {
     senderId: value['sender_id'] as String,
     body: value['body'] as String,
     createdAt: DateTime.parse(value['created_at'] as String).toUtc(),
+    replyTo: value['reply_to'] as String?,
   );
 
-  Map<String, String> toMap() => {
+  Map<String, String?> toMap() => {
     'client_message_id': clientMessageId,
     'conversation_id': conversationId,
     'sender_id': senderId,
     'body': body,
     'created_at': createdAt.toUtc().toIso8601String(),
+    'reply_to': replyTo,
   };
 
   Map<String, dynamic> toMessageRow({String deliveryState = 'pending'}) => {
@@ -42,6 +46,7 @@ class PendingMessage {
     'body': body,
     'created_at': createdAt.toUtc().toIso8601String(),
     'delivery_state': deliveryState,
+    'reply_to': replyTo,
   };
 }
 

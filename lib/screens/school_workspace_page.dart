@@ -722,6 +722,11 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                   ),
                 ),
               );
+            // Le registre garde le nom d'une personne dont le compte est effacé.
+            for (final r in rows('school_memberships')) {
+              final name = r['registry_name']?.toString() ?? '';
+              if (name.isNotEmpty) _names[r['user_id'].toString()] = name;
+            }
           });
         }
       }

@@ -25,18 +25,34 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   Future<void> _send() async {
     final text = _prompt.text.trim();
     if (text.isEmpty || _sending) return;
+    final history = [
+      for (final message in _messages.where((m) => !m.failed))
+        {
+          'role': message.isUser ? 'user' : 'assistant',
+          'text': message.text.length > 1500
+              ? message.text.substring(0, 1500)
+              : message.text,
+        },
+    ];
     setState(() {
       _messages.add(_AiMessage(text, isUser: true));
       _sending = true;
       _prompt.clear();
     });
     try {
-      final answer = await ColombeAiService.ask(text);
+      final answer = await ColombeAiService.ask(
+        text,
+        history: history.length > 8
+            ? history.sublist(history.length - 8)
+            : history,
+      );
       if (!mounted) return;
       setState(() => _messages.add(_AiMessage(answer)));
     } catch (error) {
       if (!mounted) return;
-      setState(() => _messages.add(_AiMessage(_friendlyError(error))));
+      setState(
+        () => _messages.add(_AiMessage(_friendlyError(error), failed: true)),
+      );
     } finally {
       if (mounted) {
         setState(() => _sending = false);
@@ -55,6 +71,9 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   String _friendlyError(Object error) {
     final message = error.toString();
+    if (message.contains('daily_limit_reached')) {
+      return 'Vous avez utilisé vos 30 questions du jour. Revenez demain, ou relisez vos échanges.';
+    }
     if (message.contains('colombe-ai') ||
         message.contains('FunctionException')) {
       return 'Le service IA n’est pas encore configuré. L’équipe doit déployer la fonction sécurisée et ajouter la clé du fournisseur dans les secrets Supabase.';
@@ -79,12 +98,45 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         ),
         Expanded(
           child: _messages.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(28),
-                    child: Text(
-                      'Posez une question sur un cours, demandez une explication ou une aide pour organiser votre travail.',
-                      textAlign: TextAlign.center,
+              ? Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      children: [
+                        const Text(
+                          'Je t’explique, tu apprends.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Je ne fais pas les devoirs à ta place : je t’aide à trouver.',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 20),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            for (final idea in const [
+                              'Explique-moi les fractions',
+                              'Interroge-moi en géographie',
+                              'Aide-moi à organiser mes révisions',
+                            ])
+                              ActionChip(
+                                label: Text(idea),
+                                onPressed: () {
+                                  _prompt.text = idea;
+                                  _send();
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 )
@@ -168,5 +220,6 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 class _AiMessage {
   final String text;
   final bool isUser;
-  const _AiMessage(this.text, {this.isUser = false});
+  final bool failed;
+  const _AiMessage(this.text, {this.isUser = false, this.failed = false});
 }

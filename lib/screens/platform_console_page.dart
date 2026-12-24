@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../config/supabase_config.dart';
+import '../widgets/live_dashboard.dart';
 
 class PlatformConsolePage extends StatefulWidget {
   const PlatformConsolePage({super.key});
@@ -11,6 +14,8 @@ class PlatformConsolePage extends StatefulWidget {
 
 class _PlatformConsolePageState extends State<PlatformConsolePage> {
   Map<String, dynamic>? _data;
+  Map<String, dynamic>? _live;
+  Timer? _timer;
   String? _error;
   bool _busy = true;
 
@@ -18,6 +23,28 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
   void initState() {
     super.initState();
     _load();
+    unawaited(_loadLive());
+    _timer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => unawaited(_loadLive()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadLive() async {
+    try {
+      final result = await supabase.rpc('colombe_dashboard');
+      if (mounted) {
+        setState(() => _live = Map<String, dynamic>.from(result as Map));
+      }
+    } catch (_) {
+      // Les derniers chiffres lus restent affichés.
+    }
   }
 
   Future<void> _load() async {
@@ -76,7 +103,7 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Text('Comptes · ${counts['accounts'] ?? 0}'),
+                if (_live != null) LiveDashboard(data: _live!),
                 Text('Établissements · ${counts['schools'] ?? 0}'),
                 Text(
                   'Signalements en attente · ${counts['pending_reports'] ?? 0}',

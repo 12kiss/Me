@@ -2,6 +2,6 @@
   "name": "colombe-sql-validation",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node validate.mjs" },
+  "scripts": { "test": "node validate.mjs && node validate_compte.mjs" },
   "dependencies": { "@electric-sql/pglite": "0.6.3" }
 }
