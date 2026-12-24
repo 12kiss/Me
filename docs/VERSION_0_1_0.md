@@ -1,0 +1,48 @@
+# COLOMBE 0.1.0 (fabrication 15)
+
+Nouveau départ de la numérotation, demandé le 24 décembre 2026. Cette version contient tout le travail de 0.1.10 et des essais 0.2.0 et 0.2.1.
+Le numéro de fabrication (après le signe + dans `pubspec.yaml`) doit augmenter à chaque livraison. Le fichier `downloads/manifest.json` du site doit contenir ce numéro dans `build`, sinon aucune mise à jour n’est proposée.
+
+## Compte, messages et groupes
+
+### Ajouté
+
+- Mon compte : nom, nom d’utilisateur, e-mail, mot de passe, pays, appareils connectés, personnes bloquées, confidentialité, copie des données, pause et suppression.
+- Suppression : identité vérifiée, 30 jours pour annuler, puis effacement par `colombe-purge-comptes`.
+- Messages : répondre, copier, réagir, modifier pendant 15 minutes, supprimer pour tous pendant 48 heures.
+- Discussions privées : « Lu », « en ligne », « vu à », « écrit… ». Une seule discussion par paire de personnes.
+- Groupes : création, responsables, ajout, retrait, départ. On ajoute seulement des personnes avec qui l’on parle déjà.
+- Console : connectés, pays et activité des enseignants, mis à jour chaque minute.
+- COLOMBE IA : règle des devoirs, suite de la conversation, protection des mineurs.
+
+### Ordre de mise en service
+
+1. Appliquer `backend/migrations/20261224_compte_messages_groupes.sql`.
+2. Déployer `colombe-ai`, puis `colombe-purge-comptes` avec `verify_jwt = false`.
+3. Créer le secret `COLOMBE_CRON_SECRET` (32 caractères ou plus) et une tâche quotidienne qui appelle `colombe-purge-comptes` avec l’en-tête `x-colombe-cron`.
+4. Installer l’application. La version 0.1.10 continue de fonctionner avec la base mise à jour.
+
+### À savoir
+
+- Un compte effacé garde une ligne technique sans nom ni adresse, pour les bulletins et les anciens messages. Elle compte dans la limite des 1 000 comptes.
+- L’école garde le nom de l’élève dans `school_memberships.registry_name`.
+- Le dernier administrateur d’une école doit nommer un remplaçant avant de supprimer son compte.
+- Les messages ne sont pas chiffrés de bout en bout.
+
+### Reste à faire
+
+Messages vocaux et photos dans la discussion, statuts de 24 heures, rôle parent, notifications, connexion par numéro, paiements réels, traductions complètes.
+
+## Protection des élèves
+
+- Les membres d’une même école se parlent directement.
+- Une autre personne envoie une demande de 200 caractères, sans lien ni numéro. Elle est acceptée, refusée ou signalée. Un refus n’est pas annoncé.
+- Au plus 10 demandes par jour, et une seule tous les 30 jours vers la même personne.
+- Chacun peut refuser toutes les demandes d’inconnus dans Mon compte.
+- On trouve un inconnu seulement avec son nom d’utilisateur exact. La liste de tous les comptes n’est plus lisible.
+- Le « Groupe COLOMBE » sert aux annonces de la direction. Ses membres ne se voient plus entre eux.
+- Une personne bloquée ne peut plus appeler.
+
+Appliquer `backend/migrations/20261224_protection_contacts.sql` avant d’installer l’application.
+
+Limite connue : deux personnes ajoutées au même groupe par un contact commun peuvent y échanger sans demande.

@@ -78,23 +78,20 @@ class AppUpdateService {
     return AppUpdateInfo(
       currentVersion: package.version,
       latestVersion: version,
-      isUpdateAvailable: _compareVersions(version, package.version) > 0,
+      isUpdateAvailable: isNewer(manifest['build'], package.buildNumber),
       downloadUrl: downloadUrl,
       sha256: hash,
       sizeBytes: sizeBytes,
     );
   }
 
-  static int _compareVersions(String left, String right) {
-    final a = left.split('+').first.split('.').map((part) => int.tryParse(part) ?? 0).toList();
-    final b = right.split('+').first.split('.').map((part) => int.tryParse(part) ?? 0).toList();
-    final length = a.length > b.length ? a.length : b.length;
-    for (var i = 0; i < length; i++) {
-      final leftPart = i < a.length ? a[i] : 0;
-      final rightPart = i < b.length ? b[i] : 0;
-      if (leftPart != rightPart) return leftPart.compareTo(rightPart);
-    }
-    return 0;
+  /// Le nom de version peut repartir plus bas (0.1.0 après 0.1.10). Seul le numéro
+  /// de fabrication décide, car il augmente toujours. Un manifeste qui ne l'indique
+  /// pas décrit une version plus ancienne : on ne revient jamais en arrière.
+  static bool isNewer(Object? manifestBuild, String installedBuild) {
+    final available = int.tryParse(manifestBuild?.toString() ?? '');
+    final installed = int.tryParse(installedBuild);
+    return available != null && installed != null && available > installed;
   }
 
   static Future<File> downloadUpdate(
