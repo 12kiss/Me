@@ -166,7 +166,7 @@ class SpaceFigure extends StatelessWidget {
             style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
           ),
         ),
-        Text(label, textAlign: TextAlign.center),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
       ],
     ),
   );
