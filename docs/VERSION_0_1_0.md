@@ -46,3 +46,14 @@ Messages vocaux et photos dans la discussion, statuts de 24 heures, rôle parent
 Appliquer `backend/migrations/20261224_protection_contacts.sql` avant d’installer l’application.
 
 Limite connue : deux personnes ajoutées au même groupe par un contact commun peuvent y échanger sans demande.
+
+## Version 0.1.1 : photos et messages vocaux
+
+- Vocal de 5 minutes au plus, avec forme du son, vitesse ×1, ×1,5, ×2.
+- Photo réduite à 1600 points, sans lieu de prise de vue ni autre information cachée, avec légende.
+- Les fichiers sont gardés dans l’appareil de chacun. Le serveur garde une copie de passage, effacée 48 heures après l’envoi si tout le monde l’a reçue, et dans tous les cas après 30 jours. L’effacement se fait quand l’expéditeur ouvre l’application.
+- Un message supprimé pour tous retire le fichier du serveur et des appareils.
+- Un message peut être signalé à la direction.
+- Limite de 100 Mo par personne et par jour. Android 7 au minimum.
+
+Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer cette version.

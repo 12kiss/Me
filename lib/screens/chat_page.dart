@@ -5,18 +5,22 @@ import 'call_pages.dart';
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/chat_service.dart';
 import '../services/contact_service.dart';
+import '../services/media_service.dart';
 import '../services/message_cache_service.dart';
 import '../services/message_outbox_service.dart';
 import '../services/product_content_service.dart';
 import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/media_content.dart';
 import '../widgets/message_bubble.dart';
 import 'group_pages.dart';
 
@@ -84,12 +88,17 @@ class _ChatPageState extends State<ChatPage> {
   Map<String, dynamic>? _replyingTo;
   Map<String, dynamic>? _editing;
   bool _canPost = true;
+  bool _recording = false;
+  bool _hasText = false;
+  final List<OutgoingMedia> _pendingMedia = [];
+  final Set<String> _forgotten = {};
 
   String get _myId => supabase.auth.currentUser!.id;
 
   @override
   void initState() {
     super.initState();
+    _inputController.addListener(_textChanged);
     _profiles = Map<String, String>.from(widget.initialProfiles ?? {});
     _avatars = Map<String, String>.from(widget.initialAvatars ?? {});
     _statuses = Map<String, String>.from(widget.initialStatuses ?? {});
@@ -198,6 +207,11 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  void _textChanged() {
+    final hasText = _inputController.text.trim().isNotEmpty;
+    if (hasText != _hasText && mounted) setState(() => _hasText = hasText);
+  }
+
   void _onTyping(String text) {
     final now = DateTime.now();
     if (text.trim().isEmpty ||
@@ -278,6 +292,204 @@ class _ChatPageState extends State<ChatPage> {
         _inputFocus.requestFocus();
       case MessageAction.delete:
         await _confirmDelete(id);
+      case MessageAction.save:
+        await _savePhoto(message);
+      case MessageAction.report:
+        await _reportMessage(id);
+    }
+  }
+
+  Future<void> _savePhoto(Map<String, dynamic> message) async {
+    try {
+      final bytes = await MediaService.load(message);
+      await FilePicker.saveFile(
+        fileName:
+            'COLOMBE-${DateTime.now().millisecondsSinceEpoch}.${MediaService.extensionOf(MediaService.of(message)!)}',
+        bytes: bytes,
+      );
+    } catch (_) {
+      if (mounted) {
+        showMsg(context, 'Cette photo n’est plus disponible.', isError: true);
+      }
+    }
+  }
+
+  Future<void> _reportMessage(String id) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Pourquoi signaler ce message ?'),
+        children: [
+          for (final text in const [
+            'Il me met mal à l’aise',
+            'Insulte ou harcèlement',
+            'Photo choquante',
+            'Arnaque ou faux compte',
+            'Autre raison',
+          ])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, text),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(text),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (reason == null) return;
+    try {
+      await ChatService.report(id, reason);
+      if (mounted) {
+        showMsg(
+          context,
+          'Message signalé à la direction. En cas de danger, parlez-en à un adulte de confiance.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        showMsg(context, 'Signalement impossible. Réessayez.', isError: true);
+      }
+    }
+  }
+
+  Future<void> _attach() async {
+    final picker = ImagePicker();
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (picker.supportsImageSource(ImageSource.camera))
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Prendre une photo'),
+                onTap: () => Navigator.pop(context, 'camera'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choisir une photo'),
+              onTap: () => Navigator.pop(context, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file),
+              title: const Text('Envoyer un fichier'),
+              subtitle: const Text('25 Mo maximum'),
+              onTap: () => Navigator.pop(context, 'file'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'file') return _pickAndUploadAttachment();
+    try {
+      final picked = await picker.pickImage(
+        source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 2400,
+        maxHeight: 2400,
+      );
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      final caption = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(builder: (_) => PhotoPreviewPage(bytes: bytes)),
+      );
+      if (caption == null || !mounted) return;
+      final media = await preparePhoto(
+        bytes,
+        caption: caption,
+        replyTo: _replyingTo?['id']?.toString(),
+      );
+      if (mounted) _queueMedia(media);
+    } catch (_) {
+      if (mounted) {
+        showMsg(
+          context,
+          'Photo impossible à préparer. Essayez une autre photo.',
+          isError: true,
+        );
+      }
+    }
+  }
+
+  Future<String> _voicePath(String extension) async {
+    if (kIsWeb) return '';
+    final file = await MediaStore.file('enregistrement', extension);
+    await file!.parent.create(recursive: true);
+    return file.path;
+  }
+
+  void _stopRecording(String? problem) {
+    setState(() => _recording = false);
+    if (problem != null) showMsg(context, problem, isError: true);
+  }
+
+  void _queueMedia(OutgoingMedia media) {
+    setState(() {
+      _recording = false;
+      _replyingTo = null;
+      _pendingMedia.add(media);
+    });
+    _scrollToBottomIfNeeded(_visibleMessages.length);
+    unawaited(_sendMedia(media));
+  }
+
+  Future<void> _sendMedia(OutgoingMedia media) async {
+    if (mounted) setState(() => media.failed = false);
+    try {
+      final id = await MediaService.send(widget.conversationId, media);
+      if (!mounted) return;
+      final row = media.toRow(widget.conversationId, _myId)
+        ..['id'] = id
+        ..['delivery_state'] = 'sent';
+      (row['media'] as Map)['path'] =
+          '${widget.conversationId}/$_myId/${media.clientMessageId}.${media.extension}';
+      setState(() {
+        _pendingMedia.remove(media);
+        // Si le direct a déjà apporté le message, sa version est gardée.
+        _messages = _deduplicateAndSort([..._messages, row]);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => media.failed = true);
+      showMsg(context, MediaService.friendlyError(error), isError: true);
+    }
+  }
+
+  OutgoingMedia? _pendingMediaOf(Map<String, dynamic> message) =>
+      message['delivery_state'] != 'pending'
+      ? null
+      : _pendingMedia
+            .where((m) => m.clientMessageId == message['client_message_id'])
+            .firstOrNull;
+
+  void _discard(Map<String, dynamic> message) {
+    final media = _pendingMediaOf(message);
+    if (media != null) {
+      setState(() => _pendingMedia.remove(media));
+    } else {
+      unawaited(
+        _discardPendingMessage(message['client_message_id'].toString()),
+      );
+    }
+  }
+
+  void _retry(Map<String, dynamic> message) {
+    final media = _pendingMediaOf(message);
+    if (media != null && media.failed) unawaited(_sendMedia(media));
+  }
+
+  /// Un message supprimé pour tous quitte aussi cet appareil.
+  void _forgetDeleted(List<Map<String, dynamic>> rows) {
+    for (final row in rows) {
+      final id = row['id'].toString();
+      if (row['deleted_at'] != null && _forgotten.add(id)) {
+        unawaited(MediaStore.delete(id).then((_) {}, onError: (Object _) {}));
+      }
     }
   }
 
@@ -304,6 +516,7 @@ class _ChatPageState extends State<ChatPage> {
       _patch(id, {
         'body': 'Message supprimé',
         'deleted_at': DateTime.now().toUtc().toIso8601String(),
+        'media': null,
       });
     });
   }
@@ -412,6 +625,7 @@ class _ChatPageState extends State<ChatPage> {
           (rows) {
             final messages = _deduplicateAndSort(rows);
             if (!mounted) return;
+            _forgetDeleted(messages);
             setState(() {
               if (_olderMessages.isNotEmpty && messages.isNotEmpty) {
                 _olderMessages = _deduplicateAndSort([
@@ -563,6 +777,11 @@ class _ChatPageState extends State<ChatPage> {
     ..._olderMessages,
     ..._messages,
     ..._pendingMessages.map((message) => message.toMessageRow()),
+    for (final media in _pendingMedia)
+      if (!_messages.any(
+        (m) => m['client_message_id'] == media.clientMessageId,
+      ))
+        media.toRow(widget.conversationId, _myId),
   ]);
 
   Future<void> _loadOlder() async {
@@ -829,8 +1048,6 @@ class _ChatPageState extends State<ChatPage> {
           'jpeg',
           'png',
           'webp',
-          'mp4',
-          'mov',
           'mp3',
           'm4a',
           'wav',
@@ -1244,6 +1461,7 @@ class _ChatPageState extends State<ChatPage> {
                               ? Alignment.centerRight
                               : Alignment.centerLeft,
                           child: GestureDetector(
+                            onTap: m['failed'] == true ? () => _retry(m) : null,
                             onLongPress: () => _openActions(m, mine),
                             onSecondaryTap: () => _openActions(m, mine),
                             child: Container(
@@ -1330,9 +1548,8 @@ class _ChatPageState extends State<ChatPage> {
                                         time != null &&
                                         _otherReadAt != null &&
                                         !time.isAfter(_otherReadAt!),
-                                    onDiscard: () => _discardPendingMessage(
-                                      m['client_message_id'].toString(),
-                                    ),
+                                    onDiscard: () => _discard(m),
+                                    preview: _pendingMediaOf(m)?.bytes,
                                   ),
                                 ],
                               ),
@@ -1400,6 +1617,12 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ),
             )
+          else if (_recording)
+            VoiceRecorderBar(
+              path: _voicePath,
+              onDone: _queueMedia,
+              onCancel: _stopRecording,
+            )
           else
             SafeArea(
               child: Padding(
@@ -1408,10 +1631,8 @@ class _ChatPageState extends State<ChatPage> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     IconButton(
-                      tooltip: 'Joindre un fichier (25 Mo maximum)',
-                      onPressed: _uploadingAttachment
-                          ? null
-                          : _pickAndUploadAttachment,
+                      tooltip: 'Photo ou fichier',
+                      onPressed: _uploadingAttachment ? null : _attach,
                       icon: _uploadingAttachment
                           ? const SizedBox(
                               width: 20,
@@ -1463,7 +1684,14 @@ class _ChatPageState extends State<ChatPage> {
                       radius: 23,
                       backgroundColor: const Color(0xFF087F70),
                       child: IconButton(
-                        onPressed: _sending ? null : _send,
+                        tooltip: _hasText || _editing != null
+                            ? 'Envoyer'
+                            : 'Enregistrer un vocal',
+                        onPressed: _sending
+                            ? null
+                            : _hasText || _editing != null
+                            ? _send
+                            : () => setState(() => _recording = true),
                         icon: _sending
                             ? const SizedBox(
                                 width: 18,
@@ -1473,8 +1701,10 @@ class _ChatPageState extends State<ChatPage> {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Icon(
-                                Icons.send,
+                            : Icon(
+                                _hasText || _editing != null
+                                    ? Icons.send
+                                    : Icons.mic_rounded,
                                 color: Colors.white,
                                 size: 20,
                               ),

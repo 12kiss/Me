@@ -1,9 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/media_service.dart';
+import 'media_content.dart';
+
 const messageReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
-enum MessageAction { reply, copy, edit, delete }
+enum MessageAction { reply, copy, save, edit, delete, report }
 
 /// Ce que l'on peut faire sur un message. Le serveur vérifie aussi ces règles.
 Set<MessageAction> actionsFor({
@@ -19,11 +24,15 @@ Set<MessageAction> actionsFor({
   }
   final sent = DateTime.tryParse(message['created_at']?.toString() ?? '');
   final age = sent == null ? const Duration(days: 999) : now.difference(sent);
+  final media = MediaService.of(message);
   return {
     MessageAction.reply,
-    MessageAction.copy,
-    if (mine && age < const Duration(minutes: 15)) MessageAction.edit,
+    if (media == null) MessageAction.copy,
+    if (media?['kind'] == 'photo') MessageAction.save,
+    if (mine && media == null && age < const Duration(minutes: 15))
+      MessageAction.edit,
     if (mine && age < const Duration(hours: 48)) MessageAction.delete,
+    if (!mine) MessageAction.report,
   };
 }
 
@@ -41,8 +50,10 @@ Future<MessageChoice?> showMessageActions(
   const labels = {
     MessageAction.reply: (Icons.reply_rounded, 'Répondre'),
     MessageAction.copy: (Icons.copy_rounded, 'Copier'),
+    MessageAction.save: (Icons.download_rounded, 'Enregistrer la photo'),
     MessageAction.edit: (Icons.edit_outlined, 'Modifier'),
     MessageAction.delete: (Icons.delete_outline_rounded, 'Supprimer pour tous'),
+    MessageAction.report: (Icons.flag_outlined, 'Signaler'),
   };
   return showModalBottomSheet<MessageChoice>(
     context: context,
@@ -109,7 +120,9 @@ class MessageContent extends StatelessWidget {
     this.reactions = const {},
     this.read = false,
     this.onDiscard,
+    this.preview,
   });
+  final Uint8List? preview;
   final Map<String, dynamic> message;
   final bool mine;
   final String? quotedAuthor;
@@ -121,7 +134,13 @@ class MessageContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final deleted = message['deleted_at'] != null;
+    final media = MediaService.of(message);
+    final hasCaption = !const [
+      '📷 Photo',
+      '🎤 Message vocal',
+    ].contains(message['body']);
     final pending = message['delivery_state'] == 'pending';
+    final failed = message['failed'] == true;
     final time = DateTime.tryParse(message['created_at']?.toString() ?? '')
         ?.toLocal();
     final ink = mine ? const Color(0xFF102838) : Colors.white;
@@ -157,14 +176,28 @@ class MessageContent extends StatelessWidget {
               ],
             ),
           ),
-        Text(
-          deleted ? 'Message supprimé' : (message['body'] ?? '').toString(),
-          style: TextStyle(
-            fontSize: 15,
-            color: deleted ? soft : ink,
-            fontStyle: deleted ? FontStyle.italic : null,
+        if (media?['kind'] == 'photo')
+          PhotoContent(
+            key: ValueKey('photo_${message['id']}'),
+            message: message,
+            preview: preview,
+          )
+        else if (media?['kind'] == 'voice')
+          VoiceContent(
+            key: ValueKey('voice_${message['id']}'),
+            message: message,
+            mine: mine,
           ),
-        ),
+        if (media != null && hasCaption) const SizedBox(height: 6),
+        if (media == null || hasCaption)
+          Text(
+            deleted ? 'Message supprimé' : (message['body'] ?? '').toString(),
+            style: TextStyle(
+              fontSize: 15,
+              color: deleted ? soft : ink,
+              fontStyle: deleted ? FontStyle.italic : null,
+            ),
+          ),
         if (reactions.isNotEmpty && !deleted)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -205,20 +238,29 @@ class MessageContent extends StatelessWidget {
               if (mine && !deleted) ...[
                 const SizedBox(width: 4),
                 Icon(
-                  pending
+                  failed
+                      ? Icons.error_outline_rounded
+                      : pending
                       ? Icons.schedule
                       : read
                       ? Icons.done_all_rounded
                       : Icons.check_rounded,
                   size: 14,
                   color: read && !pending ? const Color(0xFF0B4FA8) : soft,
-                  semanticLabel: pending
+                  semanticLabel: failed
+                      ? 'Échec'
+                      : pending
                       ? 'En attente'
                       : read
                       ? 'Lu'
                       : 'Envoyé',
                 ),
               ],
+              if (failed)
+                Text(
+                  ' Toucher pour réessayer',
+                  style: TextStyle(fontSize: 12, color: ink),
+                ),
               if (pending && onDiscard != null)
                 IconButton(
                   tooltip: 'Supprimer le message en attente',

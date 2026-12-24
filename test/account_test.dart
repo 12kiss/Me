@@ -214,6 +214,7 @@ void main() {
     expect(at(const Duration(minutes: 1), mine: false), {
       MessageAction.reply,
       MessageAction.copy,
+      MessageAction.report,
     });
     expect(at(const Duration(minutes: 1), deleted: 'x'), isEmpty);
   });

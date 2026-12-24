@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import 'media_service.dart';
 import 'message_outbox_service.dart';
 
 class ChatService {
@@ -35,8 +36,22 @@ class ChatService {
     params: {'p_id': id, 'p_body': body},
   );
 
-  static Future<void> delete(String id) =>
-      supabase.rpc('colombe_delete_message', params: {'p_id': id});
+  /// Supprime pour tous. Le fichier joint quitte aussi le serveur et cet appareil.
+  static Future<void> delete(String id) async {
+    final path = await supabase.rpc(
+      'colombe_delete_message',
+      params: {'p_id': id},
+    );
+    if (path is String && path.isNotEmpty) {
+      await MediaService.removeRemote(path);
+    }
+    await MediaStore.delete(id);
+  }
+
+  static Future<void> report(String id, String reason) => supabase.rpc(
+    'colombe_report_message',
+    params: {'p_id': id, 'p_reason': reason},
+  );
 
   static Future<void> react(String id, String? emoji) => supabase.rpc(
     'colombe_react',

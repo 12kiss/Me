@@ -19,13 +19,15 @@ await db.exec(`
     body text not null check(char_length(body) between 1 and 5000), client_message_id uuid, created_at timestamptz not null default now());
   create unique index on public.messages(sender_id,client_message_id) where client_message_id is not null;
   create table public.conversation_reads(conversation_id uuid, user_id uuid, last_read_at timestamptz not null default now(), primary key(conversation_id,user_id));
-  create table public.conversation_attachments(id uuid primary key default gen_random_uuid(), conversation_id uuid, uploader_id uuid, object_path text);
+  create table public.conversation_attachments(id uuid primary key default gen_random_uuid(), conversation_id uuid, uploader_id uuid, object_path text unique, file_name text, content_type text, size_bytes bigint, created_at timestamptz default now());
+  create table public.learning_resources(object_path text, published boolean); grant select on public.learning_resources to authenticated;
   create table public.colombe_ai_usage(user_id uuid); create table public.learning_exercises(id uuid primary key, created_by uuid); create table public.learning_exercise_submissions(user_id uuid, exercise_id uuid);
   create table public.group_call_sessions(conversation_id uuid, call_id text, host_user_id uuid); create table public.group_call_participants(conversation_id uuid, call_id text, user_id uuid, status text);
   grant select,insert on public.group_call_sessions, public.group_call_participants, public.conversation_attachments to authenticated;
   create function private.can_invite_to_conversation(p_conversation_id uuid, p_target_user_id uuid) returns boolean language sql as 'select true'; create table public.school_events(user_id uuid);
   create function private.is_conversation_member(p uuid) returns boolean language sql stable security definer set search_path='' as
     'select exists(select 1 from public.conversation_members where conversation_id=p and user_id=auth.uid())';
+  alter table public.conversation_attachments enable row level security; create policy a on public.conversation_attachments for select to authenticated using(private.is_conversation_member(conversation_id)); create policy b on public.conversation_attachments for insert to authenticated with check(uploader_id=auth.uid());
   alter table public.conversations enable row level security; alter table public.conversation_members enable row level security;
   alter table public.messages enable row level security; alter table public.conversation_reads enable row level security; alter table public.profiles enable row level security;
   create policy a on public.conversations for select to authenticated using(private.is_conversation_member(id));
@@ -41,8 +43,9 @@ await db.exec(`
   grant select,insert,update,delete on public.messages, public.conversations, public.conversation_members, public.conversation_reads to authenticated;
   grant select, update(display_name,avatar_url,status_text,presence_status,avatar_design) on public.profiles to authenticated;
   create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-  create table storage.objects(name text, bucket_id text); alter table storage.objects enable row level security;
+  create table storage.objects(name text, bucket_id text, metadata jsonb); alter table storage.objects enable row level security;
   create function storage.foldername(name text) returns text[] language sql immutable as 'select (string_to_array(name, ''/''))[1:array_length(string_to_array(name, ''/''),1)-1]';
+  create policy "members read private COLOMBE files" on storage.objects for select to authenticated using(true); grant select on storage.objects to authenticated;
   create policy "members upload their own profile photo" on storage.objects for insert to authenticated with check (true);
   create policy "members delete their own profile photo" on storage.objects for delete to authenticated using (true);
   create or replace function public.create_direct_conversation(other_user_id uuid) returns uuid language sql as 'select null::uuid';
@@ -234,4 +237,48 @@ await admin("insert into private.account_state(user_id,state) values ($1,'active
 assert.equal((await admin('select * from private.contact_requests where requester_id=$1 or recipient_id=$1', [hal])).length, 0);
 await as(null); for (const f of ["colombe_find_people('x')", 'colombe_contact_requests()', 'colombe_can_post(null)']) await non('select public.' + f, [], /permission denied/);
 console.log('Protection des élèves : toutes les portes sont fermées');
+
+// ===== Photos et vocaux =====
+await db.exec('reset role');
+await q("insert into storage.buckets(id,allowed_mime_types) values ('colombe-files',array['image/jpeg','application/pdf']) on conflict do nothing");
+await db.exec(await readFile(new URL('../../backend/migrations/20261224_photos_vocaux.sql', import.meta.url), 'utf8'));
+const mimes = (await q("select allowed_mime_types t from storage.buckets where id='colombe-files'"))[0].t; assert.ok(mimes.includes('audio/mp4') && mimes.includes('application/pdf'));
+await as(gus); const ge = (await q('select public.create_direct_conversation($1) c', [ela]))[0].c;
+const put = (c, u, n, mime, size) => admin("insert into storage.objects values ($1,'colombe-files',$2)", [[c, u, n].join('/'), { mimetype: mime, size }]);
+await put(ge, gus, 'p.jpg', 'image/jpeg', 300000); await put(ge, gus, 'v.m4a', 'audio/mp4', 90000); await put(ge, gus, 'x.pdf', 'application/pdf', 1000); await put(ge, gus, 'gros.jpg', 'image/jpeg', 6000000); await put(ge, ela, 'e.jpg', 'image/jpeg', 10);
+const media = (c, i, n, kind, cap = '', ms = null, wave = null, u = gus) => q('select public.colombe_send_media($1,$2,$3,$4,$5,$6,$7,800,600,null) id', [c, i, [c, u, n].join('/'), kind, cap, ms, wave]).then(x => x[0].id);
+await as(ela); assert.equal((await q("select * from storage.objects where name like '%p.jpg'")).length, 0); // pas encore partagée
+await as(gus); const i1 = cid(); const ph = await media(ge, i1, 'p.jpg', 'photo', ' Au tableau '); assert.equal(await media(ge, i1, 'p.jpg', 'photo'), ph);
+const vo = await media(ge, cid(), 'v.m4a', 'voice', '', 4200, [5, 250, -3, 40]);
+r = (await q('select * from public.messages where id=$1', [ph]))[0]; assert.equal(r.body, 'Au tableau'); assert.equal(r.media.size, 300000); assert.equal(r.media.width, 800);
+r = (await q('select * from public.messages where id=$1', [vo]))[0]; assert.equal(r.body, '🎤 Message vocal'); assert.deepEqual(r.media.wave, [5, 100, 0, 40]); assert.equal(r.media.duration_ms, 4200);
+for (const [n, kind, ms, u, motif] of [['x.pdf', 'photo', null, gus, /not_allowed/], ['gros.jpg', 'photo', null, gus, /not_allowed/], ['v.m4a', 'photo', null, gus, /not_allowed/], ['p.jpg', 'voice', 3000, gus, /not_allowed/], ['rien.jpg', 'photo', null, gus, /not_found/], ['e.jpg', 'photo', null, ela, /not_found/]])
+  await assert.rejects(media(ge, cid(), n, kind, '', ms, null, u), motif);
+await put(ge, gus, 'long.m4a', 'audio/mp4', 10); await as(gus); await assert.rejects(media(ge, cid(), 'long.m4a', 'voice', '', 999999), /not_allowed/);
+// personne ne peut inventer un média ni en envoyer hors de sa discussion ou dans les annonces
+const faux = cid(); await q("insert into public.messages(conversation_id,sender_id,body,client_message_id,media) values ($1,$2,'faux',$3,'{\"kind\":\"photo\",\"path\":\"a/b/c\"}')", [ge, gus, faux]); assert.equal((await q('select media from public.messages where client_message_id=$1', [faux]))[0].media, null);
+await as(fox); await assert.rejects(media(ge, cid(), 'p.jpg', 'photo'), /authorized/); assert.equal((await q("select * from storage.objects where name like '%p.jpg'")).length, 0);
+await put(off, gus, 'a.jpg', 'image/jpeg', 10); await as(gus); await assert.rejects(media(off, cid(), 'a.jpg', 'photo'), /announcements_only/);
+// l'autre personne voit la photo, puis plus rien après la suppression
+await as(ela); assert.equal((await q("select * from storage.objects where name like '%p.jpg'")).length, 1);
+await q('select public.colombe_report_message($1,$2)', [ph, 'Photo gênante']); assert.equal((await admin("select * from public.message_reports where reason like 'Photo gênante%'")).length, 1);
+await as(gus); await non('select public.colombe_report_message($1)', [ph], /not_allowed/); await non('select public.colombe_edit_message($1,$2)', [ph, 'autre'], /edit_not_allowed/);
+assert.equal((await q('select public.colombe_delete_message($1) p', [ph]))[0].p, [ge, gus, 'p.jpg'].join('/')); assert.equal((await q('select media from public.messages where id=$1', [ph]))[0].media, null);
+await as(ela); assert.equal((await q("select * from storage.objects where name like '%p.jpg'")).length, 0); await as(fox); await non('select public.colombe_report_message($1)', [vo], /not_allowed/);
+// le fichier passe dans les appareils, puis la copie du serveur s'efface
+const clean = async () => (await q('select public.colombe_media_to_clean() p')).map(x => x.p); const vp = [ge, gus, 'v.m4a'].join('/');
+await as(ela); await q('select public.colombe_media_received($1)', [vo]); await as(fox); await q('select public.colombe_media_received($1)', [vo]); assert.equal((await admin('select * from private.media_receipts')).length, 1);
+await as(gus); assert.deepEqual(await clean(), []); await admin("update public.messages set created_at=now()-interval '49 hours' where id=$1", [vo]);
+await as(ela); assert.deepEqual(await clean(), []); await as(gus); assert.deepEqual(await clean(), [vp]);
+assert.equal((await q('select public.colombe_media_cleaned($1) n', [[vp]]))[0].n, 0); // le fichier existe encore : rien n'est annoncé
+await admin('delete from storage.objects where name=$1', [vp]); await as(ela); assert.equal((await q('select public.colombe_media_cleaned($1) n', [[vp]]))[0].n, 0);
+await as(gus); assert.equal((await q('select public.colombe_media_cleaned($1) n', [[vp]]))[0].n, 1); assert.deepEqual(await clean(), []); assert.equal((await q('select media from public.messages where id=$1', [vo]))[0].media.gone, true);
+await put(ge, gus, 'w.jpg', 'image/jpeg', 100); await as(gus); const old = await media(ge, cid(), 'w.jpg', 'photo'); await admin("update public.messages set created_at=now()-interval '3 days' where id=$1", [old]); await as(gus); assert.deepEqual(await clean(), []);
+await admin("update public.messages set created_at=now()-interval '31 days' where id=$1", [old]); await as(gus); assert.equal((await clean()).length, 1);
+// texte simple : suppression inchangée ; limite de 100 Mo par jour ; compte effacé
+await as(gus); const tx = await send(ge, 'texte'); assert.equal((await q('select public.colombe_delete_message($1) p', [tx]))[0].p, null);
+await admin("insert into public.conversation_attachments(conversation_id,uploader_id,object_path,size_bytes) values ($1,$2,'plein',104857000)", [ge, gus]); await put(ge, gus, 'q.jpg', 'image/jpeg', 5000); await as(gus); await assert.rejects(media(ge, cid(), 'q.jpg', 'photo'), /daily_limit/);
+await admin("insert into private.account_state(user_id,state) values ($1,'active') on conflict do nothing", [gus]); await admin("update private.account_state set state='deleted' where user_id=$1", [gus]); assert.equal((await admin('select * from public.messages where sender_id=$1 and media is not null', [gus])).length, 0);
+await as(null); await non("select public.colombe_send_media(null,null,null,null)", [], /permission denied/);
+console.log('Photos et vocaux : fichiers vérifiés, accès coupé après suppression');
 await db.close();

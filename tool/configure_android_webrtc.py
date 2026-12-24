@@ -34,17 +34,17 @@ if build_file is None:
 gradle = build_file.read_text(encoding="utf-8")
 gradle, replacements = re.subn(
     r"(minSdk\s*=\s*)flutter\.minSdkVersion",
-    r"\g<1>23",
+    r"\g<1>24",
     gradle,
 )
 if replacements == 0:
     gradle, replacements = re.subn(
         r"(minSdkVersion\s+)flutter\.minSdkVersion",
-        r"\g<1>23",
+        r"\g<1>24",
         gradle,
     )
-if replacements == 0 and not re.search(r"minSdk(?:Version)?\s*(?:=\s*|\s+)23\b", gradle):
-    raise SystemExit("Could not set Android minSdk to 23; inspect the Flutter Gradle template.")
+if replacements == 0 and not re.search(r"minSdk(?:Version)?\s*(?:=\s*|\s+)24\b", gradle):
+    raise SystemExit("Could not set Android minSdk to 24; inspect the Flutter Gradle template.")
 if "proguard-rules.pro" not in gradle:
     release_block = re.search(r"(?m)^(\s*)release\s*\{", gradle)
     if release_block is None:

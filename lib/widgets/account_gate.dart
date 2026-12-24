@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/account_service.dart';
+import '../services/media_service.dart';
 import '../utils/ui_helpers.dart';
 
 /// Ouvre l'application, ou l'écran d'arrêt si le compte est en pause ou en suppression.
@@ -29,7 +30,10 @@ class _AccountGateState extends State<AccountGate> {
   void initState() {
     super.initState();
     unawaited(AccountService.refresh(widget.api));
-    if (widget.trackPresence) _presence.start();
+    if (widget.trackPresence) {
+      _presence.start();
+      unawaited(MediaService.clean());
+    }
   }
 
   @override

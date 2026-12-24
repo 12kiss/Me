@@ -1,7 +1,7 @@
 name: colombe
 description: Plateforme COLOMBE de communication et d’apprentissage pour 1000 utilisateurs
 publish_to: 'none'
-version: 0.1.0+15
+version: 0.1.1+16
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -26,6 +26,10 @@ dependencies:
   pdfrx: ^3.2.0
   pdf: ^3.11.3
   flutter_webrtc: ^1.7.0
+  record: ^7.1.0
+  audioplayers: ^6.8.0
+  image_picker: ^1.2.0
+  image: ^4.13.1
 
   material_ui: ^1.12.0
 dev_dependencies:
