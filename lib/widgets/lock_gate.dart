@@ -10,7 +10,9 @@ import 'nuit.dart';
 /// Montre « COLOMBE est verrouillée » à l'ouverture et après une minute d'absence.
 class LockGate extends StatefulWidget {
   const LockGate({super.key, required this.user, required this.child});
-  final String user;
+
+  /// Rien à verrouiller tant que personne n'est connecté.
+  final String? user;
   final Widget child;
 
   @override
@@ -21,6 +23,7 @@ class _LockGateState extends State<LockGate> {
   late final AppLifecycleListener _lifecycle;
   DateTime? _hiddenAt;
   bool? _locked;
+  final _ready = ValueNotifier(false);
 
   @override
   void initState() {
@@ -40,36 +43,53 @@ class _LockGateState extends State<LockGate> {
   }
 
   Future<void> _look() async {
-    final locked = await LockService.enabled(widget.user);
-    if (mounted) setState(() => _locked = locked);
+    final user = widget.user;
+    final locked = user != null && await LockService.enabled(user);
+    if (!mounted) return;
+    _ready.value = locked;
+    setState(() => _locked = locked);
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    _ready.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => _locked == null
-      ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-      : Stack(
-          children: [
-            // L'application garde son état derrière le verrou.
-            ExcludeFocus(
-              excluding: _locked!,
-              child: ExcludeSemantics(
-                excluding: _locked!,
-                child: Offstage(offstage: _locked!, child: widget.child),
+  Widget build(BuildContext context) {
+    final hidden = widget.user != null && _locked != false;
+    return Stack(
+      children: [
+        // L'application garde son état derrière le verrou, pages ouvertes comprises.
+        ExcludeFocus(
+          excluding: hidden,
+          child: ExcludeSemantics(
+            excluding: hidden,
+            child: Offstage(offstage: hidden, child: widget.child),
+          ),
+        ),
+        if (hidden)
+          // Son propre navigateur : le champ du code a besoin d'une page.
+          Navigator(
+            onGenerateRoute: (_) => MaterialPageRoute(
+              builder: (_) => ValueListenableBuilder(
+                valueListenable: _ready,
+                builder: (_, ready, __) => ready
+                    ? LockScreen(
+                        user: widget.user!,
+                        onOpen: () => setState(() => _locked = false),
+                      )
+                    : const Scaffold(
+                        body: Center(child: CircularProgressIndicator()),
+                      ),
               ),
             ),
-            if (_locked!)
-              LockScreen(
-                user: widget.user,
-                onOpen: () => setState(() => _locked = false),
-              ),
-          ],
-        );
+          ),
+      ],
+    );
+  }
 }
 
 class LockScreen extends StatefulWidget {

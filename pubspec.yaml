@@ -1,7 +1,7 @@
 name: colombe
 description: Plateforme COLOMBE de communication et d’apprentissage pour 1000 utilisateurs
 publish_to: 'none'
-version: 0.3.0+22
+version: 0.3.1+23
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -25,6 +25,7 @@ dependencies:
   url_launcher: ^6.3.3
   pdfrx: ^3.2.0
   pdf: ^3.11.3
+  barcode: ^2.2.8
   flutter_webrtc: ^1.7.0
   record: ^7.1.0
   audioplayers: ^6.8.0
@@ -47,6 +48,22 @@ flutter:
   uses-material-design: true
   assets:
     - assets/colombe_icon.png
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-400.ttf
+        - asset: assets/fonts/PlusJakartaSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-700.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-800.ttf
+          weight: 800
+    - family: Sora
+      fonts:
+        - asset: assets/fonts/Sora-700.ttf
+          weight: 700
+        - asset: assets/fonts/Sora-800.ttf
+          weight: 800
 
 flutter_launcher_icons:
   android: true

@@ -92,25 +92,25 @@ class ContactProfilePage extends StatelessWidget {
             height: 104,
             children: [
               GlowTile(
-                icon: Icons.chat_bubble_rounded,
+                icon: Icons.chat_bubble_outline_rounded,
                 color: Nuit.cyan,
                 title: 'Message',
                 onTap: () => Navigator.pop(context),
               ),
               GlowTile(
-                icon: Icons.call_rounded,
+                icon: Icons.call_outlined,
                 color: Nuit.rose,
                 title: 'Appel audio',
                 onTap: () => back(onAudio),
               ),
               GlowTile(
-                icon: Icons.videocam_rounded,
+                icon: Icons.videocam_outlined,
                 color: Nuit.vert,
                 title: 'Appel vidéo',
                 onTap: () => back(onVideo),
               ),
               GlowTile(
-                icon: Icons.track_changes_rounded,
+                icon: Icons.adjust_rounded,
                 color: Nuit.orange,
                 title: 'Statuts',
                 onTap: () => _statuses(context),

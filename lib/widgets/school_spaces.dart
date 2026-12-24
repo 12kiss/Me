@@ -784,7 +784,7 @@ class StudentSheet extends StatelessWidget {
     return Column(
       children: [
         GlowRow(
-          icon: Icons.fact_check_rounded,
+          icon: Icons.check_box_outlined,
           color: Nuit.vert,
           title: 'Présence',
           subtitle: attendance.isEmpty
@@ -793,7 +793,7 @@ class StudentSheet extends StatelessWidget {
           onTap: onAttendance,
         ),
         GlowRow(
-          icon: Icons.assignment_rounded,
+          icon: Icons.description_outlined,
           color: Nuit.orange,
           title: 'Devoirs',
           subtitle: '${submissions.length} rendu(s) · $late en retard',
@@ -814,7 +814,7 @@ class StudentSheet extends StatelessWidget {
             subtitle: '$absences absence(s). Les parents reliés sont prévenus.',
           ),
         const GlowRow(
-          icon: Icons.lock_rounded,
+          icon: Icons.lock_outline_rounded,
           color: Nuit.violet,
           title: 'Vie privée',
           subtitle: 'Les messages personnels restent privés',

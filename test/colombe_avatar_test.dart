@@ -16,7 +16,15 @@ void main() {
           home: Scaffold(body: ColombeAvatar(name: 'Amina', design: 2)),
         ),
       );
-      expect(find.byIcon(Icons.wb_sunny), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is CustomPaint &&
+              w.painter is PortraitPainter &&
+              (w.painter! as PortraitPainter).design == avatarDesigns[2],
+        ),
+        findsOneWidget,
+      );
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(body: ColombeAvatar(name: 'Amina', design: 99)),

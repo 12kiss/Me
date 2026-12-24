@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/supabase_config.dart';
+import '../widgets/nuit.dart';
+import '../widgets/qr_code.dart';
 
 class SecurityPage extends StatefulWidget {
   const SecurityPage({super.key, this.onComplete});
@@ -42,7 +44,20 @@ class _SecurityPageState extends State<SecurityPage> {
       _error = null;
     });
     try {
-      final result = await supabase.auth.mfa.enroll(issuer: 'COLOMBE');
+      // Un premier essai pas terminé reste enregistré et bloque le suivant.
+      final user = (await supabase.auth.getUser()).user;
+      for (final factor in user?.factors ?? const <Factor>[]) {
+        if (factor.factorType != FactorType.totp) continue;
+        if (factor.status == FactorStatus.verified) {
+          if (mounted) setState(() => _factor = factor.id);
+          return;
+        }
+        await supabase.auth.mfa.unenroll(factor.id);
+      }
+      final result = await supabase.auth.mfa.enroll(
+        issuer: 'COLOMBE',
+        friendlyName: 'COLOMBE ${DateTime.now().millisecondsSinceEpoch}',
+      );
       if (mounted) {
         setState(() {
           _factor = result.id;
@@ -54,7 +69,7 @@ class _SecurityPageState extends State<SecurityPage> {
       if (mounted) {
         setState(
           () => _error =
-              'Activation impossible. Vérifiez la configuration Supabase.',
+              'Activation impossible. Vérifie ta connexion, puis réessaie.',
         );
       }
     } finally {
@@ -118,7 +133,7 @@ class _SecurityPageState extends State<SecurityPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Sécurité du compte')),
+    appBar: AppBar(title: const GlowTitle('Sécurité')),
     body: Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -128,23 +143,28 @@ class _SecurityPageState extends State<SecurityPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'La double authentification protège les actions administratives.',
+                'La direction d’une école protège les données des élèves. Il faut donc un deuxième code pour y entrer.',
               ),
               const SizedBox(height: 16),
               if (_factor == null)
                 FilledButton(
                   onPressed: _busy ? null : _enroll,
-                  child: const Text(
-                    'Configurer une application d’authentification',
-                  ),
+                  child: const Text('Activer la double vérification'),
                 ),
               if (_secret != null) ...[
                 const Text(
-                  '1. Installez Google Authenticator ou une application semblable.\n'
-                  '2. Ajoutez COLOMBE avec le bouton, ou copiez la clé et choisissez « Saisir une clé ».\n'
-                  '3. Écrivez ici les six chiffres affichés.',
+                  '1. Installe Google Authenticator sur ton téléphone.\n'
+                  '2. Dans Google Authenticator, touche + puis « Scanner un code QR ».\n'
+                  '3. Scanne ce carré.\n'
+                  '4. Écris en bas les 6 chiffres affichés.',
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
+                if (_link != null) Center(child: QrCode(data: _link!)),
+                const SizedBox(height: 14),
+                const Text(
+                  'Tu es déjà sur ton téléphone ? Utilise un bouton :',
+                ),
+                const SizedBox(height: 8),
                 SelectableText(
                   _secret!,
                   style: const TextStyle(
@@ -171,7 +191,7 @@ class _SecurityPageState extends State<SecurityPage> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Ne montrez cette clé à personne. Sans l’application d’authentification, vous ne pourrez plus entrer dans ce compte : gardez la clé en lieu sûr.',
+                  'Ne montre ce carré et cette clé à personne. Garde la clé en lieu sûr : sans elle et sans ton téléphone, tu ne pourras plus entrer dans ton compte.',
                 ),
                 const SizedBox(height: 12),
               ],
@@ -183,12 +203,20 @@ class _SecurityPageState extends State<SecurityPage> {
                     labelText: 'Code à six chiffres',
                   ),
                 ),
+                const SizedBox(height: 12),
                 FilledButton(
                   onPressed: _busy ? null : _verify,
                   child: const Text('Vérifier le code'),
                 ),
               ],
-              if (_error != null) Text(_error!),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: Color(0xFFFF8A93)),
+                  ),
+                ),
               if (widget.onComplete != null)
                 TextButton(
                   onPressed: () => supabase.auth.signOut(),

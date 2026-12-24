@@ -44,7 +44,9 @@
   <title>COLOMBE</title>
   <link rel="manifest" href="manifest.json">
 </head>
-<body>
+<body style="margin:0;background:#080b22">
+  <div id="attente" style="position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;color:#f2f5ff;font:700 26px system-ui,sans-serif;letter-spacing:5px;background:radial-gradient(circle at 90% 0,#7c3aed66,transparent 50%),radial-gradient(circle at 0 60%,#0891b255,transparent 50%),#080b22"><span style="font-size:64px;letter-spacing:0">🕊️</span>COLOMBE<small style="font:400 14px system-ui,sans-serif;letter-spacing:0">Ouverture…</small></div>
+  <script>addEventListener('flutter-first-frame', () => document.getElementById('attente')?.remove());</script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
@@ -53,6 +55,38 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // Le navigateur garde les fichiers 10 minutes. On demande d'abord la vraie
+    // version au site, et on retélécharge l'application seulement si elle a changé.
+    (async () => {
+      const start = () => {
+        const script = document.createElement('script');
+        script.src = 'flutter_bootstrap.js';
+        document.body.append(script);
+      };
+      try {
+        const limit = new Promise((_, stop) => setTimeout(stop, 6000));
+        const info = await Promise.race([
+          fetch('version.json', { cache: 'no-store' }).then((r) => r.json()),
+          limit,
+        ]);
+        const version = info.version + '+' + info.build_number;
+        if (localStorage.getItem('colombe_version') !== version) {
+          await Promise.race([
+            Promise.all(
+              ['flutter_bootstrap.js', 'main.dart.js', 'assets/FontManifest.json', 'assets/AssetManifest.bin.json'].map(
+                (file) => fetch(file, { cache: 'reload' }).then((r) => r.blob()),
+              ),
+            ),
+            new Promise((_, stop) => setTimeout(stop, 60000)),
+          ]);
+          localStorage.setItem('colombe_version', version);
+        }
+      } catch (_) {
+        // Hors connexion : on ouvre la copie du navigateur.
+      }
+      start();
+    })();
+  </script>
 </body>
 </html>

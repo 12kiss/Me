@@ -242,6 +242,9 @@ class SchoolWorkspacePage extends StatefulWidget {
 class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
   bool _loading = true;
   bool _platform = false;
+
+  /// Avec une seule école, on entre directement dedans.
+  bool _browse = false;
   String? _error;
   String? _school;
   String _country = '';
@@ -536,6 +539,20 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
     final active = _memberships
         .where((m) => m['school_id'] == _school)
         .firstOrNull;
+    final only = _memberships.length == 1 ? _memberships.first : null;
+    if (!_loading &&
+        _error == null &&
+        !_platform &&
+        !_browse &&
+        only != null &&
+        only['role'] != 'admin') {
+      return SchoolConsolePage(
+        school: only['school_id'].toString(),
+        role: only['role'].toString(),
+        name: _label(schoolsById[only['school_id']] ?? only),
+        onSchools: () => setState(() => _browse = true),
+      );
+    }
     final matches = _schools.where(
       (s) =>
           (_country.isEmpty || s['country_code'] == _country) &&
@@ -561,7 +578,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                 if (_memberships.isEmpty && _children.isEmpty && !_platform)
                   NoSchoolCard(onJoin: _openDirectory),
                 GlowRow(
-                  icon: Icons.school_rounded,
+                  icon: Icons.school_outlined,
                   color: Nuit.orange,
                   title: 'Choisir un pays et une école',
                   subtitle: 'Maternelle, primaire, secondaire, université',
@@ -921,7 +938,7 @@ class _SchoolShortcutState extends State<SchoolShortcut> {
         return SpacePage(
           title: title,
           child: GlowRow(
-            icon: Icons.school_rounded,
+            icon: Icons.school_outlined,
             color: Nuit.orange,
             title: mine.$2,
             subtitle: role == 'parent'
@@ -948,9 +965,13 @@ class SchoolConsolePage extends StatefulWidget {
     required this.role,
     required this.name,
     this.view,
+    this.onSchools,
   });
   final String school, role, name;
   final SchoolView? view;
+
+  /// Retour à la liste des écoles, quand cet espace remplace l'onglet École.
+  final VoidCallback? onSchools;
   @override
   State<SchoolConsolePage> createState() => _SchoolConsolePageState();
 }
@@ -2013,7 +2034,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                 onTap: _teachers,
               ),
               GlowTile(
-                icon: Icons.groups_rounded,
+                icon: Icons.groups_outlined,
                 color: Nuit.cyan,
                 title: 'Personnel',
                 subtitle: 'Rôles et accès',
@@ -2051,7 +2072,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               ),
             ],
             GlowTile(
-              icon: Icons.assignment_rounded,
+              icon: Icons.description_outlined,
               color: Nuit.rose,
               title: 'Devoirs',
               onTap: () => _show('Devoirs', _homework()),
@@ -2064,26 +2085,26 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               onTap: _toGrade,
             ),
             GlowTile(
-              icon: Icons.fact_check_rounded,
+              icon: Icons.check_box_outlined,
               color: Nuit.vert,
               title: 'Faire l’appel',
               onTap: _attendance,
             ),
             GlowTile(
-              icon: Icons.videocam_rounded,
+              icon: Icons.videocam_outlined,
               color: Nuit.rouge,
               title: 'Cours',
               onTap: () => _show('Cours en ligne', _courses()),
             ),
             GlowTile(
-              icon: Icons.description_rounded,
+              icon: Icons.article_outlined,
               color: Nuit.bleu,
               title: 'Bulletins',
               onTap: () =>
                   _show('Bulletins', _reports(rows('school_report_cards'))),
             ),
             GlowTile(
-              icon: Icons.forum_rounded,
+              icon: Icons.chat_bubble_outline_rounded,
               color: Nuit.cyan,
               title: 'Groupes de classe',
               onTap: () => _openList(
@@ -2101,21 +2122,21 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   }
 
   static IconData _sectionIcon(String title) => switch (title) {
-    'Notifications' => Icons.notifications_rounded,
+    'Notifications' => Icons.notifications_none_rounded,
     'Suivi par élève' => Icons.child_care_rounded,
     'Suivi par professeur' => Icons.co_present_rounded,
     'Copies à corriger' => Icons.rate_review_rounded,
-    'Discussion de classe' || 'Ma classe' => Icons.forum_rounded,
-    'Cours, devoirs et annonces' || 'Devoirs' => Icons.assignment_rounded,
+    'Discussion de classe' || 'Ma classe' => Icons.chat_bubble_outline_rounded,
+    'Cours, devoirs et annonces' || 'Devoirs' => Icons.description_outlined,
     'Remises' => Icons.upload_file_rounded,
-    'Bulletins' || 'Bulletin' => Icons.description_rounded,
-    'Présences' => Icons.fact_check_rounded,
+    'Bulletins' || 'Bulletin' => Icons.article_outlined,
+    'Présences' => Icons.check_box_outlined,
     'Frais scolaires' || 'Paiements' => Icons.payments_rounded,
     'Demandes' || 'Parents à valider' => Icons.pending_actions_rounded,
     'Années' || 'Périodes' => Icons.calendar_month_rounded,
     'Classes' || 'Inscriptions en classe' => Icons.class_rounded,
     'Matières' || 'Mes cours' => Icons.menu_book_rounded,
-    _ => Icons.groups_rounded,
+    _ => Icons.groups_outlined,
   };
 
   Widget _studentOverview() {
@@ -2160,11 +2181,6 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          widget.name,
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 16),
         const Text(
           '🎒 Espace élève',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
@@ -2179,21 +2195,21 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               onTap: () => _show('Mon tableau de bord', _dashboard()),
             ),
             GlowTile(
-              icon: Icons.assignment_rounded,
+              icon: Icons.description_outlined,
               color: Nuit.orange,
               title: 'Devoirs',
               subtitle: '${assignments.length} à rendre',
               onTap: () => _show('Mes devoirs', _homework()),
             ),
             GlowTile(
-              icon: Icons.videocam_rounded,
+              icon: Icons.videocam_outlined,
               color: Nuit.rose,
               title: 'Cours en ligne',
               subtitle: '${upcoming.length} à venir',
               onTap: () => _show('Cours en ligne', _courses()),
             ),
             GlowTile(
-              icon: Icons.fact_check_rounded,
+              icon: Icons.check_box_outlined,
               color: Nuit.vert,
               title: 'Présences',
               onTap: () => _show(
@@ -2205,14 +2221,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               ),
             ),
             GlowTile(
-              icon: Icons.description_rounded,
+              icon: Icons.article_outlined,
               color: Nuit.bleu,
               title: 'Bulletin',
               onTap: () =>
                   _show('Bulletin', _reports(_own('school_report_cards'))),
             ),
             GlowTile(
-              icon: Icons.forum_rounded,
+              icon: Icons.chat_bubble_outline_rounded,
               color: Nuit.cyan,
               title: 'Ma classe',
               onTap: () => _openList(
@@ -2223,7 +2239,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               ),
             ),
             GlowTile(
-              icon: Icons.smart_toy_rounded,
+              icon: Icons.smart_toy_outlined,
               color: Nuit.violet,
               title: 'Assistant IA',
               onTap: () => Navigator.push(
@@ -2301,8 +2317,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
 
   Widget _console() => Scaffold(
     appBar: AppBar(
-      title: Text(widget.name),
+      title: GlowTitle(widget.name),
       actions: [
+        if (widget.onSchools != null)
+          IconButton(
+            tooltip: 'Autres écoles',
+            onPressed: widget.onSchools,
+            icon: const Icon(Icons.swap_horiz_rounded),
+          ),
         const NoticeBell(),
         IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
       ],

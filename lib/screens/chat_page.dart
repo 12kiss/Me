@@ -1336,7 +1336,7 @@ class _ChatPageState extends State<ChatPage> {
           if (!widget.isGroup && widget.counterpartId != null)
             RoundAction(
               tooltip: 'Appel vidéo',
-              icon: Icons.videocam_rounded,
+              icon: Icons.videocam_outlined,
               color: Nuit.violet,
               size: 40,
               onPressed: () => _call(audio: false),
@@ -1345,7 +1345,7 @@ class _ChatPageState extends State<ChatPage> {
           if (!widget.isGroup && widget.counterpartId != null)
             RoundAction(
               tooltip: 'Appel audio',
-              icon: Icons.call_rounded,
+              icon: Icons.call_outlined,
               color: Nuit.vert,
               size: 40,
               onPressed: () => _call(audio: true),
@@ -1673,6 +1673,19 @@ class _ChatPageState extends State<ChatPage> {
                                     ),
                                   ),
                                 ),
+                                if (mine)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: 7,
+                                      bottom: 3,
+                                    ),
+                                    child: ColombeAvatar(
+                                      name: senderName,
+                                      radius: 16,
+                                      photoUrl: senderAvatar,
+                                      design: _avatarDesigns[senderId],
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -1787,20 +1800,23 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    if (!_hasText && _editing == null) ...[
+                      RoundAction(
+                        tooltip: 'Enregistrer un vocal',
+                        icon: Icons.mic_none_rounded,
+                        color: Nuit.orange,
+                        onPressed: _sending
+                            ? null
+                            : () => setState(() => _recording = true),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     RoundAction(
-                      tooltip: _hasText || _editing != null
-                          ? 'Envoyer'
-                          : 'Enregistrer un vocal',
-                      icon: _hasText || _editing != null
-                          ? Icons.send_rounded
-                          : Icons.mic_rounded,
-                      color: _hasText || _editing != null
-                          ? Nuit.cyan
-                          : Nuit.orange,
+                      tooltip: 'Envoyer',
+                      icon: Icons.send_outlined,
+                      color: Nuit.cyan,
                       busy: _sending,
-                      onPressed: _hasText || _editing != null
-                          ? _send
-                          : () => setState(() => _recording = true),
+                      onPressed: _send,
                     ),
                   ],
                 ),

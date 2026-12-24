@@ -152,7 +152,8 @@ class _LoginPageState extends State<LoginPage> {
                     appName,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 34,
+                      fontFamily: 'Sora',
+                      fontSize: 32,
                       letterSpacing: 6,
                       fontWeight: FontWeight.w800,
                     ),
@@ -299,6 +300,50 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'ou continuer avec',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Nuit.soft),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (name, letter, color) in const [
+                        ('Google', 'G', Color(0xFF4285F4)),
+                        ('Microsoft', 'M', Color(0xFF0F6CBD)),
+                        ('Apple', 'A', Colors.black),
+                        ('Facebook', 'f', Color(0xFF1877F2)),
+                      ])
+                        ActionChip(
+                          backgroundColor: Colors.white,
+                          avatar: CircleAvatar(
+                            backgroundColor: color,
+                            child: Text(
+                              letter,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          label: Text(
+                            '$name · bientôt',
+                            style: const TextStyle(
+                              color: Nuit.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          onPressed: () => showMsg(
+                            context,
+                            '$name arrive bientôt. Utilise ton adresse e-mail.',
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   TextButton(

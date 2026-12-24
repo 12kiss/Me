@@ -77,7 +77,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     }
     if (message.contains('colombe-ai') ||
         message.contains('FunctionException')) {
-      return 'Le service IA n’est pas encore configuré. L’équipe doit déployer la fonction sécurisée et ajouter la clé du fournisseur dans les secrets Supabase.';
+      return 'L’assistant ne répond pas pour le moment. Réessaie plus tard.';
     }
     return 'Je n’ai pas pu joindre l’assistant. Vérifiez votre connexion puis réessayez.';
   }

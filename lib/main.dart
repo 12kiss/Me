@@ -79,6 +79,11 @@ class _ColombeAppState extends State<ColombeApp> {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
         theme: colombeTheme,
+        builder: (context, child) => LockGate(
+          key: ValueKey(supabase.auth.currentUser?.id),
+          user: supabase.auth.currentUser?.id,
+          child: child!,
+        ),
         home: supabase.auth.currentSession == null
             ? const LoginPage()
             : _recovering

@@ -225,7 +225,7 @@ class _StatusPageState extends State<StatusPage> {
               Row(
                 children: [
                   _add(
-                    Icons.photo_camera_rounded,
+                    Icons.photo_camera_outlined,
                     Nuit.rose,
                     'Photo',
                     _publishPhoto,
@@ -237,7 +237,7 @@ class _StatusPageState extends State<StatusPage> {
                     _publishMusic,
                   ),
                   _add(
-                    Icons.mic_rounded,
+                    Icons.mic_none_rounded,
                     Nuit.vert,
                     'Voix',
                     () => setState(() => _recording = true),
@@ -274,7 +274,7 @@ class _StatusPageState extends State<StatusPage> {
                     ),
                     const SizedBox(width: 10),
                     RoundAction(
-                      icon: Icons.send_rounded,
+                      icon: Icons.send_outlined,
                       color: Nuit.cyan,
                       tooltip: 'Publier',
                       busy: _sending,
@@ -607,7 +607,7 @@ class _StatusViewerPageState extends State<StatusViewerPage>
               GlowIcon(
                 item.kind == 'music'
                     ? Icons.music_note_rounded
-                    : Icons.mic_rounded,
+                    : Icons.mic_none_rounded,
                 color: item.kind == 'music' ? Nuit.orange : Nuit.vert,
                 size: 108,
               ),

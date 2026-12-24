@@ -27,6 +27,7 @@ class _ChatSummary {
   final String? lastBody;
   final DateTime? lastAt;
   final bool hasUnread;
+  final int unread;
   final String? profileId;
   final String? avatarUrl;
   final String? statusText;
@@ -39,6 +40,7 @@ class _ChatSummary {
     this.lastBody,
     this.lastAt,
     this.hasUnread = false,
+    this.unread = 0,
     this.profileId,
     this.avatarUrl,
     this.statusText,
@@ -63,6 +65,7 @@ class _HomePageState extends State<HomePage> {
   String _search = '';
   int _filter = 0;
   bool _greeting = true;
+  List<String> _today = const [];
   _ChatSummary? _selectedChat;
   final Set<String> _favorites = {};
   String? _loadError;
@@ -82,6 +85,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadChats();
+    unawaited(_loadToday());
     unawaited(_loadFavorites());
     _subscribeRealtime();
   }
@@ -230,10 +234,23 @@ class _HomePageState extends State<HomePage> {
         final lastBody = last?['body']?.toString();
 
         bool hasUnread = false;
+        var unread = 0;
         if (last != null && lastSender != _myId && lastAt != null) {
           final lastRead = await ReadStatusService.getLastRead(_myId, cid);
           if (lastRead == null || lastAt.toUtc().isAfter(lastRead)) {
             hasUnread = true;
+            try {
+              final query = supabase
+                  .from('messages')
+                  .count(CountOption.exact)
+                  .eq('conversation_id', cid)
+                  .neq('sender_id', _myId);
+              unread = await (lastRead == null
+                  ? query
+                  : query.gt('created_at', lastRead.toIso8601String()));
+            } catch (_) {
+              unread = 1;
+            }
           }
         }
 
@@ -249,6 +266,7 @@ class _HomePageState extends State<HomePage> {
               lastBody: lastBody,
               lastAt: lastAt,
               hasUnread: hasUnread,
+              unread: unread,
             ),
           );
         } else {
@@ -265,6 +283,7 @@ class _HomePageState extends State<HomePage> {
               lastBody: lastBody,
               lastAt: lastAt,
               hasUnread: hasUnread,
+              unread: unread,
               profileId: otherMemberIdByConv[cid],
               avatarUrl: avatarMap[otherMemberIdByConv[cid]],
               statusText: statusMap[otherMemberIdByConv[cid]],
@@ -309,6 +328,57 @@ class _HomePageState extends State<HomePage> {
               'Impossible de charger les discussions. Vérifiez la connexion.';
         });
       }
+    }
+  }
+
+  /// Les cours du jour et les devoirs des 7 prochains jours.
+  Future<void> _loadToday() async {
+    if (widget.section != HomeSection.messages) return;
+    try {
+      final now = DateTime.now();
+      final midnight = DateTime(now.year, now.month, now.day + 1);
+      final found = await Future.wait([
+        supabase
+            .from('school_items')
+            .select('title, starts_at')
+            .eq('published', true)
+            .eq('kind', 'timetable')
+            .gte('starts_at', now.toUtc().toIso8601String())
+            .lt('starts_at', midnight.toUtc().toIso8601String())
+            .order('starts_at', ascending: true)
+            .limit(3),
+        supabase
+            .from('school_items')
+            .select('title, due_at')
+            .eq('published', true)
+            .eq('kind', 'assignment')
+            .gte('due_at', now.toUtc().toIso8601String())
+            .lt(
+              'due_at',
+              now.add(const Duration(days: 7)).toUtc().toIso8601String(),
+            )
+            .order('due_at', ascending: true)
+            .limit(3),
+      ]);
+      String hour(Object? value) {
+        final time = DateTime.parse(value.toString()).toLocal();
+        final minutes = time.minute == 0
+            ? ''
+            : ' ${time.minute.toString().padLeft(2, '0')}';
+        return '${time.hour} h$minutes';
+      }
+
+      if (!mounted) return;
+      setState(
+        () => _today = [
+          if (found[0].isNotEmpty)
+            '📅 ${found[0].map((r) => '${r['title']} à ${hour(r['starts_at'])}').join(' · ')}',
+          if (found[1].isNotEmpty)
+            '📝 À rendre : ${found[1].map((r) => r['title']).join(', ')}',
+        ],
+      );
+    } catch (_) {
+      // Sans école, la carte montre seulement les messages.
     }
   }
 
@@ -520,9 +590,12 @@ class _HomePageState extends State<HomePage> {
                   gradient: Nuit.mine,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  'Nouveau',
-                  style: TextStyle(
+                child: Text(
+                  chat.unread > 99
+                      ? '99+'
+                      : '${chat.unread < 1 ? 1 : chat.unread}',
+                  semanticsLabel: '${chat.unread} non lus',
+                  style: const TextStyle(
                     color: Nuit.ink,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -566,9 +639,11 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 4),
           Text(
             unread == 0
-                ? 'Tu as tout lu. Belle journée à toi.'
+                ? 'Belle journée à toi. Tu as tout lu.'
                 : '💬 $unread discussion${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}',
           ),
+          for (final line in _today)
+            Padding(padding: const EdgeInsets.only(top: 3), child: Text(line)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -600,7 +675,7 @@ class _HomePageState extends State<HomePage> {
           children: [
             ListTile(
               leading: const GlowIcon(
-                Icons.chat_bubble_rounded,
+                Icons.chat_bubble_outline_rounded,
                 color: Nuit.vert,
                 size: 40,
               ),
@@ -773,6 +848,7 @@ class _HomePageState extends State<HomePage> {
       ),
       body: Column(
         children: [
+          if (_greeting && !groups) _greetingCard(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: TextField(
@@ -814,8 +890,6 @@ class _HomePageState extends State<HomePage> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 84),
                       children: [
-                        if (_greeting && !groups && _loadError == null)
-                          _greetingCard(),
                         if (_loadError != null)
                           ListTile(
                             leading: const Icon(Icons.cloud_off_outlined),
@@ -846,7 +920,7 @@ class _HomePageState extends State<HomePage> {
                             child: Column(
                               children: [
                                 const GlowIcon(
-                                  Icons.forum_rounded,
+                                  Icons.chat_bubble_outline_rounded,
                                   color: Nuit.violet,
                                   size: 68,
                                 ),
