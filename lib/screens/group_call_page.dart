@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/ring_service.dart';
 
 class GroupCallSessionPage extends StatefulWidget {
   final String conversationId;
@@ -218,6 +219,13 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
   }
 
   Future<void> _sendInvite(String targetId, Map<String, dynamic> invite) async {
+    await RingService.ring(
+      conversation: widget.conversationId,
+      callId: widget.callId,
+      target: targetId,
+      offer: Map<String, dynamic>.from(invite['offer'] as Map),
+      group: true,
+    );
     final channel = supabase.channel(
       'colombe-invite-${widget.conversationId}-$targetId',
       opts: const RealtimeChannelConfig(private: true),
@@ -443,6 +451,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
     _exitNotified = true;
     try {
       if (widget.outgoing) {
+        unawaited(RingService.done(widget.callId));
         await _sendSignal({'type': 'end', 'call_id': widget.callId});
       } else {
         final hostId =

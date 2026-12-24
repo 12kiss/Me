@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../utils/ui_helpers.dart';
+import '../services/ring_service.dart';
 import 'group_call_page.dart';
 
 class CallContact {
@@ -451,8 +452,9 @@ class _CallSessionPageState extends State<CallSessionPage> {
       'offer': {'type': localOffer!.type, 'sdp': localOffer.sdp},
     });
     unawaited(
-      Future<void>.delayed(const Duration(seconds: 90), () {
+      Future<void>.delayed(const Duration(seconds: 70), () {
         if (mounted && !_connected && !_ended) {
+          unawaited(RingService.done(widget.callId));
           setState(
             () => _status = 'Aucune réponse. Vous pouvez terminer l’appel.',
           );
@@ -464,6 +466,12 @@ class _CallSessionPageState extends State<CallSessionPage> {
   Future<void> _sendInvite(Map<String, dynamic> invite) async {
     final target = widget.targetUserId;
     if (target == null) throw StateError('Destinataire de l’appel manquant.');
+    await RingService.ring(
+      conversation: widget.conversationId,
+      callId: widget.callId,
+      target: target,
+      offer: Map<String, dynamic>.from(invite['offer'] as Map),
+    );
     final channel = supabase.channel(
       'colombe-invite-${widget.conversationId}-$target',
       opts: const RealtimeChannelConfig(private: true),
@@ -685,6 +693,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
   }
 
   Future<void> _notifyHangup() async {
+    if (widget.outgoing) unawaited(RingService.done(widget.callId));
     if (!_ended && !_hangupNotified) {
       _hangupNotified = true;
       try {

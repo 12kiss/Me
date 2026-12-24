@@ -58,6 +58,18 @@ void main() {
     expect(noticesToShow(feed(), shown), isEmpty);
   });
 
+  test('seuls les appels encore valables sonnent', () {
+    final calls = callsOf({
+      'calls': [
+        {'id': 'aaaaaaaa', 'title': 'Paul', 'group': false, 'left': 42},
+        {'id': 'bbbbbbbb', 'title': 'Trop tard', 'group': false, 'left': 0},
+      ],
+    });
+    expect(calls.single.title, 'Paul');
+    expect(calls.single.left, const Duration(seconds: 42));
+    expect(callsOf(const {}), isEmpty);
+  });
+
   test('les numéros sont stables, positifs et différents', () {
     expect(noticeId('chat:c1'), noticeId('chat:c1'));
     final ids = {for (var i = 0; i < 2000; i++) noticeId('notice:$i')};

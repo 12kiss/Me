@@ -14,6 +14,7 @@ import 'profile_page.dart';
 import 'school_workspace_page.dart';
 import '../services/language_service.dart';
 import '../services/notice_service.dart';
+import '../services/ring_service.dart';
 import '../services/theme_service.dart';
 import '../widgets/colombe_brand.dart';
 
@@ -99,6 +100,7 @@ class FeatureHubPage extends StatefulWidget {
 class _FeatureHubPageState extends State<FeatureHubPage> {
   final List<RealtimeChannel> _callInvitations = [];
   final Set<String> _handledCalls = {};
+  late final AppLifecycleListener _lifecycle;
   bool _showingCallInvite = false;
   bool _canManageLearning = false;
 
@@ -109,14 +111,31 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     _visited.add(_section);
     unawaited(_listenForCallInvitations());
     unawaited(_loadLearningRole());
+    unawaited(_checkCalls());
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_checkCalls()));
     NoticeService.opened.addListener(_openNotice);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openNotice());
+  }
+
+  /// Un appel arrivé pendant que l'application était fermée.
+  Future<void> _checkCalls() async {
+    try {
+      for (final call in await RingService.incoming()) {
+        if (mounted) _onCallInvitation(call);
+      }
+    } catch (_) {
+      // Hors connexion, aucun appel ne peut être pris.
+    }
   }
 
   void _openNotice() {
     final target = NoticeService.opened.value;
     if (target == null || !mounted) return;
     NoticeService.opened.value = null;
+    if (target['page'] == 'call') {
+      unawaited(_checkCalls());
+      return;
+    }
     unawaited(openNotice(context, target).then((_) {}, onError: (Object _) {}));
   }
 
@@ -186,15 +205,40 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     }
     _handledCalls.add(callId);
     if (_showingCallInvite) return;
-    unawaited(
-      _showCallInvite(
-        callId,
-        conversationId,
-        callerId,
-        invite['conversation_title']?.toString() ?? 'Appel COLOMBE',
-        Map<String, dynamic>.from(invite),
-        invite['group_call'] == true,
-      ),
+    _showingCallInvite = true;
+    unawaited(_presentCall(callId, conversationId, callerId, invite));
+  }
+
+  Future<void> _presentCall(
+    String callId,
+    String conversationId,
+    String callerId,
+    Map<String, dynamic> invite,
+  ) async {
+    final group = invite['group_call'] == true;
+    var title = invite['conversation_title']?.toString() ?? 'Appel COLOMBE';
+    if (!group) {
+      // En privé, le titre envoyé par l'appelant est le nom de la personne appelée.
+      title = 'Appel COLOMBE';
+      try {
+        final row = await supabase
+            .from('profiles')
+            .select('display_name')
+            .eq('id', callerId)
+            .maybeSingle()
+            .timeout(const Duration(seconds: 4));
+        title = row?['display_name']?.toString() ?? title;
+      } catch (_) {
+        // On montre quand même l'appel.
+      }
+    }
+    await _showCallInvite(
+      callId,
+      conversationId,
+      callerId,
+      title,
+      Map<String, dynamic>.from(invite),
+      group,
     );
   }
 
@@ -206,8 +250,10 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     Map<String, dynamic> invite,
     bool groupCall,
   ) async {
-    if (!mounted) return;
-    _showingCallInvite = true;
+    if (!mounted) {
+      _showingCallInvite = false;
+      return;
+    }
     final accept = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -298,6 +344,8 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
         ),
       ),
     );
+    NoticeService.silence(callId);
+    unawaited(RingService.done(callId));
     if (accept == true && mounted) {
       await Navigator.push(
         context,
@@ -378,6 +426,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     NoticeService.opened.removeListener(_openNotice);
     for (final channel in _callInvitations) {
       unawaited(supabase.removeChannel(channel));

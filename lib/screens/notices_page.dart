@@ -20,6 +20,7 @@ const _icons = {
   'agenda': Icons.event_outlined,
   'fees': Icons.payments_outlined,
   'requests': Icons.person_add_alt_1_outlined,
+  'calls': Icons.phone_missed_outlined,
 };
 
 /// Ouvre l'endroit dont parle une notification.
@@ -361,7 +362,7 @@ class _NoticeSettingsPageState extends State<NoticeSettingsPage> {
             const Center(child: CircularProgressIndicator()),
           if (off != null) ...[
             for (final kind in noticeKinds.entries)
-              if (kind.key != 'requests')
+              if (kind.key != 'requests' && kind.key != 'calls')
                 SwitchListTile(
                   secondary: Icon(_icons[kind.key]),
                   title: Text(kind.value),
@@ -379,7 +380,7 @@ class _NoticeSettingsPageState extends State<NoticeSettingsPage> {
               onChanged: (on) => _set('preview', on),
             ),
             const Text(
-              'Les demandes et validations arrivent toujours. Pour un groupe trop bavard, ouvrez-le et choisissez « Couper les notifications ».',
+              'Les appels, demandes et validations arrivent toujours. Pour un groupe trop bavard, ouvrez-le et choisissez « Couper les notifications ».',
               style: TextStyle(fontSize: 13),
             ),
             if (NoticeService.supported) ...[
@@ -389,9 +390,15 @@ class _NoticeSettingsPageState extends State<NoticeSettingsPage> {
                 icon: const Icon(Icons.notifications_active_outlined),
                 label: const Text('Envoyer un essai'),
               ),
+              if (Theme.of(context).platform == TargetPlatform.android)
+                OutlinedButton.icon(
+                  onPressed: NoticeService.allowFullScreen,
+                  icon: const Icon(Icons.phone_in_talk_outlined),
+                  label: const Text('Afficher les appels en plein écran'),
+                ),
               const SizedBox(height: 12),
               const Text(
-                'Quand COLOMBE est fermée, le téléphone vérifie environ toutes les 15 minutes, parfois plus si la batterie est faible ou limitée. Pour l’aider : Réglages du téléphone > Applications > COLOMBE > Batterie > Sans restriction.',
+                'Quand COLOMBE est fermée, les messages et appels arrivent tout de suite si le téléphone a les services Google. Sinon, il vérifie environ toutes les 15 minutes. S’il y a du retard : Réglages du téléphone > Applications > COLOMBE > Batterie > Sans restriction.',
                 style: TextStyle(fontSize: 13),
               ),
             ],

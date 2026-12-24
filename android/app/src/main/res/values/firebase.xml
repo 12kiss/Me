@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Identifiants publics du projet Firebase, repris de google-services.json. La clé secrète reste dans Supabase. -->
+<resources>
+    <string name="google_app_id" translatable="false">1:639619936236:android:0cd0469d367ae84dd3dac9</string>
+    <string name="gcm_defaultSenderId" translatable="false">639619936236</string>
+    <string name="google_api_key" translatable="false">AIzaSyBuaTuGgSGmrfBsilPjvEjgcMYSR_dgXjY</string>
+    <string name="project_id" translatable="false">colombe-eecea</string>
+    <string name="google_storage_bucket" translatable="false">colombe-eecea.firebasestorage.app</string>
+</resources>

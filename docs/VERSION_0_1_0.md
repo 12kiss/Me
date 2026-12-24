@@ -88,3 +88,11 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Des notifications immédiates et la sonnerie des appels application fermée demandent un projet Firebase.
 - Frais scolaires : la direction demande un frais, note les paiements reçus et peut les annuler. Rien ne s’efface. L’argent ne passe pas par COLOMBE. Le parent est prévenu ; l’élève seulement s’il n’a pas de parent relié.
 - Migration à appliquer avant l’installation : `backend/migrations/20261224_notifications.sql`.
+
+## Version 0.1.5 : réveil immédiat et appels
+
+- Firebase réveille l’appareil, qui demande ensuite le contenu à COLOMBE. Le message envoyé à Google ne contient ni nom ni texte.
+- Un appel sonne même si COLOMBE est fermée. Le serveur le garde environ une minute. Sans réponse : « Appel manqué ».
+- La personne appelée voit maintenant le nom de l’appelant.
+- Sans services Google, la vérification tous les quarts d’heure continue.
+- À mettre en service avant l’installation : `backend/migrations/20261224_push_appels.sql`, puis la fonction `colombe-push` avec `verify_jwt = false`. Son corps est ignoré : l’appeler ne fait que vider la file des réveils. Le secret `FIREBASE_SERVICE_ACCOUNT` est gardé dans Supabase.

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -25,6 +27,7 @@ const noticeKinds = {
   'agenda': 'Agenda',
   'fees': 'Frais scolaires',
   'requests': 'Demandes et validations',
+  'calls': 'Appels manqués',
 };
 
 class LocalNotice {
@@ -127,6 +130,30 @@ List<LocalNotice> remindersOf(NoticeMap feed, DateTime now) => [
       ),
 ];
 
+/// Appels qui sonnent encore.
+List<({String id, String title, bool group, Duration left})> callsOf(
+  NoticeMap feed,
+) => [
+  for (final raw in (feed['calls'] as List?) ?? const [])
+    if (raw is Map && ((raw['left'] as num?) ?? 0) > 0)
+      (
+        id: raw['id'].toString(),
+        title: raw['title'].toString(),
+        group: raw['group'] == true,
+        left: Duration(seconds: (raw['left'] as num).ceil()),
+      ),
+];
+
+/// Réveil par Firebase, application fermée. Le message ne contient aucun texte.
+@pragma('vm:entry-point')
+Future<void> pushBackground(RemoteMessage message) async {
+  try {
+    await NoticeService.sync();
+  } catch (_) {
+    // La vérification régulière prendra le relais.
+  }
+}
+
 /// Point d'entrée d'Android quand l'application est fermée.
 @pragma('vm:entry-point')
 void noticeBackground() {
@@ -154,6 +181,7 @@ abstract final class NoticeService {
   static const _tokenKey = 'notice_token', _userKey = 'notice_user';
   static const _seenKey = 'notice_seen', _shownKey = 'notice_shown';
   static const _plannedKey = 'notice_planned', _askedKey = 'notice_asked';
+  static const _callsKey = 'notice_calls';
   static const _task = 'colombe-notifications';
 
   static final _plugin = FlutterLocalNotificationsPlugin();
@@ -164,6 +192,8 @@ abstract final class NoticeService {
   static Timer? _debounce, _periodic;
   static final _timers = <Timer>[];
   static AppLifecycleListener? _lifecycle;
+  static StreamSubscription<RemoteMessage>? _pushes;
+  static StreamSubscription<String>? _pushTokens;
 
   static bool get _android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -247,6 +277,7 @@ abstract final class NoticeService {
     try {
       await _register(user);
       if (_android) {
+        unawaited(_startPush());
         final launch = await _plugin.getNotificationAppLaunchDetails();
         if (launch?.didNotificationLaunchApp == true) {
           _open(launch!.notificationResponse?.payload);
@@ -271,12 +302,50 @@ abstract final class NoticeService {
     soon();
   }
 
+  /// Réveil immédiat. Sans services Google sur le téléphone, la vérification
+  /// tous les quarts d'heure continue seule.
+  static Future<void> _startPush() async {
+    try {
+      await Firebase.initializeApp();
+      final messaging = FirebaseMessaging.instance;
+      FirebaseMessaging.onBackgroundMessage(pushBackground);
+      Future<void> save(String push) async {
+        final prefs = await SharedPreferences.getInstance();
+        final token = prefs.getString(_tokenKey);
+        if (token == null || supabase.auth.currentUser == null) return;
+        await supabase.rpc(
+          'colombe_register_push',
+          params: {'p_token': token, 'p_push': push},
+        );
+      }
+
+      await _pushes?.cancel();
+      await _pushTokens?.cancel();
+      _pushes = FirebaseMessaging.onMessage.listen(
+        (_) => unawaited(sync().then((_) {}, onError: (Object _) {})),
+      );
+      // ignore: deprecated_member_use
+      _pushTokens = messaging.onTokenRefresh.listen(
+        (push) => unawaited(save(push).then((_) {}, onError: (Object _) {})),
+      );
+      // ignore: deprecated_member_use
+      final push = await messaging.getToken();
+      if (push != null) await save(push);
+    } catch (_) {
+      // Voir plus haut : rien n'est bloqué.
+    }
+  }
+
   /// L'espace personnel se ferme : les vérifications en arrière-plan continuent.
   static void stop() {
     _debounce?.cancel();
     _periodic?.cancel();
     _lifecycle?.dispose();
     _lifecycle = null;
+    unawaited(_pushes?.cancel());
+    unawaited(_pushTokens?.cancel());
+    _pushes = null;
+    _pushTokens = null;
     _resumed = false;
     for (final timer in _timers) {
       timer.cancel();
@@ -302,12 +371,19 @@ abstract final class NoticeService {
         _seenKey,
         _shownKey,
         _plannedKey,
+        _callsKey,
       ]) {
         await prefs.remove(key);
       }
       await _prepare();
       await _plugin.cancelAll();
-      if (_android) await Workmanager().cancelByUniqueName(_task);
+      if (_android) {
+        await Workmanager().cancelByUniqueName(_task);
+        if (Firebase.apps.isNotEmpty) {
+          // ignore: deprecated_member_use
+          await FirebaseMessaging.instance.deleteToken();
+        }
+      }
       if (token != null) {
         await _call('colombe_forget_device', {'p_token': token});
       }
@@ -417,6 +493,7 @@ abstract final class NoticeService {
       await prefs.remove(_plannedKey);
       return;
     }
+    await _ring(prefs, callsOf(feed));
     final shown = _read(prefs, _shownKey);
     for (final notice in noticesToShow(
       feed,
@@ -428,6 +505,72 @@ abstract final class NoticeService {
     await prefs.setString(_shownKey, jsonEncode(shown));
     await prefs.setString(_seenKey, feed['now'].toString());
     await _plan(prefs, remindersOf(feed, DateTime.now()));
+  }
+
+  /// Fait sonner les nouveaux appels et arrête ceux qui sont finis.
+  static Future<void> _ring(
+    SharedPreferences prefs,
+    List<({String id, String title, bool group, Duration left})> calls,
+  ) async {
+    final ringing = (prefs.getStringList(_callsKey) ?? const []).toSet();
+    final active = {for (final call in calls) call.id};
+    for (final id in ringing.difference(active)) {
+      await _plugin.cancel(id: noticeId('call:$id'));
+    }
+    await prefs.setStringList(_callsKey, active.toList());
+    for (final call in calls) {
+      if (ringing.contains(call.id)) continue;
+      await _plugin.show(
+        id: noticeId('call:${call.id}'),
+        title: call.title,
+        body: call.group ? 'Réunion entrante' : 'Appel entrant',
+        payload: jsonEncode({'page': 'call', 'call': call.id}),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            'colombe_appels',
+            'Appels entrants',
+            importance: Importance.max,
+            priority: Priority.max,
+            color: const Color(0xFF087F70),
+            category: AndroidNotificationCategory.call,
+            visibility: NotificationVisibility.public,
+            fullScreenIntent: true,
+            ongoing: true,
+            sound: const UriAndroidNotificationSound(
+              'content://settings/system/ringtone',
+            ),
+            audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
+            // La sonnerie se répète jusqu'à la réponse.
+            additionalFlags: Int32List.fromList(const [4]),
+            timeoutAfter: call.left.inMilliseconds,
+            actions: const [
+              AndroidNotificationAction(
+                'ignorer',
+                'Ignorer',
+                cancelNotification: true,
+              ),
+              AndroidNotificationAction(
+                'repondre',
+                'Répondre',
+                showsUserInterface: true,
+                cancelNotification: true,
+              ),
+            ],
+          ),
+          windows: const WindowsNotificationDetails(),
+        ),
+      );
+    }
+  }
+
+  /// Réponse ou refus dans l'application : la sonnerie s'arrête tout de suite.
+  static void silence(String callId) {
+    if (!_ready) return;
+    unawaited(
+      _plugin
+          .cancel(id: noticeId('call:$callId'))
+          .then((_) {}, onError: (Object _) {}),
+    );
   }
 
   static Map<String, String> _read(SharedPreferences prefs, String key) {
@@ -589,6 +732,10 @@ abstract final class NoticeService {
   static Future<void> allowExact() async {
     await _androidPlugin?.requestExactAlarmsPermission();
     soon();
+  }
+
+  static Future<void> allowFullScreen() async {
+    await _androidPlugin?.requestFullScreenIntentPermission();
   }
 
   static Future<void> test() async {
