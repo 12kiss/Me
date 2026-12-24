@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../widgets/nuit.dart';
 import '../services/ring_service.dart';
 
 class GroupCallSessionPage extends StatefulWidget {
@@ -349,12 +350,33 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
           }
         }
         break;
+      case 'hand':
+        if (mounted) {
+          setState(
+            () => signal['up'] == true
+                ? _hands.add(senderId)
+                : _hands.remove(senderId),
+          );
+        }
+        break;
       case 'end':
         _ended = true;
         if (mounted) setState(() => _status = 'La réunion est terminée.');
         await _closeMedia();
         await _leaveBackendSession();
         break;
+    }
+  }
+
+  final Set<String> _hands = {};
+
+  Future<void> _toggleHand() async {
+    final up = !_hands.contains(_userId);
+    setState(() => up ? _hands.add(_userId) : _hands.remove(_userId));
+    try {
+      await _sendSignal({'type': 'hand', 'call_id': widget.callId, 'up': up});
+    } catch (_) {
+      if (mounted) setState(() => _hands.remove(_userId));
     }
   }
 
@@ -541,22 +563,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
       if (!didPop) unawaited(_endCall());
     },
     child: Scaffold(
-      backgroundColor: const Color(0xFF071B3D),
-      appBar: AppBar(
-        title: Text(widget.conversationTitle),
-        backgroundColor: const Color(0xFF071B3D),
-        actions: [
-          IconButton(
-            tooltip: 'Partager l’écran',
-            onPressed: _initialized && !_ended ? _toggleScreenShare : null,
-            icon: Icon(
-              _sharingScreen
-                  ? Icons.stop_screen_share
-                  : Icons.screen_share_outlined,
-            ),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: GlowTitle(widget.conversationTitle)),
       body: !_initialized
           ? Center(
               child: Padding(
@@ -592,11 +599,16 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
                     children: [
                       _videoTile(
                         _localRenderer,
-                        'Vous',
+                        _hands.contains(_userId) ? '✋ Vous' : 'Vous',
                         mirror: !_sharingScreen,
                       ),
                       for (final entry in _remoteRenderers.entries)
-                        _videoTile(entry.value, 'Participant'),
+                        _videoTile(
+                          entry.value,
+                          _hands.contains(entry.key)
+                              ? '✋ Participant'
+                              : 'Participant',
+                        ),
                       if (_remoteRenderers.isEmpty)
                         const Center(
                           child: Text(
@@ -633,6 +645,13 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
                             onPressed: _toggleCamera,
                           ),
                           _GroupCallControl(
+                            icon: Icons.back_hand_rounded,
+                            label: _hands.contains(_userId)
+                                ? 'Baisser la main'
+                                : 'Lever la main',
+                            onPressed: _toggleHand,
+                          ),
+                          _GroupCallControl(
                             icon: _sharingScreen
                                 ? Icons.stop_screen_share
                                 : Icons.screen_share,
@@ -667,7 +686,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
       fit: StackFit.expand,
       children: [
         Container(
-          color: const Color(0xFF102C57),
+          color: const Color(0xFF1C2358),
           alignment: Alignment.center,
           child: renderer.srcObject == null
               ? const Icon(Icons.person, color: Colors.white70, size: 64)
@@ -678,7 +697,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
           bottom: 10,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Colors.white70,
+              color: const Color(0xB3080B22),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Padding(

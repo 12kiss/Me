@@ -11,17 +11,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/account_service.dart';
 import '../services/app_update_service.dart';
 import '../services/language_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/nuit.dart';
+import '../widgets/lock_gate.dart';
 import 'account_page.dart';
 import 'ai_assistant_page.dart';
+import 'help_page.dart';
+import 'home_page.dart';
 import 'notices_page.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key, this.onTools});
-  final VoidCallback? onTools;
+  const ProfilePage({super.key});
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -31,8 +34,6 @@ class _ProfilePageState extends State<ProfilePage> {
   final _nameController = TextEditingController();
   final _statusController = TextEditingController();
   bool _loading = true;
-  bool _saving = false;
-  bool _savingStatus = false;
   bool _uploadingAvatar = false;
   String _displayName = '';
   String _email = '';
@@ -106,68 +107,11 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _saveName() async {
-    final newName = _nameController.text.trim();
-    if (newName.isEmpty || _saving) return;
-    final user = supabase.auth.currentUser;
-    if (user == null) return;
-
-    setState(() => _saving = true);
-    try {
-      await supabase
-          .from('profiles')
-          .update({'display_name': newName})
-          .eq('id', user.id);
-
-      if (mounted) {
-        setState(() => _displayName = newName);
-        showMsg(context, 'Nom du profil mis à jour.');
-      }
-    } catch (_) {
-      if (mounted) {
-        showMsg(
-          context,
-          'Impossible de modifier le nom pour le moment.',
-          isError: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
   String get _presenceLabel => switch (_presenceStatus) {
     'busy' => 'Occupé',
     'away' => 'Absent',
     _ => 'Disponible',
   };
-
-  Future<void> _saveStatus() async {
-    if (_savingStatus) return;
-    final user = supabase.auth.currentUser;
-    if (user == null) return;
-
-    setState(() => _savingStatus = true);
-    try {
-      await supabase
-          .from('profiles')
-          .update({
-            'status_text': _statusController.text.trim().isEmpty
-                ? null
-                : _statusController.text.trim(),
-            'presence_status': _presenceStatus,
-          })
-          .eq('id', user.id);
-
-      if (mounted) showMsg(context, 'Statut mis à jour.');
-    } catch (_) {
-      if (mounted) {
-        showMsg(context, 'Impossible de modifier le statut.', isError: true);
-      }
-    } finally {
-      if (mounted) setState(() => _savingStatus = false);
-    }
-  }
 
   String? _oldAvatarPath(String? url, String userId) {
     if (url == null) return null;
@@ -348,66 +292,8 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _chooseAvatarDesign() async {
-    final choice = await showDialog<int>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Choisir un avatar'),
-        content: SizedBox(
-          width: 360,
-          child: GridView.builder(
-            shrinkWrap: true,
-            itemCount: avatarDesigns.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              childAspectRatio: .85,
-            ),
-            itemBuilder: (context, i) => InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => Navigator.pop(context, i),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  ColombeAvatar(
-                    name: avatarDesigns[i].label,
-                    design: i,
-                    radius: 26,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    avatarDesigns[i].label,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-        ],
-      ),
-    );
-    if (choice == null || !mounted) return;
-    try {
-      await AvatarDesignService.save(choice);
-      if (mounted) {
-        setState(() => _avatarDesign = choice);
-        showMsg(context, 'Avatar enregistré.');
-      }
-    } catch (_) {
-      if (mounted) {
-        showMsg(
-          context,
-          'Avatar non enregistré. Vérifiez la migration Supabase.',
-          isError: true,
-        );
-      }
-    }
-  }
+  void _go(Widget page) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
   void _openAccount() => Navigator.push(
     context,
@@ -518,6 +404,21 @@ class _ProfilePageState extends State<ProfilePage> {
                 GlowGrid(
                   children: [
                     GlowTile(
+                      icon: Icons.smart_toy_rounded,
+                      color: Nuit.cyan,
+                      title: 'Assistant IA',
+                      subtitle: 'Ton tuteur',
+                      onTap: () => _go(const AiAssistantPage()),
+                    ),
+                    GlowTile(
+                      icon: Icons.groups_rounded,
+                      color: Nuit.violet,
+                      title: 'Mes groupes',
+                      subtitle: 'Perso et école',
+                      onTap: () =>
+                          _go(const HomePage(section: HomeSection.groups)),
+                    ),
+                    GlowTile(
                       icon: Icons.photo_camera_rounded,
                       color: Nuit.rose,
                       title: 'Ma photo',
@@ -525,32 +426,12 @@ class _ProfilePageState extends State<ProfilePage> {
                       onTap: _uploadingAvatar ? null : _pickAndUploadAvatar,
                     ),
                     GlowTile(
-                      icon: Icons.face_rounded,
+                      icon: Icons.help_rounded,
                       color: Nuit.orange,
-                      title: 'Mon avatar',
-                      subtitle: '12 modèles',
-                      onTap: _chooseAvatarDesign,
+                      title: 'Aide',
+                      subtitle: 'Guides et version web',
+                      onTap: () => _go(const HelpPage()),
                     ),
-                    GlowTile(
-                      icon: Icons.smart_toy_rounded,
-                      color: Nuit.cyan,
-                      title: 'Assistant IA',
-                      subtitle: 'Ton tuteur',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const AiAssistantPage(),
-                        ),
-                      ),
-                    ),
-                    if (widget.onTools != null)
-                      GlowTile(
-                        icon: Icons.apps_rounded,
-                        color: Nuit.vert,
-                        title: 'Outils',
-                        subtitle: 'Cours, agenda, appels',
-                        onTap: widget.onTools,
-                      ),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -569,16 +450,27 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: _openAccount,
                 ),
                 GlowRow(
-                  icon: Icons.notifications_rounded,
+                  icon: Icons.devices_rounded,
                   color: Nuit.rose,
+                  title: 'Appareils connectés',
+                  subtitle: 'Déconnecter un téléphone perdu',
+                  onTap: () =>
+                      _go(const DevicesPage(api: SupabaseAccountApi())),
+                ),
+                GlowRow(
+                  icon: Icons.lock_rounded,
+                  color: Nuit.vert,
+                  title: 'Verrou de l’application',
+                  subtitle: 'Un code à 6 chiffres sur cet appareil',
+                  onTap: () =>
+                      manageLock(context, supabase.auth.currentUser!.id),
+                ),
+                GlowRow(
+                  icon: Icons.notifications_rounded,
+                  color: Nuit.orange,
                   title: 'Notifications',
                   subtitle: 'Choisir ce qui me prévient',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const NoticeSettingsPage(),
-                    ),
-                  ),
+                  onTap: () => _go(const NoticeSettingsPage()),
                 ),
                 const SizedBox(height: 8),
                 ValueListenableBuilder<Locale>(
@@ -599,136 +491,6 @@ class _ProfilePageState extends State<ProfilePage> {
                       onChanged: (code) {
                         if (code != null) LanguageService.setLanguage(code);
                       },
-                    ),
-                  ),
-                ),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'Nom affiché',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF5CE1F2),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: _nameController,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            border: OutlineInputBorder(),
-                            hintText: 'Votre nom',
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: _saving ? null : _saveName,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF5CE1F2),
-                          ),
-                          icon: _saving
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.save_outlined),
-                          label: const Text('Enregistrer'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'Statut et disponibilité',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF5CE1F2),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          initialValue: _presenceStatus,
-                          decoration: const InputDecoration(
-                            labelText: 'Disponibilité',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'available',
-                              child: Text('Disponible'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'busy',
-                              child: Text('Occupé'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'away',
-                              child: Text('Absent'),
-                            ),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() => _presenceStatus = value);
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _statusController,
-                          maxLength: 80,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: const InputDecoration(
-                            labelText: 'Message de statut',
-                            hintText: 'Ex. : Disponible pour étudier',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        FilledButton.icon(
-                          onPressed: _savingStatus ? null : _saveStatus,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF5CE1F2),
-                          ),
-                          icon: _savingStatus
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.check),
-                          label: const Text('Enregistrer le statut'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const Card(
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: Color(0xFF26307A),
-                      child: Text(appEmoji, style: TextStyle(fontSize: 20)),
-                    ),
-                    title: Text(defaultGroupName),
-                    subtitle: Text(
-                      'Annonces de la direction · liste des membres protégée',
                     ),
                   ),
                 ),

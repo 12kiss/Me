@@ -11,6 +11,7 @@ import 'services/language_service.dart';
 import 'services/notice_service.dart';
 import 'services/theme_service.dart';
 import 'widgets/account_gate.dart';
+import 'widgets/lock_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -93,7 +94,10 @@ class _ColombeAppState extends State<ColombeApp> {
             ? SecurityPage(onComplete: () => setState(() {}))
             : AccountGate(
                 key: ValueKey(supabase.auth.currentUser?.id),
-                child: FeatureHubPage(initialSection: _initialSection),
+                child: LockGate(
+                  user: supabase.auth.currentUser!.id,
+                  child: FeatureHubPage(initialSection: _initialSection),
+                ),
               ),
       ),
     );

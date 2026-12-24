@@ -104,3 +104,12 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Réactions, liste des vues, suppression, signalement. Un compte en pause ou bloqué ne montre plus ses statuts.
 - Les fichiers finis sont effacés quand leur auteur rouvre l’application. Ils sont illisibles pour les autres dès 24 heures.
 - Pas encore : statut vidéo, connexion par numéro, connexion Google, Apple, Microsoft ou Facebook.
+
+## Version 0.3.0 : tous les écrans possibles de la simulation
+
+- Élève : tableau de bord, devoirs filtrés, présences avec calendrier, cours de la semaine, bulletin.
+- Enseignant et direction : espace en tuiles, fiche élève, fiche professeur, personnel, copies à corriger.
+- Profil d'un contact, appel audio, lever la main en réunion, verrou à 6 chiffres, aide, rôles.
+- Barre d'ordinateur identique à la simulation.
+- Retirés de l'affichage : page Outils, bibliothèque générale, agenda personnel, fichiers hors connexion, les 12 avatars dessinés, le message de disponibilité. Aucune donnée n'est effacée.
+- Restent à faire, car ils dépendent d'un service extérieur : connexion par numéro, Google, Apple, Microsoft, Facebook ; M-Pesa, Airtel, Visa ; statut vidéo ; IA vocale ; transcription ; tableau partagé, sondages et sous-salles.

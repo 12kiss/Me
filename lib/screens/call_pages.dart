@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../widgets/colombe_avatar.dart';
+import '../widgets/nuit.dart';
 import '../utils/ui_helpers.dart';
 import '../services/ring_service.dart';
 import 'group_call_page.dart';
@@ -285,6 +287,10 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
   );
 }
 
+/// Un appel sans image ne contient pas de ligne vidéo dans son offre.
+bool isAudioOffer(Map<String, dynamic>? offer) =>
+    offer?['sdp'] is String && !(offer!['sdp'] as String).contains('m=video');
+
 class CallSessionPage extends StatefulWidget {
   final String conversationId;
   final String conversationTitle;
@@ -293,6 +299,7 @@ class CallSessionPage extends StatefulWidget {
   final String? targetUserId;
   final Map<String, dynamic>? incomingOffer;
   final bool startWithScreenShare;
+  final bool audioOnly;
 
   const CallSessionPage({
     super.key,
@@ -303,6 +310,7 @@ class CallSessionPage extends StatefulWidget {
     this.targetUserId,
     this.incomingOffer,
     this.startWithScreenShare = false,
+    this.audioOnly = false,
   });
 
   @override
@@ -329,6 +337,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
   String? _error;
   String _status = 'Connexion au salon privé…';
 
+  bool get _audio => widget.audioOnly || isAudioOffer(widget.incomingOffer);
   String get _userId => supabase.auth.currentUser!.id;
   String get _topic => 'colombe-call-${widget.conversationId}-${widget.callId}';
 
@@ -361,7 +370,9 @@ class _CallSessionPageState extends State<CallSessionPage> {
 
       _cameraStream = await navigator.mediaDevices.getUserMedia({
         'audio': true,
-        'video': {'facingMode': 'user', 'width': 1280, 'height': 720},
+        'video': _audio
+            ? false
+            : {'facingMode': 'user', 'width': 1280, 'height': 720},
       });
       _localRenderer.srcObject = _cameraStream;
       final iceServers = await _loadIceServers();
@@ -435,7 +446,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
     final peer = _peer!;
     final offer = await peer.createOffer({
       'offerToReceiveAudio': 1,
-      'offerToReceiveVideo': 1,
+      'offerToReceiveVideo': _audio ? 0 : 1,
     });
     await peer.setLocalDescription(offer);
     await _waitForIceGathering(peer);
@@ -744,22 +755,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
       if (!didPop) unawaited(_endCall());
     },
     child: Scaffold(
-      backgroundColor: const Color(0xFF071B3D),
-      appBar: AppBar(
-        title: Text(widget.conversationTitle),
-        backgroundColor: const Color(0xFF071B3D),
-        actions: [
-          IconButton(
-            tooltip: 'Partager l’écran',
-            onPressed: _initialized && !_ended ? _toggleScreenShare : null,
-            icon: Icon(
-              _sharingScreen
-                  ? Icons.stop_screen_share
-                  : Icons.screen_share_outlined,
-            ),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: GlowTitle(_audio ? 'Appel audio' : 'Appel vidéo')),
       body: !_initialized
           ? Center(
               child: Padding(
@@ -767,7 +763,8 @@ class _CallSessionPageState extends State<CallSessionPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const CircularProgressIndicator(color: Colors.white),
+                    if (_error == null)
+                      const CircularProgressIndicator(color: Colors.white),
                     const SizedBox(height: 16),
                     Text(
                       _error ?? _status,
@@ -792,39 +789,85 @@ class _CallSessionPageState extends State<CallSessionPage> {
                     fit: StackFit.expand,
                     children: [
                       Container(
-                        color: const Color(0xFF102C57),
-                        alignment: Alignment.center,
-                        child: _remoteRenderer.srcObject == null
-                            ? const Column(
-                                mainAxisSize: MainAxisSize.min,
+                        margin: const EdgeInsets.symmetric(horizontal: 14),
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(32),
+                          gradient: _audio
+                              ? const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Color(0xFF3D78EE),
+                                    Color(0xFF0E8AA0),
+                                  ],
+                                )
+                              : const RadialGradient(
+                                  colors: [
+                                    Color(0xFF4B5FA8),
+                                    Color(0xFF111936),
+                                  ],
+                                ),
+                        ),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            // Le lecteur reste présent en audio : c'est lui qui joue le son.
+                            if (_remoteRenderer.srcObject != null)
+                              Opacity(
+                                opacity: _audio ? 0 : 1,
+                                child: RTCVideoView(_remoteRenderer),
+                              ),
+                            if (_audio || _remoteRenderer.srcObject == null)
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(
-                                    Icons.person,
-                                    color: Colors.white70,
-                                    size: 76,
+                                  Container(
+                                    padding: const EdgeInsets.all(18),
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Color(0x26FFFFFF),
+                                    ),
+                                    child: ColombeAvatar(
+                                      name: widget.conversationTitle,
+                                      radius: 66,
+                                    ),
                                   ),
-                                  SizedBox(height: 12),
+                                  const SizedBox(height: 18),
                                   Text(
-                                    'En attente du membre…',
-                                    style: TextStyle(color: Colors.white70),
+                                    widget.conversationTitle,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ],
-                              )
-                            : RTCVideoView(_remoteRenderer),
-                      ),
-                      Positioned(
-                        right: 16,
-                        top: 16,
-                        width: 120,
-                        height: 170,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: RTCVideoView(
-                            _localRenderer,
-                            mirror: !_sharingScreen,
-                          ),
+                              ),
+                          ],
                         ),
                       ),
+                      if (!_audio)
+                        Positioned(
+                          right: 28,
+                          bottom: 14,
+                          width: 100,
+                          height: 138,
+                          child: Container(
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: Colors.white70,
+                                width: 2,
+                              ),
+                            ),
+                            child: RTCVideoView(
+                              _localRenderer,
+                              mirror: !_sharingScreen,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -846,22 +889,24 @@ class _CallSessionPageState extends State<CallSessionPage> {
                             label: _microphoneOn ? 'Micro' : 'Micro coupé',
                             onPressed: _toggleMicrophone,
                           ),
-                          _CallControl(
-                            icon: _cameraOn
-                                ? Icons.videocam
-                                : Icons.videocam_off,
-                            label: _cameraOn ? 'Caméra' : 'Caméra coupée',
-                            onPressed: _toggleCamera,
-                          ),
-                          _CallControl(
-                            icon: _sharingScreen
-                                ? Icons.stop_screen_share
-                                : Icons.screen_share,
-                            label: _sharingScreen
-                                ? 'Arrêter écran'
-                                : 'Partager écran',
-                            onPressed: _toggleScreenShare,
-                          ),
+                          if (!_audio)
+                            _CallControl(
+                              icon: _cameraOn
+                                  ? Icons.videocam
+                                  : Icons.videocam_off,
+                              label: _cameraOn ? 'Caméra' : 'Caméra coupée',
+                              onPressed: _toggleCamera,
+                            ),
+                          if (!_audio)
+                            _CallControl(
+                              icon: _sharingScreen
+                                  ? Icons.stop_screen_share
+                                  : Icons.screen_share,
+                              label: _sharingScreen
+                                  ? 'Arrêter écran'
+                                  : 'Partager écran',
+                              onPressed: _toggleScreenShare,
+                            ),
                           _CallControl(
                             icon: Icons.call_end,
                             label: 'Terminer',

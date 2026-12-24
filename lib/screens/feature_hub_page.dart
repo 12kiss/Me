@@ -6,89 +6,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import 'ai_assistant_page.dart';
 import 'call_pages.dart';
-import 'content_pages.dart';
 import 'group_call_page.dart';
+import 'help_page.dart';
 import 'home_page.dart';
 import 'notices_page.dart';
 import 'profile_page.dart';
 import 'school_workspace_page.dart';
 import 'status_page.dart';
-import '../services/language_service.dart';
 import '../services/notice_service.dart';
 import '../services/ring_service.dart';
 import '../widgets/colombe_brand.dart';
 import '../widgets/nuit.dart';
-
-class _ProductModule {
-  final String title;
-  final String description;
-  final IconData icon;
-  final bool available;
-
-  const _ProductModule({
-    required this.title,
-    required this.description,
-    required this.icon,
-    this.available = false,
-  });
-}
-
-const _modules = <_ProductModule>[
-  _ProductModule(
-    title: 'Établissements',
-    description: 'Adhésions, classes et espace pédagogique',
-    icon: Icons.school_outlined,
-    available: true,
-  ),
-  _ProductModule(
-    title: 'Messages & groupes',
-    description: 'Conversations privées et groupe COLOMBE',
-    icon: Icons.forum_outlined,
-    available: true,
-  ),
-  _ProductModule(
-    title: 'Appels & réunions',
-    description: 'Appels audio, vidéo et réunions',
-    icon: Icons.video_call_outlined,
-    available: true,
-  ),
-  _ProductModule(
-    title: 'Partage d’écran',
-    description: 'Présenter et collaborer en direct',
-    icon: Icons.screen_share_outlined,
-    available: true,
-  ),
-  _ProductModule(
-    title: 'Cours & PDF',
-    description: 'Bibliothèque de cours et exercices',
-    icon: Icons.menu_book_outlined,
-    available: true,
-  ),
-  _ProductModule(
-    title: 'Agenda scolaire',
-    description: 'Organiser les études et les activités',
-    icon: Icons.calendar_month_outlined,
-    available: true,
-  ),
-  _ProductModule(
-    title: 'COLOMBE IA',
-    description: 'Un assistant pour apprendre et travailler',
-    icon: Icons.smart_toy_outlined,
-    available: true,
-  ),
-  _ProductModule(
-    title: 'Fichiers',
-    description: 'Envoyer, recevoir et retrouver des documents',
-    icon: Icons.folder_open_outlined,
-    available: true,
-  ),
-  _ProductModule(
-    title: 'Mode hors connexion',
-    description: 'Consulter les contenus sans Internet',
-    icon: Icons.cloud_download_outlined,
-    available: true,
-  ),
-];
 
 class FeatureHubPage extends StatefulWidget {
   const FeatureHubPage({super.key, this.initialSection = 0});
@@ -103,7 +31,6 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   final Set<String> _handledCalls = {};
   late final AppLifecycleListener _lifecycle;
   bool _showingCallInvite = false;
-  bool _canManageLearning = false;
 
   @override
   void initState() {
@@ -111,7 +38,6 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     _section = widget.initialSection;
     _visited.add(_section);
     unawaited(_listenForCallInvitations());
-    unawaited(_loadLearningRole());
     unawaited(_checkCalls());
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(_checkCalls()));
     NoticeService.opened.addListener(_openNotice);
@@ -138,27 +64,6 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       return;
     }
     unawaited(openNotice(context, target).then((_) {}, onError: (Object _) {}));
-  }
-
-  Future<void> _loadLearningRole() async {
-    try {
-      final userId = supabase.auth.currentUser?.id;
-      if (userId == null) return;
-      final profile = await supabase
-          .from('profiles')
-          .select('app_role')
-          .eq('id', userId)
-          .single();
-      if (mounted) {
-        setState(
-          () => _canManageLearning =
-              profile['app_role'] == 'admin' ||
-              profile['app_role'] == 'teacher',
-        );
-      }
-    } catch (_) {
-      // Keep the management entry hidden unless the backend confirms the role.
-    }
   }
 
   Future<void> _listenForCallInvitations() async {
@@ -296,6 +201,8 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                       Text(
                         groupCall
                             ? 'Réunion vidéo entrante'
+                            : isAudioOffer(invite['offer'])
+                            ? 'Appel audio entrant'
                             : 'Appel vidéo entrant',
                         style: const TextStyle(
                           color: Colors.white70,
@@ -330,7 +237,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                                 ),
                               ),
                               onPressed: () => Navigator.pop(context, true),
-                              icon: const Icon(Icons.videocam_rounded),
+                              icon: const Icon(Icons.call_rounded),
                               label: const Text('Accepter'),
                             ),
                           ),
@@ -435,28 +342,6 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     super.dispose();
   }
 
-  Future<void> _openModule(BuildContext context, _ProductModule module) async {
-    if (module.available) {
-      final Widget page = switch (module.title) {
-        'Établissements' => const SchoolWorkspacePage(),
-        'Appels & réunions' => const CallLauncherPage(),
-        'Partage d’écran' => const CallLauncherPage(startWithScreenShare: true),
-        'COLOMBE IA' => const AiAssistantPage(),
-        'Cours & PDF' => const LearningResourcesPage(),
-        'Agenda scolaire' => const SchoolAgendaPage(),
-        'Fichiers' => const ConversationFilesPage(),
-        'Mode hors connexion' => const OfflineContentPage(),
-        _ => const HomePage(),
-      };
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-      return;
-    }
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => _ModuleRoadmapPage(module: module)),
-    );
-  }
-
   int _section = 0;
   final Set<int> _visited = {0};
 
@@ -469,39 +354,35 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
 
   static const _dock = 4;
   static const List<NuitDestination> _destinations = [
-    (icon: Icons.chat_bubble_rounded, color: Nuit.vert, label: 'Messages'),
+    (icon: Icons.chat_bubble_rounded, color: Nuit.cyan, label: 'Messages'),
     (icon: Icons.track_changes_rounded, color: Nuit.violet, label: 'Statuts'),
     (icon: Icons.school_rounded, color: Nuit.orange, label: 'École'),
     (icon: Icons.person_rounded, color: Nuit.rose, label: 'Profil'),
-    (icon: Icons.menu_book_rounded, color: Nuit.bleu, label: 'Cours'),
-    (icon: Icons.calendar_month_rounded, color: Nuit.cyan, label: 'Agenda'),
-    (icon: Icons.videocam_rounded, color: Nuit.rouge, label: 'Appels'),
+    (icon: Icons.videocam_rounded, color: Nuit.rose, label: 'Cours'),
+    (icon: Icons.assignment_rounded, color: Nuit.orange, label: 'Devoirs'),
+    (icon: Icons.bar_chart_rounded, color: Nuit.vert, label: 'Tableau'),
     (icon: Icons.smart_toy_rounded, color: Nuit.violet, label: 'Assistant'),
-    (icon: Icons.apps_rounded, color: Nuit.vert, label: 'Outils'),
+    (icon: Icons.help_rounded, color: Nuit.bleu, label: 'Aide'),
   ];
+
+  /// Sur ordinateur, le profil est en bas, comme dans la simulation.
+  static const _railOrder = [0, 1, 2, 4, 5, 6, 7, 8, 3];
 
   Widget _sectionPage(int index) {
     if (!_visited.contains(index)) return const SizedBox.shrink();
+    void school() => _selectSection(2);
     return switch (index) {
-      0 => HomePage(
-        section: HomeSection.messages,
-        onSchool: () => _selectSection(2),
-      ),
+      0 => HomePage(section: HomeSection.messages, onSchool: school),
       1 => const StatusPage(),
       2 => const SchoolWorkspacePage(),
-      3 => ProfilePage(onTools: () => _openTools(context)),
-      4 => const LearningResourcesPage(),
-      5 => const SchoolAgendaPage(),
-      6 => const CallLauncherPage(),
+      3 => const ProfilePage(),
+      4 => SchoolShortcut(view: SchoolView.courses, onSchool: school),
+      5 => SchoolShortcut(view: SchoolView.homework, onSchool: school),
+      6 => SchoolShortcut(view: SchoolView.dashboard, onSchool: school),
       7 => const AiAssistantPage(),
-      _ => _buildTools(context),
+      _ => const HelpPage(),
     };
   }
-
-  void _openTools(BuildContext context) => Navigator.push(
-    context,
-    MaterialPageRoute(builder: (context) => _buildTools(context)),
-  );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -513,9 +394,9 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
           children: [
             if (wide)
               NuitRail(
-                items: _destinations,
-                selected: section,
-                onSelected: _selectSection,
+                items: [for (final i in _railOrder) _destinations[i]],
+                selected: _railOrder.indexOf(section),
+                onSelected: (i) => _selectSection(_railOrder[i]),
               ),
             Expanded(
               child: IndexedStack(
@@ -542,130 +423,4 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       );
     },
   );
-
-  Widget _buildTools(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const GlowTitle('Outils'),
-        actions: [
-          const NoticeBell(),
-          if (_canManageLearning)
-            IconButton(
-              tooltip: 'Gestion pédagogique',
-              icon: const Icon(Icons.admin_panel_settings_outlined),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const LearningAdminPage()),
-              ),
-            ),
-          IconButton(
-            tooltip: 'Mon profil',
-            icon: const Icon(Icons.person_outline),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ProfilePage()),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Déconnexion',
-            icon: const Icon(Icons.logout),
-            onPressed: () => supabase.auth.signOut(),
-          ),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: Nuit.envol,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: const DefaultTextStyle(
-                  style: TextStyle(color: Nuit.ink),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Tous les outils'),
-                      SizedBox(height: 4),
-                      Text(
-                        'Communiquer · Apprendre · Collaborer',
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              GlowGrid(
-                height: 150,
-                children: [
-                  for (var i = 0; i < _modules.length; i++)
-                    GlowTile(
-                      icon: _modules[i].icon,
-                      color: Nuit.at(i),
-                      title: translate(context, _modules[i].title),
-                      subtitle: translate(context, _modules[i].description),
-                      onTap: () => _openModule(context, _modules[i]),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Réunions de groupe : 4 personnes maximum. Certains réseaux peuvent bloquer les appels.',
-                style: TextStyle(color: Nuit.soft, fontSize: 13),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModuleRoadmapPage extends StatelessWidget {
-  final _ProductModule module;
-
-  const _ModuleRoadmapPage({required this.module});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(module.title)),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(module.icon, size: 56, color: Nuit.aqua),
-                const SizedBox(height: 16),
-                Text(
-                  module.title,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 8),
-                Text(module.description, textAlign: TextAlign.center),
-                const SizedBox(height: 20),
-                const Text(
-                  'Ce module fait partie du plan COLOMBE, mais n’est pas encore connecté à un service opérationnel. Il sera activé après la mise en place de son stockage, de ses règles d’accès et de son parcours utilisateur.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Nuit.soft),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

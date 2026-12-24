@@ -27,8 +27,11 @@ const tables = {
   profiles: people, messages, schools: [{ id: school, name: 'Institut Exemple', country_code: 'CD', city: 'Goma' }],
   school_memberships: [{ school_id: school, user_id: me, role: 'student' }],
   school_classes: [{ id: uid(52), school_id: school, name: '6e A' }],
-  school_items: [{ id: uid(53), school_id: school, class_id: uid(52), kind: 'assignment', title: 'Fractions', published: true, created_at: ago(100), due_at: ago(-2000) }, { id: uid(54), school_id: school, class_id: uid(52), kind: 'timetable', title: 'Maths', published: true, starts_at: ago(-300), created_at: ago(100) }],
+  school_items: [{ id: uid(53), school_id: school, class_id: uid(52), kind: 'assignment', title: 'Fractions', published: true, created_at: ago(100), due_at: ago(-2000), subject_id: uid(61), max_points: 20 }, { id: uid(55), school_id: school, class_id: uid(52), subject_id: uid(62), kind: 'assignment', title: 'Rédaction', published: true, created_at: ago(9000), due_at: ago(3000), max_points: 20 }, { id: uid(56), school_id: school, class_id: uid(52), subject_id: uid(61), kind: 'assignment', title: 'Page 12', published: true, created_at: ago(9000), due_at: ago(5000), max_points: 20 }, { id: uid(54), school_id: school, class_id: uid(52), kind: 'timetable', title: 'Les fractions', subject_id: uid(61), published: true, starts_at: ago(-300), created_at: ago(100) }],
 };
+tables.school_subjects = [{ id: uid(61), school_id: school, name: 'Maths' }, { id: uid(62), school_id: school, name: 'Français' }];
+tables.school_submissions = [{ id: uid(63), school_id: school, item_id: uid(56), student_id: me, answer: 'x', score: 14, graded_at: ago(100) }];
+tables.school_attendance = Array.from({ length: 16 }, (_, i) => ({ school_id: school, class_id: uid(52), student_id: me, day: ago(1440 * i).slice(0, 10), status: i === 4 ? 'absent' : i === 7 ? 'late' : 'present' }));
 const rpc = {
   colombe_my_account: { state: 'active', delete_after: null, show_presence: true, read_receipts: true, accept_requests: true },
   colombe_status_feed: feed, colombe_status_to_clean: [], colombe_status_cleaned: 0, colombe_contact_requests: [], colombe_media_to_clean: [], colombe_see_status: null,
@@ -75,7 +78,7 @@ const tel = await open(430, 900, false); await shot(tel, 'tel_connexion'); await
 const p = await open(430, 900, true); const dock = x => p.mouse.click(x, 850);
 await shot(p, 'tel_messages'); await dock(130); await shot(p, 'tel_statuts'); await p.mouse.click(215, 420); await shot(p, 'tel_voir_statut'); await p.close();
 const p2 = await open(430, 900, true); const dock2 = x => p2.mouse.click(x, 850);
-await dock2(300); await shot(p2, 'tel_ecole'); await p2.mouse.click(215, 285); await shot(p2, 'tel_eleve'); await p2.mouse.click(28, 28); await p2.waitForTimeout(1200); await dock2(380); await shot(p2, 'tel_profil'); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
-const p3 = await open(430, 900, true); await p3.mouse.click(215, 330); await shot(p3, 'tel_conversation'); await p3.close();
-const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 430); await shot(pc, 'pc_conversation'); await pc.close();
+await dock2(300); await shot(p2, 'tel_ecole'); await p2.mouse.click(215, 285); await shot(p2, 'tel_eleve'); await p2.mouse.click(110, 235); await shot(p2, 'tel_tableau'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(320, 235); await shot(p2, 'tel_devoirs'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(320, 370); await shot(p2, 'tel_presences'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(110, 370); await shot(p2, 'tel_cours'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(28, 28); await p2.waitForTimeout(1200); await dock2(380); await shot(p2, 'tel_profil'); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
+const p3 = await open(430, 900, true); await p3.mouse.click(215, 330); await shot(p3, 'tel_conversation'); await p3.mouse.click(130, 32); await shot(p3, 'tel_contact'); await p3.close();
+const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 430); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
 await browser.close(); server.close();

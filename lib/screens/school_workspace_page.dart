@@ -9,6 +9,7 @@ import '../services/language_service.dart';
 import '../services/notice_service.dart';
 import '../widgets/fee_list.dart';
 import '../widgets/nuit.dart';
+import '../widgets/school_spaces.dart';
 import 'ai_assistant_page.dart';
 import '../widgets/parent_overview.dart';
 import '../widgets/school_overview.dart';
@@ -557,6 +558,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (_memberships.isEmpty && _children.isEmpty && !_platform)
+                  NoSchoolCard(onJoin: _openDirectory),
                 GlowRow(
                   icon: Icons.school_rounded,
                   color: Nuit.orange,
@@ -847,14 +850,107 @@ Future<void> openSchool(BuildContext context, String school) async {
   );
 }
 
+enum SchoolView { courses, homework, dashboard }
+
+/// Cours, Devoirs et Tableau de la barre d'ordinateur : ouvre directement mon école.
+class SchoolShortcut extends StatefulWidget {
+  const SchoolShortcut({super.key, required this.view, required this.onSchool});
+  final SchoolView view;
+  final VoidCallback onSchool;
+
+  @override
+  State<SchoolShortcut> createState() => _SchoolShortcutState();
+}
+
+class _SchoolShortcutState extends State<SchoolShortcut> {
+  late Future<(SchoolRow, String)?> _mine = _find();
+
+  Future<(SchoolRow, String)?> _find() async {
+    final user = supabase.auth.currentUser?.id;
+    if (user == null) return null;
+    final rows = await supabase
+        .from('school_memberships')
+        .select('school_id, role')
+        .eq('user_id', user);
+    if (rows.isEmpty) return null;
+    final row = rows.firstWhere(
+      (r) => r['role'] == 'student' || r['role'] == 'teacher',
+      orElse: () => rows.first,
+    );
+    final school = await supabase
+        .from('schools')
+        .select('name')
+        .eq('id', row['school_id'].toString())
+        .maybeSingle();
+    return (row, school?['name']?.toString() ?? 'Mon école');
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _mine,
+    builder: (context, snapshot) {
+      final title = switch (widget.view) {
+        SchoolView.courses => 'Cours en ligne',
+        SchoolView.homework => 'Mes devoirs',
+        SchoolView.dashboard => 'Mon tableau de bord',
+      };
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      if (snapshot.hasError) {
+        return SpacePage(
+          title: title,
+          child: GlowRow(
+            icon: Icons.cloud_off_rounded,
+            color: Nuit.rouge,
+            title: 'Chargement impossible',
+            subtitle: 'Toucher pour réessayer',
+            onTap: () => setState(() => _mine = _find()),
+          ),
+        );
+      }
+      final mine = snapshot.data;
+      if (mine == null) {
+        return SpacePage(
+          title: title,
+          child: NoSchoolCard(onJoin: widget.onSchool),
+        );
+      }
+      final role = mine.$1['role'];
+      if (role != 'student' && role != 'teacher') {
+        return SpacePage(
+          title: title,
+          child: GlowRow(
+            icon: Icons.school_rounded,
+            color: Nuit.orange,
+            title: mine.$2,
+            subtitle: role == 'parent'
+                ? 'Le suivi de ton enfant est dans École'
+                : 'L’espace de la direction est dans École',
+            onTap: widget.onSchool,
+          ),
+        );
+      }
+      return SchoolConsolePage(
+        school: mine.$1['school_id'].toString(),
+        role: mine.$1['role'].toString(),
+        name: mine.$2,
+        view: widget.view,
+      );
+    },
+  );
+}
+
 class SchoolConsolePage extends StatefulWidget {
   const SchoolConsolePage({
     super.key,
     required this.school,
     required this.role,
     required this.name,
+    this.view,
   });
   final String school, role, name;
+  final SchoolView? view;
   @override
   State<SchoolConsolePage> createState() => _SchoolConsolePageState();
 }
@@ -1709,19 +1805,6 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     );
   }
 
-  Future<void> _notification(SchoolRow row) async {
-    await _run(() async {
-      await supabase
-          .from('school_notifications')
-          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
-          .eq('id', _id(row));
-    });
-    final item = rows('school_items')
-        .where((r) => r['id'] == row['item_id'])
-        .firstOrNull;
-    if (item != null && mounted) await _openItem(item);
-  }
-
   Widget _section(
     String title,
     List<SchoolRow> data, {
@@ -1792,8 +1875,236 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     ),
   );
 
+  void _show(String title, Widget child) => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => SpacePage(title: title, child: child),
+    ),
+  );
+
+  List<SchoolRow> _own(String table) =>
+      rows(table)
+          .where((r) => r['student_id'] == supabase.auth.currentUser?.id)
+          .toList();
+
+  List<SchoolRow> get _published =>
+      rows('school_items').where((r) => r['published'] == true).toList();
+
+  Widget _dashboard() => StudentDashboard(
+    items: _published,
+    submissions: _own('school_submissions'),
+    attendance: _own('school_attendance'),
+    subjects: rows('school_subjects'),
+    now: DateTime.now(),
+  );
+
+  Widget _homework() => HomeworkView(
+    items: _published,
+    submissions: _teacher || _admin
+        ? rows('school_submissions')
+        : _own('school_submissions'),
+    subjects: rows('school_subjects'),
+    now: DateTime.now(),
+    staff: _teacher || _admin,
+    onOpen: _openItem,
+  );
+
+  Widget _courses() => CoursesView(
+    items: _published,
+    subjects: rows('school_subjects'),
+    now: DateTime.now(),
+    onOpen: _openItem,
+  );
+
+  Widget _reports(List<SchoolRow> reports) => ReportsView(
+    school: widget.name,
+    reports: reports,
+    terms: rows('school_terms'),
+    classes: rows('school_classes'),
+    nameFor: (id) => _names[id] ?? 'Élève',
+    onDownload: _exportReport,
+  );
+
+  List<SchoolRow> _of(String table, String student) =>
+      rows(table).where((r) => r['student_id'] == student).toList();
+
+  void _openStudent(SchoolRow enrollment) {
+    final id = enrollment['user_id'].toString();
+    final attendance = _of('school_attendance', id);
+    _show(
+      'Fiche élève · ${_name(id)}',
+      StudentSheet(
+        items: _published
+            .where((i) => i['class_id'] == enrollment['class_id'])
+            .toList(),
+        submissions: _of('school_submissions', id),
+        attendance: attendance,
+        now: DateTime.now(),
+        onAttendance: () => _show(
+          'Présences · ${_name(id)}',
+          AttendanceView(attendance: attendance, now: DateTime.now()),
+        ),
+      ),
+    );
+  }
+
+  void _followStudents() => _openList(
+    'Suivi par élève',
+    rows('school_enrollments'),
+    Nuit.orange,
+    tap: _openStudent,
+    label: (r) =>
+        '${_name(r['user_id'])} · ${options('school_classes')[r['class_id']] ?? ''}',
+  );
+
+  void _teachers() => _openList(
+    'Suivi par professeur',
+    rows('school_memberships').where((r) => r['role'] == 'teacher').toList(),
+    Nuit.violet,
+    label: (r) => _name(r['user_id']),
+    tap: (r) => _show(
+      'Fiche professeur · ${_name(r['user_id'])}',
+      TeacherSheet(
+        teacher: r['user_id'].toString(),
+        items: rows('school_items'),
+        submissions: rows('school_submissions'),
+        now: DateTime.now(),
+      ),
+    ),
+  );
+
+  void _toGrade() => _openList(
+    'Copies à corriger',
+    rows('school_submissions').where((r) => r['graded_at'] == null).toList(),
+    Nuit.violet,
+    tap: _grade,
+    label: (r) =>
+        '${_name(r['student_id'])} · ${options('school_items')[r['item_id']] ?? 'Devoir'}',
+  );
+
+  /// Espace enseignant ou administrateur, en tuiles.
+  Widget _staffSpace() {
+    final waiting = rows('school_submissions')
+        .where((r) => r['graded_at'] == null)
+        .length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _admin ? '🏛️ Espace administrateur' : '👩‍🏫 Espace enseignant',
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        GlowGrid(
+          children: [
+            if (_admin) ...[
+              GlowTile(
+                icon: Icons.child_care_rounded,
+                color: Nuit.orange,
+                title: 'Suivi par élève',
+                subtitle: 'Présences, devoirs, notes',
+                onTap: _followStudents,
+              ),
+              GlowTile(
+                icon: Icons.co_present_rounded,
+                color: Nuit.violet,
+                title: 'Suivi par professeur',
+                subtitle: 'Cours donnés, corrections',
+                onTap: _teachers,
+              ),
+              GlowTile(
+                icon: Icons.groups_rounded,
+                color: Nuit.cyan,
+                title: 'Personnel',
+                subtitle: 'Rôles et accès',
+                onTap: () => _openList(
+                  'Personnel de l’école',
+                  rows('school_memberships')
+                      .where(
+                        (r) => r['role'] == 'admin' || r['role'] == 'teacher',
+                      )
+                      .toList(),
+                  Nuit.cyan,
+                  label: (r) =>
+                      '${_name(r['user_id'])} · ${r['role'] == 'admin' ? 'Direction' : 'Enseignant'}',
+                ),
+              ),
+              GlowTile(
+                icon: Icons.payments_rounded,
+                color: Nuit.vert,
+                title: 'Créer un frais',
+                onTap: _createFee,
+              ),
+            ] else ...[
+              GlowTile(
+                icon: Icons.event_available_rounded,
+                color: Nuit.cyan,
+                title: 'Programmer',
+                subtitle: 'Cours, devoir ou annonce',
+                onTap: _item,
+              ),
+              GlowTile(
+                icon: Icons.child_care_rounded,
+                color: Nuit.orange,
+                title: 'Mes élèves',
+                onTap: _followStudents,
+              ),
+            ],
+            GlowTile(
+              icon: Icons.assignment_rounded,
+              color: Nuit.rose,
+              title: 'Devoirs',
+              onTap: () => _show('Devoirs', _homework()),
+            ),
+            GlowTile(
+              icon: Icons.rate_review_rounded,
+              color: Nuit.violet,
+              title: 'Copies à corriger',
+              subtitle: '$waiting en attente',
+              onTap: _toGrade,
+            ),
+            GlowTile(
+              icon: Icons.fact_check_rounded,
+              color: Nuit.vert,
+              title: 'Faire l’appel',
+              onTap: _attendance,
+            ),
+            GlowTile(
+              icon: Icons.videocam_rounded,
+              color: Nuit.rouge,
+              title: 'Cours',
+              onTap: () => _show('Cours en ligne', _courses()),
+            ),
+            GlowTile(
+              icon: Icons.description_rounded,
+              color: Nuit.bleu,
+              title: 'Bulletins',
+              onTap: () =>
+                  _show('Bulletins', _reports(rows('school_report_cards'))),
+            ),
+            GlowTile(
+              icon: Icons.forum_rounded,
+              color: Nuit.cyan,
+              title: 'Groupes de classe',
+              onTap: () => _openList(
+                'Ma classe',
+                rows('school_classes'),
+                Nuit.cyan,
+                tap: _openClassChat,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+      ],
+    );
+  }
+
   static IconData _sectionIcon(String title) => switch (title) {
     'Notifications' => Icons.notifications_rounded,
+    'Suivi par élève' => Icons.child_care_rounded,
+    'Suivi par professeur' => Icons.co_present_rounded,
+    'Copies à corriger' => Icons.rate_review_rounded,
     'Discussion de classe' || 'Ma classe' => Icons.forum_rounded,
     'Cours, devoirs et annonces' || 'Devoirs' => Icons.assignment_rounded,
     'Remises' => Icons.upload_file_rounded,
@@ -1862,51 +2173,43 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         GlowGrid(
           children: [
             GlowTile(
+              icon: Icons.bar_chart_rounded,
+              color: Nuit.cyan,
+              title: 'Tableau de bord',
+              onTap: () => _show('Mon tableau de bord', _dashboard()),
+            ),
+            GlowTile(
               icon: Icons.assignment_rounded,
               color: Nuit.orange,
               title: 'Devoirs',
               subtitle: '${assignments.length} à rendre',
-              onTap: () => _openList(
-                'Devoirs',
-                published.where((r) => r['kind'] == 'assignment').toList(),
-                Nuit.orange,
-                tap: _openItem,
-                label: (r) => submitted.contains(r['id'])
-                    ? '${_label(r)} · Rendu'
-                    : _label(r),
-              ),
+              onTap: () => _show('Mes devoirs', _homework()),
             ),
             GlowTile(
               icon: Icons.videocam_rounded,
               color: Nuit.rose,
-              title: 'Mes cours',
+              title: 'Cours en ligne',
               subtitle: '${upcoming.length} à venir',
-              onTap: () =>
-                  _openList('Mes cours', upcoming, Nuit.rose, tap: _openItem),
+              onTap: () => _show('Cours en ligne', _courses()),
             ),
             GlowTile(
               icon: Icons.fact_check_rounded,
               color: Nuit.vert,
               title: 'Présences',
-              onTap: () => _openList(
+              onTap: () => _show(
                 'Présences',
-                rows('school_attendance'),
-                Nuit.vert,
-                label: (r) =>
-                    '${r['day']} · ${const {'present': 'Présent', 'absent': 'Absent', 'late': 'Retard'}[r['status']] ?? r['status']}',
+                AttendanceView(
+                  attendance: _own('school_attendance'),
+                  now: DateTime.now(),
+                ),
               ),
             ),
             GlowTile(
               icon: Icons.description_rounded,
               color: Nuit.bleu,
               title: 'Bulletin',
-              onTap: () => _openList(
-                'Bulletin',
-                rows('school_report_cards'),
-                Nuit.bleu,
-                tap: _exportReport,
-                label: (r) => (r['summary'] ?? 'Bulletin').toString(),
-              ),
+              onTap: () =>
+                  _show('Bulletin', _reports(_own('school_report_cards'))),
             ),
             GlowTile(
               icon: Icons.forum_rounded,
@@ -1965,7 +2268,38 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => widget.view == null
+      ? _console()
+      : Scaffold(
+          appBar: AppBar(
+            title: GlowTitle(switch (widget.view!) {
+              SchoolView.courses => 'Cours en ligne',
+              SchoolView.homework => 'Mes devoirs',
+              SchoolView.dashboard => 'Mon tableau de bord',
+            }),
+            actions: [
+              IconButton(
+                tooltip: 'Actualiser',
+                onPressed: _load,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
+          ),
+          body: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+              ? Center(child: Text(_error!))
+              : SpaceBody(
+                  child: switch (widget.view!) {
+                    SchoolView.courses => _courses(),
+                    SchoolView.homework => _homework(),
+                    SchoolView.dashboard =>
+                      _teacher ? _staffSpace() : _dashboard(),
+                  },
+                ),
+        );
+
+  Widget _console() => Scaffold(
     appBar: AppBar(
       title: Text(widget.name),
       actions: [
@@ -1981,6 +2315,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             padding: const EdgeInsets.all(12),
             children: [
               if (widget.role == 'student') _studentOverview(),
+              if (_admin || _teacher) _staffSpace(),
               if (_parentOnly || _myChildren.isNotEmpty)
                 ParentOverview(
                   links: _myChildren,
@@ -2015,56 +2350,47 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                   onReview: _review,
                   nameFor: (id) => _names[id] ?? id,
                 ),
-              Text(
-                'Rôle · ${const {'admin': 'Administrateur', 'teacher': 'Enseignant', 'student': 'Élève', 'parent': 'Parent'}[widget.role] ?? widget.role}',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              _section(
-                'Notifications',
-                rows('school_notifications'),
-                tap: _notification,
-                label: (r) => r['read_at'] == null
-                    ? 'Nouvelle publication'
-                    : 'Publication lue',
-              ),
-              if (!_parentOnly)
-                _section(
-                  'Discussion de classe',
-                  rows('school_classes'),
-                  tap: _openClassChat,
+              if (_admin || _teacher) ...[
+                const Padding(
+                  padding: EdgeInsets.only(top: 6, bottom: 6),
+                  child: Text(
+                    'Gestion',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                  ),
                 ),
-              _section(
-                'Cours, devoirs et annonces',
-                rows('school_items'),
-                add: _admin || _teacher ? _item : null,
-                tap: _openItem,
-                label: (r) =>
-                    '${_label(r)} · ${r['published'] == true ? 'Publié' : 'Brouillon'}',
-              ),
-              if (!_parentOnly) ...[
                 _section(
-                  'Remises',
-                  rows('school_submissions'),
-                  tap: _admin || _teacher ? _grade : null,
+                  'Cours, devoirs et annonces',
+                  rows('school_items'),
+                  add: _admin || _teacher ? _item : null,
+                  tap: _openItem,
                   label: (r) =>
-                      (r['answer'] ?? '').toString() +
-                      (r['score'] == null ? '' : ' · ${r['score']}'),
+                      '${_label(r)} · ${r['published'] == true ? 'Publié' : 'Brouillon'}',
                 ),
-                _section(
-                  'Bulletins',
-                  rows('school_report_cards'),
-                  add: _admin ? _report : null,
-                  tap: _exportReport,
-                  label: (r) =>
-                      '${widget.role == 'student' ? '' : '${_name(r['student_id'])} · '}${r['summary'] ?? ''}${r['signed_at'] == null ? '' : ' · Signé par le parent'}',
-                ),
-                _section(
-                  'Présences',
-                  rows('school_attendance'),
-                  add: _admin || _teacher ? _attendance : null,
-                  label: (r) =>
-                      '${widget.role == 'student' ? '' : '${_name(r['student_id'])} · '}${r['day']} · ${const {'present': 'Présent', 'absent': 'Absent', 'late': 'Retard'}[r['status']] ?? r['status']}${(r['justification'] ?? '').toString().isEmpty ? '' : ' · ${r['justified_by'] == null ? 'Note' : 'Justifié par le parent'} : ${r['justification']}'}',
-                ),
+                if (!_parentOnly) ...[
+                  _section(
+                    'Remises',
+                    rows('school_submissions'),
+                    tap: _admin || _teacher ? _grade : null,
+                    label: (r) =>
+                        (r['answer'] ?? '').toString() +
+                        (r['score'] == null ? '' : ' · ${r['score']}'),
+                  ),
+                  _section(
+                    'Bulletins',
+                    rows('school_report_cards'),
+                    add: _admin ? _report : null,
+                    tap: _exportReport,
+                    label: (r) =>
+                        '${widget.role == 'student' ? '' : '${_name(r['student_id'])} · '}${r['summary'] ?? ''}${r['signed_at'] == null ? '' : ' · Signé par le parent'}',
+                  ),
+                  _section(
+                    'Présences',
+                    rows('school_attendance'),
+                    add: _admin || _teacher ? _attendance : null,
+                    label: (r) =>
+                        '${widget.role == 'student' ? '' : '${_name(r['student_id'])} · '}${r['day']} · ${const {'present': 'Présent', 'absent': 'Absent', 'late': 'Retard'}[r['status']] ?? r['status']}${(r['justification'] ?? '').toString().isEmpty ? '' : ' · ${r['justified_by'] == null ? 'Note' : 'Justifié par le parent'} : ${r['justification']}'}',
+                  ),
+                ],
               ],
               if (widget.role == 'student' && rows('school_fees').isNotEmpty)
                 ExpansionTile(

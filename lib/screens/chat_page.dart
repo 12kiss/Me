@@ -2,6 +2,7 @@ import '../widgets/colombe_avatar.dart';
 import '../services/notice_service.dart';
 import '../services/avatar_design_service.dart';
 import 'call_pages.dart';
+import 'contact_profile_page.dart';
 
 import 'dart:async';
 
@@ -816,6 +817,7 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Future<void> _safetyAction(String action) async {
+    if (action == 'files') return _showConversationFiles();
     try {
       if (action == 'mute') {
         final muted = (await NoticeService.settings()).muted.contains(
@@ -1259,6 +1261,54 @@ class _ChatPageState extends State<ChatPage> {
     });
   }
 
+  Future<void> _call({required bool audio}) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => CallSessionPage(
+        conversationId: widget.conversationId,
+        conversationTitle: widget.title,
+        callId: DateTime.now().microsecondsSinceEpoch.toString(),
+        outgoing: true,
+        targetUserId: widget.counterpartId,
+        audioOnly: audio,
+      ),
+    ),
+  );
+
+  void _openProfile() {
+    if (widget.isGroup) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => GroupInfoPage(
+            conversationId: widget.conversationId,
+            title: widget.title,
+          ),
+        ),
+      );
+      return;
+    }
+    final person = widget.counterpartId;
+    if (person == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ContactProfilePage(
+          userId: person,
+          name: widget.title,
+          status: _presenceText ?? _profileStatusFor(person),
+          photoUrl: _avatars[person],
+          design: _avatarDesigns[person],
+          onAudio: () => _call(audio: true),
+          onVideo: () => _call(audio: false),
+          onFiles: _showConversationFiles,
+          onBlock: () => _safetyAction('block'),
+          onReport: () => _safetyAction('report'),
+        ),
+      ),
+    );
+  }
+
   Color get _tint => Nuit.of(widget.title);
 
   @override
@@ -1285,27 +1335,29 @@ class _ChatPageState extends State<ChatPage> {
         actions: [
           if (!widget.isGroup && widget.counterpartId != null)
             RoundAction(
-              tooltip: 'Appel vidéo privé',
+              tooltip: 'Appel vidéo',
               icon: Icons.videocam_rounded,
               color: Nuit.violet,
               size: 40,
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => CallSessionPage(
-                    conversationId: widget.conversationId,
-                    conversationTitle: widget.title,
-                    callId: DateTime.now().microsecondsSinceEpoch.toString(),
-                    outgoing: true,
-                    targetUserId: widget.counterpartId,
-                  ),
-                ),
-              ),
+              onPressed: () => _call(audio: false),
+            ),
+          const SizedBox(width: 8),
+          if (!widget.isGroup && widget.counterpartId != null)
+            RoundAction(
+              tooltip: 'Appel audio',
+              icon: Icons.call_rounded,
+              color: Nuit.vert,
+              size: 40,
+              onPressed: () => _call(audio: true),
             ),
           PopupMenuButton<String>(
             onSelected: _safetyAction,
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'search', child: Text('Rechercher')),
+              const PopupMenuItem(
+                value: 'files',
+                child: Text('Photos et fichiers partagés'),
+              ),
               if (!widget.isGroup && widget.counterpartId != null)
                 const PopupMenuItem(
                   value: 'block',
@@ -1332,61 +1384,60 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ),
             ),
-          IconButton(
-            tooltip: 'Fichiers partagés',
-            icon: const Icon(Icons.folder_open_outlined),
-            onPressed: _showConversationFiles,
-          ),
         ],
-        title: Row(
-          children: [
-            ColombeAvatar(
-              name: widget.title,
-              radius: 21,
-              group: widget.isGroup,
-              photoUrl: _avatars[widget.counterpartId],
-              design: _avatarDesigns[widget.counterpartId],
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.title,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (_typingName != null)
+        title: InkWell(
+          onTap: _openProfile,
+          child: Row(
+            children: [
+              ColombeAvatar(
+                name: widget.title,
+                radius: 21,
+                group: widget.isGroup,
+                photoUrl: _avatars[widget.counterpartId],
+                design: _avatarDesigns[widget.counterpartId],
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      widget.isGroup ? '$_typingName écrit…' : 'écrit…',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF8EE9F7),
-                      ),
-                    )
-                  else if (widget.isGroup)
-                    const Text(
-                      'Groupe',
-                      style: TextStyle(fontSize: 11, color: Colors.white70),
-                    )
-                  else if (widget.counterpartId != null)
-                    Text(
-                      _presenceText ?? _profileStatusFor(widget.counterpartId!),
-                      maxLines: 1,
+                      widget.title,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.white70,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                ],
+                    if (_typingName != null)
+                      Text(
+                        widget.isGroup ? '$_typingName écrit…' : 'écrit…',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF8EE9F7),
+                        ),
+                      )
+                    else if (widget.isGroup)
+                      const Text(
+                        'Groupe',
+                        style: TextStyle(fontSize: 11, color: Colors.white70),
+                      )
+                    else if (widget.counterpartId != null)
+                      Text(
+                        _presenceText ??
+                            _profileStatusFor(widget.counterpartId!),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.white70,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       body: Column(
