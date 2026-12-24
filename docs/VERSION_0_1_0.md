@@ -68,3 +68,12 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Un bulletin modifié doit être signé de nouveau. Une justification changée par l’école n’est plus marquée « par le parent ».
 - Un enseignant ou un administrateur peut suivre son enfant sans perdre son rôle.
 - Migration à appliquer avant l’installation : `backend/migrations/20261224_role_parent.sql`.
+
+## Version 0.1.3 : créer une école en trois étapes
+
+- Établissements > Créer un établissement : l’école, le directeur choisi par son nom, puis l’année, les classes et les matières.
+- Les classes, matières et dates sont des propositions. Chaque école les adapte.
+- Réservé à la direction de COLOMBE, avec la double vérification. Tout est créé en une fois ; renvoyer la demande ne crée pas de doublon.
+- Les dates se choisissent dans un calendrier, partout dans l’espace école.
+- L’activation de la double vérification est guidée, avec copie de la clé.
+- Migration à appliquer avant l’installation : `backend/migrations/20261224_creation_ecole.sql`.

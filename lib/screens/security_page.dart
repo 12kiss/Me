@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config/supabase_config.dart';
 
@@ -15,6 +17,7 @@ class _SecurityPageState extends State<SecurityPage> {
   final _code = TextEditingController();
   String? _factor;
   String? _secret;
+  String? _link;
   String? _error;
   bool _busy = false;
 
@@ -44,6 +47,7 @@ class _SecurityPageState extends State<SecurityPage> {
         setState(() {
           _factor = result.id;
           _secret = result.totp!.secret;
+          _link = result.totp!.uri;
         });
       }
     } catch (_) {
@@ -55,6 +59,29 @@ class _SecurityPageState extends State<SecurityPage> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _say(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: _secret!));
+    if (mounted) _say('Clé copiée.');
+  }
+
+  Future<void> _open() async {
+    final link = Uri.tryParse(_link ?? '');
+    var opened = false;
+    if (link != null && link.scheme == 'otpauth') {
+      try {
+        opened = await launchUrl(link, mode: LaunchMode.externalApplication);
+      } catch (_) {
+        opened = false;
+      }
+    }
+    if (!opened && mounted) {
+      _say('Aucune application trouvée. Installez-en une ou copiez la clé.');
     }
   }
 
@@ -113,9 +140,40 @@ class _SecurityPageState extends State<SecurityPage> {
                 ),
               if (_secret != null) ...[
                 const Text(
-                  'Ajoutez un compte TOTP dans votre application d’authentification avec cette clé. Gardez-la privée.',
+                  '1. Installez Google Authenticator ou une application semblable.\n'
+                  '2. Ajoutez COLOMBE avec le bouton, ou copiez la clé et choisissez « Saisir une clé ».\n'
+                  '3. Écrivez ici les six chiffres affichés.',
                 ),
-                SelectableText(_secret!),
+                const SizedBox(height: 12),
+                SelectableText(
+                  _secret!,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _copy,
+                      icon: const Icon(Icons.copy_rounded),
+                      label: const Text('Copier la clé'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _open,
+                      icon: const Icon(Icons.open_in_new_rounded),
+                      label: const Text('Ouvrir l’application'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Ne montrez cette clé à personne. Sans l’application d’authentification, vous ne pourrez plus entrer dans ce compte : gardez la clé en lieu sûr.',
+                ),
+                const SizedBox(height: 12),
               ],
               if (_factor != null) ...[
                 TextField(

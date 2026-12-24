@@ -355,4 +355,22 @@ const l5 = await askChild('Enfant A'); await as(dir, A2); await q('select public
 assert.equal((await admin('select * from public.school_parent_links where parent_id=$1', [mum])).length + (await admin('select * from public.school_memberships where user_id=$1', [mum])).length, 0);
 await as(null); await non('select public.colombe_request_child(null,null,null,null)', [], /permission denied/); await non('select * from public.school_parent_links', [], /permission denied/);
 console.log('Rôle parent : seulement son enfant, validé par l’école');
+// ===== Création d'une école en trois étapes =====
+await db.exec('reset role'); await db.exec(await readFile(new URL('../../backend/migrations/20261224_creation_ecole.sql', import.meta.url), 'utf8'));
+const nouv = id(41); await q('insert into auth.users values ($1,$2)', [nouv, 'n@ex.com']); await q("insert into public.profiles(id,display_name,username) values ($1,'Nadège Directrice','nadege.dir')", [nouv]);
+const T = [{ name: 'Trimestre 1', starts_on: '2026-09-07', ends_on: '2026-12-15' }, { name: 'Trimestre 2', starts_on: '2026-12-16', ends_on: '2027-07-02' }];
+const setup = (o = {}) => { const a = { i: id(51), c: 'CD', n: ' Institut   Lumière ', z: 'Africa/Kinshasa', l: ['primary', 'secondary'], d: nouv, y: '2026-2027', s: '2026-09-07', e: '2027-07-02', t: T, k: ['1re primaire', ' 1RE  primaire ', '2e primaire', ''], m: ['Français', 'Maths'], r: 90, ...o };
+  return one('select public.colombe_setup_school($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)', [a.i, a.c, a.n, 'Goma', a.z, a.l, a.d, a.y, a.s, a.e, JSON.stringify(a.t), a.k, a.m, a.r]); };
+for (const [u, o] of [[nouv, A2], [root, {}], [dir, A2]]) { await as(u, o); await assert.rejects(setup(), /Forbidden/); await non("select public.colombe_direction_find('na')", [], /Forbidden/); }
+await as(root, A2); assert.deepEqual((await one("select public.colombe_direction_find('NADÈGE')")).map(x => x.id), [nouv]); assert.equal((await one("select public.colombe_direction_find('@nadege')")).length, 1); assert.equal((await one("select public.colombe_direction_find('n')")).length, 0);
+for (const [o, motif] of [[{ n: 'x' }, /school_invalid/], [{ c: 'ZZ' }, /school_invalid/], [{ z: 'Lune' }, /school_invalid/], [{ l: [] }, /school_invalid/], [{ l: ['lycée'] }, /school_invalid/], [{ d: id(99) }, /director/], [{ d: ali }, /director/], [{ e: '2026-09-01' }, /year/], [{ k: [' '] }, /classes/], [{ m: [] }, /classes/], [{ r: 5000 }, /trial/], [{ t: [] }, /terms/], [{ t: [{ ...T[0], starts_on: '2026-01-01' }] }, /terms/], [{ t: [T[0], { ...T[1], starts_on: '2026-12-10' }] }, /terms/], [{ c: null }, /school_invalid/]]) await assert.rejects(setup(o), motif);
+assert.equal((await admin("select * from public.schools where id=$1", [id(51)])).length, 0); // une erreur ne laisse rien derrière elle
+await as(root, A2); assert.equal(await setup(), id(51)); assert.equal(await setup(), id(51)); await assert.rejects(setup({ i: id(52), n: 'INSTITUT LUMIÈRE' }), /school_exists/);
+await as(nouv, A2); assert.deepEqual((await q('select name from public.school_classes order by name')).map(x => x.name), ['1re primaire', '2e primaire']); assert.equal((await q('select * from public.school_terms')).length, 2); assert.equal((await q('select * from public.school_subjects')).length, 2);
+const lum = (await q('select * from public.schools where id=$1', [id(51)]))[0]; assert.equal(lum.name, 'Institut Lumière'); assert.equal((await q('select status from public.school_subscriptions'))[0].status, 'trial');
+// la chaîne complète : l'élève demande sa classe, la direction accepte, le parent est relié
+await as(oth); const kl = (await one("select jsonb_agg(c) from public.colombe_directory_classes($1) c", [id(51)]))[0]; const rj = await one('select public.colombe_request_school($1,$2)', [id(51), kl.id]);
+await as(nouv, A2); await q("select public.colombe_review_request($1,true,'student')", [rj]); await as(dad); const lk = await one("select public.colombe_request_child($1,'Curieux','','father')", [id(51)]); await as(nouv, A2); await q('select public.colombe_review_child($1,true,$2)', [lk, oth]); await as(dad); assert.ok((await q('select * from public.school_enrollments where school_id=$1', [id(51)])).every(x => x.user_id === oth));
+await as(null); await non("select public.colombe_direction_find('na')", [], /permission denied/);
+console.log('Création d’école : complète, sans doublon, réservée à la direction');
 await db.close();

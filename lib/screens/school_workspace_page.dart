@@ -14,6 +14,7 @@ import 'school_chat_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
 import 'school_directory_page.dart';
+import 'school_wizard_page.dart';
 
 typedef SchoolRow = Map<String, dynamic>;
 
@@ -22,6 +23,8 @@ String _label(SchoolRow row) =>
     (row['name'] ?? row['title'] ?? row['display_name'] ?? row['id'])
         .toString();
 
+enum _Kind { text, day, moment, number }
+
 class _Field {
   const _Field(
     this.key,
@@ -29,7 +32,9 @@ class _Field {
     this.options,
     this.optional = false,
     this.initial = '',
+    this.kind = _Kind.text,
   });
+  final _Kind kind;
   final String key;
   final String label;
   final Map<String, String>? options;
@@ -79,6 +84,52 @@ class _SchoolFormState extends State<_SchoolForm> {
     super.dispose();
   }
 
+  bool _dated(_Field field) =>
+      field.kind == _Kind.day || field.kind == _Kind.moment;
+
+  /// Le calendrier remplit le champ ; la valeur envoyée garde le format du serveur.
+  Future<void> _pickDate(_Field field) async {
+    final current =
+        DateTime.tryParse(_values[field.key] ?? '')?.toLocal() ??
+        DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(current.year - 5),
+      lastDate: DateTime(current.year + 6),
+    );
+    if (day == null || !mounted) return;
+    if (field.kind == _Kind.day) {
+      _values[field.key] = isoDay(day);
+      _controllers[field.key]!.text = shownDay(day);
+      return;
+    }
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+    );
+    if (time == null || !mounted) return;
+    _values[field.key] = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      time.hour,
+      time.minute,
+    ).toUtc().toIso8601String();
+    _controllers[field.key]!.text =
+        '${shownDay(day)} à ${time.hour} h ${time.minute.toString().padLeft(2, '0')}';
+  }
+
+  String? _check(_Field field, String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return field.optional ? null : 'Champ obligatoire';
+    if (field.kind == _Kind.number &&
+        (num.tryParse(text.replaceAll(',', '.')) ?? -1) < 0) {
+      return 'Écrivez un nombre';
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(translate(context, widget.title)),
@@ -96,15 +147,21 @@ class _SchoolFormState extends State<_SchoolForm> {
                   child: field.options == null
                       ? TextFormField(
                           controller: _controllers[field.key],
+                          readOnly: _dated(field),
+                          onTap: _dated(field) ? () => _pickDate(field) : null,
+                          keyboardType: field.kind == _Kind.number
+                              ? const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                )
+                              : null,
                           decoration: InputDecoration(
                             labelText: translate(context, field.label),
                             border: const OutlineInputBorder(),
+                            suffixIcon: _dated(field)
+                                ? const Icon(Icons.event_outlined)
+                                : null,
                           ),
-                          validator: (value) =>
-                              !field.optional &&
-                                  (value == null || value.trim().isEmpty)
-                              ? 'Champ obligatoire'
-                              : null,
+                          validator: (value) => _check(field, value),
                         )
                       : DropdownButtonFormField<String>(
                           initialValue:
@@ -153,8 +210,13 @@ class _SchoolFormState extends State<_SchoolForm> {
       FilledButton(
         onPressed: () {
           if (!_formKey.currentState!.validate()) return;
-          for (final entry in _controllers.entries) {
-            _values[entry.key] = entry.value.text.trim();
+          for (final field in widget.fields) {
+            final controller = _controllers[field.key];
+            if (controller == null || _dated(field)) continue;
+            final text = controller.text.trim();
+            _values[field.key] = field.kind == _Kind.number
+                ? text.replaceAll(',', '.')
+                : text;
           }
           Navigator.pop(context, Map<String, String>.from(_values));
         },
@@ -350,35 +412,60 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
     if (mounted) await _load();
   }
 
+  /// Les actions de la direction demandent la double vérification.
+  Future<bool> _secured() async {
+    bool verified() =>
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel().currentLevel ==
+        AuthenticatorAssuranceLevels.aal2;
+    if (verified()) return true;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SecurityPage()),
+    );
+    return mounted && verified();
+  }
+
   Future<void> _createSchool() async {
-    final data = await _form(context, 'Créer un établissement', const [
-      _Field('country', 'Code pays ISO (ex. CD)'),
-      _Field('countryName', 'Nom du pays'),
-      _Field('name', 'Nom de l’établissement'),
-      _Field('address', 'Adresse', optional: true),
-      _Field('timezone', 'Fuseau horaire', initial: 'UTC'),
-      _Field('admin', 'UUID du premier administrateur'),
-    ]);
-    if (data == null) return;
-    await _run(
-      () => supabase.rpc(
-        'colombe_create_school',
-        params: {
-          'p_country': data['country'],
-          'p_country_name': data['countryName'],
-          'p_name': data['name'],
-          'p_address': data['address'],
-          'p_timezone': data['timezone'],
-          'p_admin': data['admin'],
-        },
+    if (!await _secured() || !mounted) return;
+    final uid = supabase.auth.currentUser!.id;
+    Map<String, dynamic>? me;
+    try {
+      me = await supabase
+          .from('profiles')
+          .select('id,display_name,username,avatar_url,avatar_design')
+          .eq('id', uid)
+          .maybeSingle();
+    } catch (_) {
+      // Le nom affiché est secondaire : la création reste possible.
+    }
+    if (!mounted) return;
+    final created = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SchoolWizardPage(
+          countries: _countries,
+          me: me ?? {'id': uid, 'display_name': 'Moi'},
+          find: (query) async => List<SchoolRow>.from(
+            await supabase.rpc(
+              'colombe_direction_find',
+              params: {'p_query': query},
+            ),
+          ),
+          create: (params) =>
+              supabase.rpc('colombe_setup_school', params: params),
+        ),
       ),
     );
+    if (created == null || !mounted) return;
+    _school = created;
+    await _load();
   }
 
   Future<void> _createPlan() async {
+    if (!await _secured() || !mounted) return;
     final data = await _form(context, 'Créer un tarif approuvé', const [
       _Field('name', 'Nom du plan'),
-      _Field('currency', 'Devise ISO'),
+      _Field('currency', 'Devise (ex. USD ou CDF)'),
       _Field('amount', 'Montant en unités mineures'),
       _Field('days', 'Durée en jours'),
     ]);
@@ -398,6 +485,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
   }
 
   Future<void> _subscription(String school) async {
+    if (!await _secured() || !mounted) return;
     final plans = List<SchoolRow>.from(
       await supabase.from('school_plans').select().eq('enabled', true),
     );
@@ -419,11 +507,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
           'expired': 'Expiré',
         },
       ),
-      const _Field(
-        'until',
-        'Fin ISO 8601 (ex. 2027-01-31T23:59:00Z)',
-        optional: true,
-      ),
+      const _Field('until', 'Date de fin', optional: true, kind: _Kind.moment),
     ]);
     if (data == null) return;
     await _run(
@@ -504,6 +588,11 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                     onPressed: active == null
                         ? null
                         : () async {
+                            if (active['role'] == 'admin' &&
+                                !await _secured()) {
+                              return;
+                            }
+                            if (!context.mounted) return;
                             await Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -632,7 +721,13 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                 for (final s in matches)
                   ListTile(
                     title: Text(_label(s)),
-                    subtitle: Text(s['country_code'].toString()),
+                    subtitle: Text(
+                      [
+                        s['country_code'].toString(),
+                        for (final l in (s['levels'] as List?) ?? const [])
+                          schoolLevels[l] ?? '',
+                      ].join(' · '),
+                    ),
                     trailing: _platform
                         ? IconButton(
                             tooltip: 'Abonnement',
@@ -889,9 +984,24 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         optional: _admin,
       ),
       const _Field('resource_url', 'Lien HTTPS ou document', optional: true),
-      const _Field('starts_at', 'Début ISO 8601', optional: true),
-      const _Field('due_at', 'Échéance ISO 8601', optional: true),
-      const _Field('max_points', 'Barème du devoir', optional: true),
+      const _Field(
+        'starts_at',
+        'Début du cours',
+        optional: true,
+        kind: _Kind.moment,
+      ),
+      const _Field(
+        'due_at',
+        'À rendre pour',
+        optional: true,
+        kind: _Kind.moment,
+      ),
+      const _Field(
+        'max_points',
+        'Barème du devoir (ex. 20)',
+        optional: true,
+        kind: _Kind.number,
+      ),
       const _Field(
         'published',
         'Publication',
@@ -1309,7 +1419,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
 
   Future<void> _grade(SchoolRow submission) async {
     final data = await _form(context, 'Corriger la remise', const [
-      _Field('score', 'Note'),
+      _Field('score', 'Note', kind: _Kind.number),
       _Field('feedback', 'Commentaire', optional: true),
     ]);
     if (data == null) return;
@@ -1397,7 +1507,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       _insert('school_attendance', 'Enregistrer une présence', [
         _Field('class_id', 'Classe', options: options('school_classes')),
         _Field('student_id', 'Élève', options: _students),
-        const _Field('day', 'Date AAAA-MM-JJ'),
+        const _Field('day', 'Date', kind: _Kind.day),
         const _Field(
           'status',
           'Présence',
@@ -1771,8 +1881,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                   rows('school_years'),
                   add: () => _insert('school_years', 'Année', const [
                     _Field('name', 'Nom'),
-                    _Field('starts_on', 'Début AAAA-MM-JJ'),
-                    _Field('ends_on', 'Fin AAAA-MM-JJ'),
+                    _Field('starts_on', 'Début', kind: _Kind.day),
+                    _Field('ends_on', 'Fin', kind: _Kind.day),
                   ]),
                 ),
                 _section(
@@ -1785,8 +1895,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       options: options('school_years'),
                     ),
                     const _Field('name', 'Nom'),
-                    const _Field('starts_on', 'Début AAAA-MM-JJ'),
-                    const _Field('ends_on', 'Fin AAAA-MM-JJ'),
+                    const _Field('starts_on', 'Début', kind: _Kind.day),
+                    const _Field('ends_on', 'Fin', kind: _Kind.day),
                   ]),
                 ),
                 _section(
