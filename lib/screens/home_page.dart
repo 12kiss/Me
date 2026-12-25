@@ -53,9 +53,15 @@ class _ChatSummary {
 enum HomeSection { all, messages, groups }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.section = HomeSection.all, this.onSchool});
+  const HomePage({
+    super.key,
+    this.section = HomeSection.all,
+    this.onSchool,
+    this.onDashboard,
+  });
   final HomeSection section;
   final VoidCallback? onSchool;
+  final VoidCallback? onDashboard;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -68,6 +74,9 @@ class _HomePageState extends State<HomePage> {
   int _filter = 0;
   bool _greeting = true;
   List<String> _today = const [];
+  List<String> _allToday = const [];
+  bool _expanded = false;
+  final _searchField = TextEditingController();
   _ChatSummary? _selectedChat;
   final Set<String> _favorites = {};
   late final _prefs = ChatPrefs.of(_myId);
@@ -96,6 +105,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _searchField.dispose();
     _refreshTimer?.cancel();
     _prefs.removeListener(_prefsChanged);
     if (_messagesChannel != null) {
@@ -459,7 +469,7 @@ class _HomePageState extends State<HomePage> {
             .gte('starts_at', now.toUtc().toIso8601String())
             .lt('starts_at', midnight.toUtc().toIso8601String())
             .order('starts_at', ascending: true)
-            .limit(3),
+            .limit(20),
         supabase
             .from('school_items')
             .select('title, due_at')
@@ -471,7 +481,7 @@ class _HomePageState extends State<HomePage> {
               now.add(const Duration(days: 7)).toUtc().toIso8601String(),
             )
             .order('due_at', ascending: true)
-            .limit(3),
+            .limit(20),
       ]);
       String hour(Object? value) {
         final time = DateTime.parse(value.toString()).toLocal();
@@ -482,14 +492,25 @@ class _HomePageState extends State<HomePage> {
       }
 
       if (!mounted) return;
-      setState(
-        () => _today = [
+      String day(Object? value) {
+        final date = DateTime.parse(value.toString()).toLocal();
+        return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}';
+      }
+
+      setState(() {
+        _today = [
           if (found[0].isNotEmpty)
-            '📅 ${found[0].map((r) => '${r['title']} à ${hour(r['starts_at'])}').join(' · ')}',
+            '📅 ${found[0].take(3).map((r) => '${r['title']} à ${hour(r['starts_at'])}').join(' · ')}',
           if (found[1].isNotEmpty)
-            '📝 À rendre : ${found[1].map((r) => r['title']).join(', ')}',
-        ],
-      );
+            '📝 À rendre : ${found[1].take(3).map((r) => r['title']).join(', ')}',
+        ];
+        _allToday = [
+          for (final r in found[0])
+            '📅 ${hour(r['starts_at'])} · ${r['title']}',
+          for (final r in found[1])
+            '📝 Pour le ${day(r['due_at'])} · ${r['title']}',
+        ];
+      });
     } catch (_) {
       // Sans école, la carte montre seulement les messages.
     }
@@ -769,18 +790,44 @@ class _HomePageState extends State<HomePage> {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
-          Text(
-            unread == 0
-                ? 'Belle journée à toi. Tu as tout lu.'
-                : '💬 $unread discussion${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}',
+          const Text('Belle journée à toi.'),
+          if (unread > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                '💬 $unread discussion${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}',
+              ),
+            ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 170),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final line in _expanded ? _allToday : _today)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(line),
+                    ),
+                ],
+              ),
+            ),
           ),
-          for (final line in _today)
-            Padding(padding: const EdgeInsets.only(top: 3), child: Text(line)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 6,
             children: [
+              if (_allToday.isNotEmpty)
+                ActionChip(
+                  label: Text(_expanded ? '▴ Réduire' : '▾ Tout voir'),
+                  onPressed: () => setState(() => _expanded = !_expanded),
+                ),
+              if (widget.onDashboard != null)
+                ActionChip(
+                  label: const Text('📊 Mon tableau de bord'),
+                  onPressed: widget.onDashboard,
+                ),
               if (widget.onSchool != null)
                 ActionChip(
                   label: const Text('🎓 Voir mon école'),
@@ -986,38 +1033,6 @@ class _HomePageState extends State<HomePage> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: TextField(
-              onChanged: (value) => setState(() => _search = value),
-              decoration: const InputDecoration(
-                hintText: 'Rechercher',
-                prefixIcon: Icon(Icons.search_rounded),
-              ),
-            ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                for (var i = 0; i < (groups ? 3 : 4); i++) ...[
-                  ChoiceChip(
-                    label: Text(['Tous', 'Non lus', 'Favoris', 'Groupes'][i]),
-                    selected: _filter == i,
-                    backgroundColor: Nuit.at(i).withValues(alpha: .3),
-                    side: BorderSide(color: Nuit.at(i)),
-                    labelStyle: TextStyle(
-                      color: _filter == i ? Nuit.ink : Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    onSelected: (_) => setState(() => _filter = i),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ],
-            ),
-          ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -1029,6 +1044,39 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         if (_greeting && !groups && _loadError == null)
                           _greetingCard(),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                        child: TextField(
+                          controller: _searchField,
+                          onChanged: (value) => setState(() => _search = value),
+                          decoration: const InputDecoration(
+                            hintText: 'Rechercher',
+                            prefixIcon: Icon(Icons.search_rounded),
+                          ),
+                        ),
+                      ),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < (groups ? 3 : 4); i++) ...[
+                              ChoiceChip(
+                                label: Text(['Tous', 'Non lus', 'Favoris', 'Groupes'][i]),
+                                selected: _filter == i,
+                                backgroundColor: Nuit.at(i).withValues(alpha: .3),
+                                side: BorderSide(color: Nuit.at(i)),
+                                labelStyle: TextStyle(
+                                  color: _filter == i ? Nuit.ink : Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                onSelected: (_) => setState(() => _filter = i),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                          ],
+                        ),
+                      ),
                         if (_loadError != null)
                           ListTile(
                             leading: const Icon(Icons.cloud_off_outlined),

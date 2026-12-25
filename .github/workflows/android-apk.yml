@@ -83,7 +83,7 @@ jobs:
       - name: Build web application
         env:
           WEB_BASE_HREF: ${{ vars.COLOMBE_WEB_BASE_HREF }}
-        run: flutter build web --base-href "${WEB_BASE_HREF:-/Me/app/}" --no-wasm-dry-run
+        run: flutter build web --base-href "${WEB_BASE_HREF:-/app/}" --no-wasm-dry-run
       - uses: actions/upload-artifact@v4
         with:
           name: COLOMBE-Web-App

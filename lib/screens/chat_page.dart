@@ -90,6 +90,21 @@ class _ChatPageState extends State<ChatPage> {
   DateTime? _otherReadAt;
   String? _presenceText;
   String? _typingName;
+  int? _memberCount;
+
+  Future<void> _countMembers() async {
+    try {
+      final rows = await supabase
+          .from('conversation_members')
+          .select('user_id')
+          .eq('conversation_id', widget.conversationId);
+      if (mounted && rows.isNotEmpty) {
+        setState(() => _memberCount = rows.length);
+      }
+    } catch (_) {
+      // Le titre du groupe reste affiché sans le nombre.
+    }
+  }
   Map<String, dynamic>? _replyingTo;
   Map<String, dynamic>? _editing;
   bool _canPost = true;
@@ -180,6 +195,7 @@ class _ChatPageState extends State<ChatPage> {
         }),
       );
     }
+    if (widget.isGroup) unawaited(_countMembers());
     _reactionsSubscription = supabase
         .from('message_reactions')
         .stream(primaryKey: ['message_id', 'user_id'])
@@ -623,36 +639,72 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _attach() async {
     final picker = ImagePicker();
+    final direct = !widget.isGroup && widget.counterpartId != null;
+    final items = [
+      if (picker.supportsImageSource(ImageSource.camera))
+        ('camera', 'Photo', Icons.photo_camera_rounded, Nuit.rose),
+      ('gallery', 'Galerie', Icons.photo_library_rounded, Nuit.violet),
+      ('music', 'Musique', Icons.music_note_rounded, Nuit.orange),
+      ('file', 'Document', Icons.description_rounded, Nuit.bleu),
+      if (direct) ('audio', 'Appel', Icons.call_rounded, Nuit.vert),
+      if (direct) ('video', 'Vidéo appel', Icons.videocam_rounded, Nuit.cyan),
+    ];
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (picker.supportsImageSource(ImageSource.camera))
-              ListTile(
-                leading: const Icon(Icons.photo_camera_rounded),
-                title: const Text('Prendre une photo'),
-                onTap: () => Navigator.pop(context, 'camera'),
-              ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choisir une photo'),
-              onTap: () => Navigator.pop(context, 'gallery'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.attach_file),
-              title: const Text('Envoyer un fichier'),
-              subtitle: const Text('25 Mo maximum'),
-              onTap: () => Navigator.pop(context, 'file'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 14,
+            children: [
+              for (final (value, label, icon, color) in items)
+                InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => Navigator.pop(context, value),
+                  child: SizedBox(
+                    width: 84,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GlowIcon(icon, color: color, size: 56),
+                        const SizedBox(height: 6),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
     if (choice == null || !mounted) return;
-    if (choice == 'file') return _pickAndUploadAttachment();
+    if (choice == 'audio') return _call(audio: true);
+    if (choice == 'video') return _call(audio: false);
+    if (choice == 'file') {
+      return _pickAndUploadAttachment(const [
+        'pdf',
+        'txt',
+        'doc',
+        'docx',
+        'xls',
+        'xlsx',
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+      ]);
+    }
+    if (choice == 'music') {
+      return _pickAndUploadAttachment(const ['mp3', 'm4a', 'wav']);
+    }
     try {
       final picked = await picker.pickImage(
         source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
@@ -1351,27 +1403,13 @@ class _ChatPageState extends State<ChatPage> {
     });
   }
 
-  Future<void> _pickAndUploadAttachment() async {
+  Future<void> _pickAndUploadAttachment(List<String> extensions) async {
     if (_uploadingAttachment) return;
     setState(() => _uploadingAttachment = true);
     try {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
-        allowedExtensions: [
-          'pdf',
-          'jpg',
-          'jpeg',
-          'png',
-          'webp',
-          'mp3',
-          'm4a',
-          'wav',
-          'txt',
-          'doc',
-          'docx',
-          'xls',
-          'xlsx',
-        ],
+        allowedExtensions: extensions,
       );
       if (file == null || !mounted) return;
       final length = await file.length();
@@ -1842,9 +1880,14 @@ class _ChatPageState extends State<ChatPage> {
                         ),
                       )
                     else if (widget.isGroup)
-                      const Text(
-                        'Groupe',
-                        style: TextStyle(fontSize: 11, color: Colors.white70),
+                      Text(
+                        _memberCount == null
+                            ? 'Groupe'
+                            : '$_memberCount membre${_memberCount! > 1 ? 's' : ''}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.white70,
+                        ),
                       )
                     else if (widget.counterpartId != null)
                       Text(
@@ -2050,7 +2093,7 @@ class _ChatPageState extends State<ChatPage> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     RoundAction(
-                      tooltip: 'Photo ou fichier',
+                      tooltip: 'Joindre',
                       icon: Icons.add_rounded,
                       color: Nuit.violet,
                       busy: _uploadingAttachment,

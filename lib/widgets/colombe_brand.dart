@@ -22,6 +22,9 @@ class _DovePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 100, size.height / 100);
+    // Comme dans la maquette : tournée vers la gauche, un rameau au bec.
+    canvas.translate(100, 0);
+    canvas.scale(-1, 1);
     final bird = Path()
       ..moveTo(7, 12)
       ..cubicTo(21, 28, 38, 35, 55, 40)
@@ -43,6 +46,25 @@ class _DovePainter extends CustomPainter {
       1.8,
       Paint()..color = const Color(0xFF173752),
     );
+    final olive = Paint()
+      ..color = const Color(0xFF7FBF5F)
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(const Offset(94, 42), const Offset(91, 18), olive);
+    for (final (x, y, angle) in const [
+      (96.0, 29.0, -.7),
+      (87.0, 25.0, .7),
+      (93.0, 15.0, -.3),
+    ]) {
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(angle);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 13, height: 6),
+        olive,
+      );
+      canvas.restore();
+    }
     canvas.restore();
   }
 

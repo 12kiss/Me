@@ -574,7 +574,7 @@ class NuitDock extends StatelessWidget {
                 child: Align(
                   heightFactor: 1,
                   child: Tooltip(
-                    message: 'COLOMBE IA',
+                    message: 'Ta constellation',
                     child: InkResponse(
                       onTap: onDove,
                       radius: 34,

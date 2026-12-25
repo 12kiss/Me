@@ -9,6 +9,7 @@ import 'call_pages.dart';
 import 'group_call_page.dart';
 import 'help_page.dart';
 import 'home_page.dart';
+import 'my_code_page.dart';
 import 'notices_page.dart';
 import 'profile_page.dart';
 import 'school_workspace_page.dart';
@@ -16,6 +17,7 @@ import 'status_page.dart';
 import '../services/notice_service.dart';
 import '../services/ring_service.dart';
 import '../widgets/colombe_brand.dart';
+import '../widgets/constellation.dart';
 import '../widgets/nuit.dart';
 
 class FeatureHubPage extends StatefulWidget {
@@ -356,6 +358,48 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     });
   }
 
+  /// La colombe du milieu : cinq raccourcis, chacun avec son retour.
+  Future<void> _openConstellation() async {
+    final star = await showConstellation(context);
+    if (star == null || !mounted) return;
+    void school() {
+      Navigator.of(context).pop();
+      _selectSection(2);
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => switch (star) {
+          ConstellationStar.help => const HelpPage(),
+          ConstellationStar.assistant => const AiAssistantPage(),
+          ConstellationStar.code => const MyCodePage(),
+          ConstellationStar.report => SchoolShortcut(
+            view: SchoolView.report,
+            onSchool: school,
+          ),
+          ConstellationStar.homework => SchoolShortcut(
+            view: SchoolView.homework,
+            onSchool: school,
+          ),
+        },
+      ),
+    );
+  }
+
+  void _openDashboard() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SchoolShortcut(
+          view: SchoolView.dashboard,
+          onSchool: () {
+            Navigator.of(context).pop();
+            _selectSection(2);
+          },
+        ),
+      ),
+    );
+  }
+
   static const _dock = 4;
   static const List<NuitDestination> _destinations = [
     (icon: Icons.chat_bubble_rounded, color: Nuit.vert, label: 'Messages'),
@@ -376,7 +420,11 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     if (!_visited.contains(index)) return const SizedBox.shrink();
     void school() => _selectSection(2);
     return switch (index) {
-      0 => HomePage(section: HomeSection.messages, onSchool: school),
+      0 => HomePage(
+        section: HomeSection.messages,
+        onSchool: school,
+        onDashboard: _openDashboard,
+      ),
       1 => const StatusPage(),
       2 => const SchoolWorkspacePage(),
       3 => const ProfilePage(),
@@ -431,10 +479,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                 items: _destinations.sublist(0, _dock),
                 selected: section,
                 onSelected: _selectSection,
-                onDove: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AiAssistantPage()),
-                ),
+                onDove: _openConstellation,
               ),
       );
     },

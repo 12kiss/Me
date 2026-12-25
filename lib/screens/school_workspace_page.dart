@@ -867,9 +867,9 @@ Future<void> openSchool(BuildContext context, String school) async {
   );
 }
 
-enum SchoolView { courses, homework, dashboard }
+enum SchoolView { courses, homework, dashboard, report }
 
-/// Cours, Devoirs et Tableau de la barre d'ordinateur : ouvre directement mon école.
+/// Cours, Devoirs, Tableau et Bulletin en raccourci : ouvre directement mon école.
 class SchoolShortcut extends StatefulWidget {
   const SchoolShortcut({super.key, required this.view, required this.onSchool});
   final SchoolView view;
@@ -910,6 +910,7 @@ class _SchoolShortcutState extends State<SchoolShortcut> {
         SchoolView.courses => 'Cours en ligne',
         SchoolView.homework => 'Mes devoirs',
         SchoolView.dashboard => 'Mon tableau de bord',
+        SchoolView.report => 'Bulletin',
       };
       if (snapshot.connectionState != ConnectionState.done) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -2292,6 +2293,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               SchoolView.courses => 'Cours en ligne',
               SchoolView.homework => 'Mes devoirs',
               SchoolView.dashboard => 'Mon tableau de bord',
+              SchoolView.report => 'Bulletin',
             }),
             actions: [
               IconButton(
@@ -2311,6 +2313,11 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                     SchoolView.homework => _homework(),
                     SchoolView.dashboard =>
                       _teacher ? _staffSpace() : _dashboard(),
+                    SchoolView.report => _reports(
+                      _teacher
+                          ? rows('school_report_cards')
+                          : _own('school_report_cards'),
+                    ),
                   },
                 ),
         );
