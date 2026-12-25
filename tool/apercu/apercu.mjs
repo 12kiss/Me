@@ -34,7 +34,7 @@ tables.school_submissions = [{ id: uid(63), school_id: school, item_id: uid(56),
 tables.school_attendance = Array.from({ length: 16 }, (_, i) => ({ school_id: school, class_id: uid(52), student_id: me, day: ago(1440 * i).slice(0, 10), status: i === 4 ? 'absent' : i === 7 ? 'late' : 'present' }));
 tables.conversation_reads = [{ conversation_id: uid(21), user_id: me, last_read_at: ago(42) }];
 const rpc = {
-  colombe_send_message: uid(99), colombe_notice_prefs: { off: [], muted: [] },
+  colombe_notice_prefs: { off: [], muted: [] },
   colombe_my_account: { state: 'active', delete_after: null, show_presence: true, read_receipts: true, accept_requests: true },
   colombe_status_feed: feed, colombe_status_to_clean: [], colombe_status_cleaned: 0, colombe_contact_requests: [], colombe_media_to_clean: [], colombe_see_status: null,
 };
@@ -48,7 +48,7 @@ const answer = route => {
   if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
   let data;
   if (url.pathname.startsWith('/auth/')) data = name === 'user' ? user : session;
-  else if (url.pathname.includes('/rpc/')) data = name in rpc ? rpc[name] : [];
+  else if (url.pathname.includes('/rpc/')) data = name === 'colombe_send_message' ? q.postDataJSON().p_client_message_id : name in rpc ? rpc[name] : [];
   else if (name === 'conversation_members') data = url.searchParams.get('select')?.includes('conversations') ? conv.map(c => ({ conversation_id: c.id, conversations: c })) : [[21, 11], [22, 12], [23, 13], [24, 12]].map(([c, u]) => ({ conversation_id: uid(c), user_id: uid(u) }));
   else {
     data = [...(tables[name] ?? [])];
@@ -89,7 +89,7 @@ await p4.mouse.click(215, 360); await p4.waitForTimeout(2500);
 await p4.mouse.click(200, 868); await p4.waitForTimeout(500); await p4.keyboard.type('Salut Amina !'); await p4.keyboard.press('Enter'); await p4.waitForTimeout(700); await p4.keyboard.type('On révise ce soir ?'); await p4.keyboard.press('Enter'); await shot(p4, 'tel_envoi');
 await appui(130, 640); await shot(p4, 'tel_menu'); await p4.mouse.click(215, 60); await p4.waitForTimeout(800);
 await p4.mouse.click(82, 868); await shot(p4, 'tel_emojis'); await p4.mouse.click(82, 668); await p4.waitForTimeout(800); await p4.keyboard.type('Je finis mon exer'); await p4.waitForTimeout(900);
-await p4.mouse.click(28, 32); await shot(p4, 'tel_brouillon'); await appui(215, 420); await shot(p4, 'tel_rangement'); await p4.close();
+await p4.mouse.click(28, 32); await shot(p4, 'tel_brouillon'); await appui(215, 380); await shot(p4, 'tel_rangement'); await p4.close();
 const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 480); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
 // Un téléphone Android 10 avec un réseau lent (1,6 Mb/s).
 const phone = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36' });
