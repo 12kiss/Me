@@ -442,6 +442,7 @@ class _HomePageState extends State<HomePage> {
           _directChats = directs;
           _loading = false;
         });
+        unawaited(ChatService.markDelivered());
       }
     } catch (_) {
       if (mounted) {

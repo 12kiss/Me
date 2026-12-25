@@ -498,4 +498,39 @@ for (let i = 0; i < 30; i++) await q("select public.colombe_publish_status(gen_r
 await as(null); await non('select public.colombe_status_feed()', [], /permission denied/);
 console.log('Statuts : 24 heures, contacts seulement, fichiers protégés');
 }
+// ===== Sondages, reçu, texte d'avant, transcription =====
+await db.exec('reset role'); await db.exec(await readFile(new URL('../../backend/migrations/20261226_messages_plus.sql', import.meta.url), 'utf8'));
+{ const [x, y, z] = [51, 52, 53].map(n => `10000000-0000-0000-0000-0000000000${n}`); for (const [u, n] of [[x, 'Xavier'], [y, 'Yves'], [z, 'Zora']]) { await q('insert into auth.users values ($1,$2)', [u, u + '@ex.com']); await q('insert into public.profiles(id,display_name) values ($1,$2)', [u, n]); }
+const d = `10000000-0000-0000-0000-000000000060`; await q("insert into public.conversations(id,kind,created_by) values ($1,'direct',$2)", [d, x]); await q('insert into public.conversation_members(conversation_id,user_id) values ($1,$2),($1,$3)', [d, x, y]);
+const hist = async i => (await q('select public.colombe_message_history($1) h', [i]))[0].h; const poll = async (qn, o, c = cid()) => (await q('select public.colombe_send_poll($1,$2,$3,$4) id', [d, c, qn, o]))[0].id; const vote = (i, n) => q('select public.colombe_vote($1,$2)', [i, n]);
+// texte d'avant
+await as(x); const e = await send(d, 'à 8 h'); await q('select public.colombe_edit_message($1,$2)', [e, 'à 9 h']); await q('select public.colombe_edit_message($1,$2)', [e, 'à 10 h']);
+await as(y); assert.deepEqual((await hist(e)).map(h => h.body), ['à 8 h', 'à 9 h']); await non('select * from private.message_edits', [], /permission denied/);
+await as(z); await assert.rejects(hist(e), /history_not_allowed/); await as(null); await assert.rejects(hist(e), /permission denied/);
+await as(x); await q('select public.colombe_delete_message($1)', [e]); await assert.rejects(hist(e), /history_not_allowed/); assert.equal((await admin('select * from private.message_edits')).length, 0);
+// sondage
+await as(x); for (const a of [['', ['a', 'b']], ['Q', ['a']], ['Q', ['a', ' A ']], ['Q', ['a', '', ' ']], ['Q', ['1', '2', '3', '4', '5', '6', '7']], ['Q', ['a', 'b'.repeat(81)]]]) await assert.rejects(poll(...a), /poll_invalid/);
+const once = cid(), s1 = await poll('Quel jour ?', [' Samedi ', 'Dimanche', ''], once); assert.equal(await poll('Quel jour ?', ['Samedi', 'Dimanche'], once), s1);
+const pm = (await q('select body,media from public.messages where id=$1', [s1]))[0]; assert.deepEqual(pm, { body: '📊 Quel jour ?', media: { kind: 'poll', options: ['Samedi', 'Dimanche'] } });
+await vote(s1, 0); await as(y); await vote(s1, 0); await vote(s1, 1); assert.deepEqual((await q('select user_id,choice from public.poll_votes order by choice')).map(v => [v.user_id, v.choice]), [[x, 0], [y, 1]]);
+await assert.rejects(vote(s1, 2), /vote_invalid/); await assert.rejects(vote(s1, -1), /vote_invalid/); await non('insert into public.poll_votes values ($1,$2,$3,0)', [s1, y, d], /permission denied/); await vote(s1, null); assert.equal((await q('select * from public.poll_votes')).length, 1);
+await as(z); await assert.rejects(vote(s1, 0), /vote_not_allowed/); await assert.rejects(poll('x', ['a', 'b']), /authorized/); assert.equal((await q('select * from public.poll_votes')).length, 0);
+await as(y); const plain = await send(d, 'normal'); await assert.rejects(vote(plain, 0), /vote_not_allowed/); await non('select public.colombe_edit_message($1,$2)', [s1, 'x'], /edit_not_allowed/);
+await admin("update public.messages set created_at=now()-interval '40 days' where id=$1", [s1]); await as(x); assert.equal((await q('select * from public.colombe_media_to_clean()')).length, 0); await admin("update public.messages set created_at=now() where id=$1", [s1]);
+await admin('insert into public.user_blocks(blocker_id,blocked_id) values ($1,$2)', [x, y]); await as(y); await assert.rejects(vote(s1, 0), /vote_not_allowed/); await assert.rejects(poll('x', ['a', 'b'])); await admin('delete from public.user_blocks where blocker_id=$1', [x]);
+await as(x); await q('select public.colombe_delete_message($1)', [s1]); assert.equal((await admin('select * from public.poll_votes')).length, 0);
+// reçu : réciproque, et rien pour un inconnu
+const recu = async u => { await as(u); return (await q('select user_id from public.conversation_deliveries where user_id<>$1', [u])).length; };
+await as(y); await q('select public.colombe_mark_delivered()'); await q('select public.colombe_mark_delivered()'); assert.deepEqual([await recu(x), await recu(z)], [1, 0]); await non('insert into public.conversation_deliveries values ($1,$2,now())', [d, z], /permission denied/);
+await as(y); await q('select public.colombe_set_privacy(null,false)'); assert.equal(await recu(x), 0); await as(y); await q('select public.colombe_set_privacy(null,true)'); assert.equal(await recu(x), 1);
+// transcription : écrite par le serveur seulement, lue par les membres
+const vo = (await admin("insert into public.messages(conversation_id,sender_id,body) values ($1,$2,'🎤') returning id", [d, x]))[0].id; await admin(`update public.messages set media='{"kind":"voice","path":"a/b/c.m4a"}' where id=$1`, [vo]);
+await as(y); await non('select public.colombe_save_transcript($1,$2)', [vo, 'faux'], /permission denied/); await db.exec('reset role'); await db.exec('set role service_role'); await q('select public.colombe_save_transcript($1,$2)', [vo, ' Bonjour ']); await q('select public.colombe_save_transcript($1,$2)', [plain, 'non']);
+const lire = async (u, i) => { await as(u); return (await q('select public.colombe_transcript($1) t', [i]))[0].t; }; assert.deepEqual([await lire(y, vo), await lire(z, vo), await lire(y, plain)], ['Bonjour', null, null]);
+await as(x); await q('select public.colombe_delete_message($1)', [vo]); assert.equal((await admin('select * from private.voice_transcripts')).length, 0);
+// compte effacé : plus de vote ni d'ancien texte
+await as(x); const s2 = await poll('Encore ?', ['Oui', 'Non']); await vote(s2, 0); const e2 = await send(d, 'un'); await q('select public.colombe_edit_message($1,$2)', [e2, 'deux']); await admin('insert into private.account_state(user_id) values ($1) on conflict do nothing', [x]); await admin("update private.account_state set state='deleted' where user_id=$1", [x]);
+assert.equal((await admin('select * from public.poll_votes')).length + (await admin('select * from private.message_edits')).length, 0);
+const ouverts4 = (await admin("select proname from pg_proc where pronamespace='public'::regnamespace and proname like 'colombe_%' and has_function_privilege('anon',oid,'execute') order by 1")).map(r => r.proname); assert.deepEqual(ouverts4, ['colombe_device_sync', 'colombe_forget_device']);
+console.log('Sondages, reçu, texte d’avant et transcription : seulement les membres'); }
 await db.close();

@@ -26,6 +26,7 @@ import '../utils/ui_helpers.dart';
 import '../widgets/chat_motion.dart';
 import '../widgets/media_content.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/message_extras.dart';
 import '../widgets/nuit.dart';
 import 'forward_page.dart';
 import 'group_pages.dart';
@@ -88,6 +89,10 @@ class _ChatPageState extends State<ChatPage> {
   DateTime _lastTypingSent = DateTime(2000);
   List<Map<String, dynamic>> _reactions = [];
   DateTime? _otherReadAt;
+  DateTime? _otherReceivedAt;
+  StreamSubscription<List<Map<String, dynamic>>>? _votesSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _deliveriesSubscription;
+  List<Map<String, dynamic>> _votes = [];
   String? _presenceText;
   String? _typingName;
   int? _memberCount;
@@ -105,6 +110,7 @@ class _ChatPageState extends State<ChatPage> {
       // Le titre du groupe reste affiché sans le nombre.
     }
   }
+
   Map<String, dynamic>? _replyingTo;
   Map<String, dynamic>? _editing;
   bool _canPost = true;
@@ -177,6 +183,8 @@ class _ChatPageState extends State<ChatPage> {
     _inputFocus.dispose();
     _reactionsSubscription?.cancel();
     _readsSubscription?.cancel();
+    _votesSubscription?.cancel();
+    _deliveriesSubscription?.cancel();
     _presenceTimer?.cancel();
     _typingTimer?.cancel();
     if (_typingChannel != null) {
@@ -203,7 +211,30 @@ class _ChatPageState extends State<ChatPage> {
         .listen((rows) {
           if (mounted) setState(() => _reactions = rows);
         }, onError: (Object _) {});
+    _votesSubscription = supabase
+        .from('poll_votes')
+        .stream(primaryKey: ['message_id', 'user_id'])
+        .eq('conversation_id', widget.conversationId)
+        .listen((rows) {
+          if (mounted) setState(() => _votes = rows);
+        }, onError: (Object _) {});
     if (!widget.isGroup && widget.counterpartId != null) {
+      _deliveriesSubscription = supabase
+          .from('conversation_deliveries')
+          .stream(primaryKey: ['conversation_id', 'user_id'])
+          .eq('conversation_id', widget.conversationId)
+          .listen((rows) {
+            final row = rows
+                .where((r) => r['user_id'] == widget.counterpartId)
+                .firstOrNull;
+            if (mounted) {
+              setState(
+                () => _otherReceivedAt = DateTime.tryParse(
+                  row?['last_delivered_at']?.toString() ?? '',
+                )?.toLocal(),
+              );
+            }
+          }, onError: (Object _) {});
       _readsSubscription = supabase
           .from('conversation_reads')
           .stream(primaryKey: ['conversation_id', 'user_id'])
@@ -524,6 +555,56 @@ class _ChatPageState extends State<ChatPage> {
     return id == _myId ? 'Vous' : _profiles[id] ?? 'Membre';
   }
 
+  List<PollVote> _votesOf(Object? messageId) => [
+    for (final row in _votes)
+      if (row['message_id'] == messageId)
+        (
+          user: row['user_id'].toString(),
+          choice: (row['choice'] as num).toInt(),
+        ),
+  ];
+
+  /// Le vote se voit tout de suite ; s'il est refusé, l'ancien revient.
+  Future<void> _vote(String id, int? choice) async {
+    final before = _votes;
+    setState(
+      () => _votes = [
+        for (final row in _votes)
+          if (row['message_id'] != id || row['user_id'] != _myId) row,
+        if (choice != null)
+          {'message_id': id, 'user_id': _myId, 'choice': choice},
+      ],
+    );
+    if (!await _change(() => ChatService.vote(id, choice)) && mounted) {
+      setState(() => _votes = before);
+    }
+  }
+
+  Future<void> _newPoll() async {
+    final poll =
+        await Navigator.push<({String question, List<String> options})>(
+          context,
+          MaterialPageRoute(builder: (_) => const PollPage()),
+        );
+    if (poll == null || !mounted) return;
+    try {
+      await ChatService.sendPoll(
+        widget.conversationId,
+        poll.question,
+        poll.options,
+      );
+      if (mounted) _toBottom();
+    } catch (_) {
+      if (mounted) {
+        showMsg(
+          context,
+          'Sondage non envoyé. Vérifiez la connexion.',
+          isError: true,
+        );
+      }
+    }
+  }
+
   Map<String, int> _reactionsOf(Object? messageId) {
     final result = <String, int>{};
     for (final row in _reactions) {
@@ -646,6 +727,7 @@ class _ChatPageState extends State<ChatPage> {
       ('gallery', 'Galerie', Icons.photo_library_rounded, Nuit.violet),
       ('music', 'Musique', Icons.music_note_rounded, Nuit.orange),
       ('file', 'Document', Icons.description_rounded, Nuit.bleu),
+      ('poll', 'Sondage', Icons.bar_chart_rounded, Nuit.orange),
       if (direct) ('audio', 'Appel', Icons.call_rounded, Nuit.vert),
       if (direct) ('video', 'Vidéo appel', Icons.videocam_rounded, Nuit.cyan),
     ];
@@ -686,6 +768,7 @@ class _ChatPageState extends State<ChatPage> {
       ),
     );
     if (choice == null || !mounted) return;
+    if (choice == 'poll') return _newPoll();
     if (choice == 'audio') return _call(audio: true);
     if (choice == 'video') return _call(audio: false);
     if (choice == 'file') {
@@ -990,6 +1073,9 @@ class _ChatPageState extends State<ChatPage> {
                     timestamp: latest,
                   ),
                 );
+                if (messages.last['sender_id'] != _myId) {
+                  unawaited(ChatService.markDelivered());
+                }
               }
             }
             unawaited(_flushOutbox());
@@ -1756,6 +1842,18 @@ class _ChatPageState extends State<ChatPage> {
                                 time != null &&
                                 _otherReadAt != null &&
                                 !time.isAfter(_otherReadAt!),
+                            delivered:
+                                mine &&
+                                time != null &&
+                                _otherReceivedAt != null &&
+                                !time.isAfter(_otherReceivedAt!),
+                            votes: _votesOf(m['id']),
+                            me: _myId,
+                            nameOf: (user) => _profiles[user] ?? 'Membre',
+                            onVote: (choice) =>
+                                _vote(m['id'].toString(), choice),
+                            onHistory: () =>
+                                showMessageHistory(context, message: m),
                             onDiscard: () => _discard(m),
                             preview: _pendingMediaOf(m)?.bytes,
                           ),

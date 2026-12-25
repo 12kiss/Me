@@ -78,6 +78,65 @@ class ChatService {
     ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
   }
 
+  static Future<void> sendPoll(
+    String conversation,
+    String question,
+    List<String> options,
+  ) => supabase.rpc(
+    'colombe_send_poll',
+    params: {
+      'p_conversation_id': conversation,
+      'p_client_message_id': MessageOutboxService.newClientMessageId(),
+      'p_question': question,
+      'p_options': options,
+    },
+  );
+
+  static Future<void> vote(String id, int? choice) => supabase.rpc(
+    'colombe_vote',
+    params: {'p_message_id': id, 'p_choice': choice},
+  );
+
+  /// Les textes d'avant, du plus ancien au plus récent.
+  static Future<List<({String body, DateTime at})>> history(
+    String id,
+  ) async => [
+    for (final row in await supabase.rpc(
+      'colombe_message_history',
+      params: {'p_id': id},
+    ) as List)
+      (body: row['body'].toString(), at: DateTime.parse(row['at'].toString())),
+  ];
+
+  static Future<String> transcribe(String id) async {
+    final response = await supabase.functions.invoke(
+      'colombe-transcrire',
+      body: {'message': id},
+    );
+    return ((response.data as Map)['text'] as String).trim();
+  }
+
+  static String transcribeError(Object error) {
+    if (error is FunctionException) {
+      return switch (error.status) {
+        410 || 404 => 'Ce vocal n’est plus sur le serveur.',
+        429 => 'Limite de 30 demandes par jour atteinte.',
+        502 || 503 => 'La transcription n’est pas encore disponible.',
+        _ => 'Transcription impossible pour le moment.',
+      };
+    }
+    return 'Transcription impossible. Vérifiez la connexion.';
+  }
+
+  /// Prévient les autres que leurs messages sont arrivés sur cet appareil.
+  static Future<void> markDelivered() async {
+    try {
+      await supabase.rpc('colombe_mark_delivered');
+    } catch (_) {
+      // Sans réseau, ce sera fait à la prochaine ouverture.
+    }
+  }
+
   static Future<void> edit(String id, String body) => supabase.rpc(
     'colombe_edit_message',
     params: {'p_id': id, 'p_body': body},

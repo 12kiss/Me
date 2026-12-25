@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/media_service.dart';
 import 'media_content.dart';
+import 'message_extras.dart';
 
 const messageReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -132,6 +133,12 @@ class MessageContent extends StatelessWidget {
     this.quotedText,
     this.reactions = const {},
     this.read = false,
+    this.delivered = false,
+    this.votes = const [],
+    this.me = '',
+    this.nameOf,
+    this.onVote,
+    this.onHistory,
     this.onDiscard,
     this.preview,
   });
@@ -142,6 +149,12 @@ class MessageContent extends StatelessWidget {
   final String? quotedText;
   final Map<String, int> reactions;
   final bool read;
+  final bool delivered;
+  final List<PollVote> votes;
+  final String me;
+  final String Function(String user)? nameOf;
+  final ValueChanged<int?>? onVote;
+  final VoidCallback? onHistory;
   final VoidCallback? onDiscard;
 
   @override
@@ -201,15 +214,36 @@ class MessageContent extends StatelessWidget {
             message: message,
             mine: mine,
           ),
-        if (media != null && hasCaption) const SizedBox(height: 6),
+        if (media?['kind'] == 'voice' &&
+            !pending &&
+            !(message['id']?.toString().startsWith('local_') ?? true))
+          VoiceTranscript(
+            key: ValueKey('texte_${message['id']}'),
+            messageId: message['id'].toString(),
+            ink: ink,
+          ),
+        if (media != null && hasCaption && media['kind'] != 'poll')
+          const SizedBox(height: 6),
         if (media == null || hasCaption)
           Text(
             deleted ? 'Message supprimé' : (message['body'] ?? '').toString(),
             style: TextStyle(
               fontSize: 15,
+              fontWeight: media?['kind'] == 'poll' ? FontWeight.w800 : null,
               color: deleted ? soft : ink,
               fontStyle: deleted ? FontStyle.italic : null,
             ),
+          ),
+        if (media?['kind'] == 'poll')
+          PollContent(
+            options: [
+              for (final x in media!['options'] as List? ?? const []) '$x',
+            ],
+            votes: votes,
+            me: me,
+            ink: ink,
+            nameOf: nameOf ?? (_) => 'Membre',
+            onVote: onVote,
           ),
         if (reactions.isNotEmpty && !deleted)
           Padding(
@@ -243,7 +277,33 @@ class MessageContent extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (message['edited_at'] != null && !deleted)
-                Text('modifié · ', style: TextStyle(fontSize: 11, color: soft)),
+                Semantics(
+                  button: onHistory != null,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onHistory,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'modifié',
+                              style: TextStyle(
+                                decoration: onHistory == null
+                                    ? null
+                                    : TextDecoration.underline,
+                                decorationColor: soft,
+                              ),
+                            ),
+                            const TextSpan(text: ' · '),
+                          ],
+                        ),
+                        style: TextStyle(fontSize: 11, color: soft),
+                      ),
+                    ),
+                  ),
+                ),
               Text(
                 DateFormat('HH:mm').format(time),
                 style: TextStyle(fontSize: 11, color: soft),
@@ -255,7 +315,7 @@ class MessageContent extends StatelessWidget {
                       ? Icons.error_outline_rounded
                       : pending
                       ? Icons.schedule
-                      : read
+                      : read || delivered
                       ? Icons.done_all_rounded
                       : Icons.check_rounded,
                   size: 14,
@@ -266,6 +326,8 @@ class MessageContent extends StatelessWidget {
                       ? 'En attente'
                       : read
                       ? 'Lu'
+                      : delivered
+                      ? 'Reçu'
                       : 'Envoyé',
                 ),
               ],

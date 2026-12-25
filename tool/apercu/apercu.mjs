@@ -32,9 +32,15 @@ const tables = {
 tables.school_subjects = [{ id: uid(61), school_id: school, name: 'Maths' }, { id: uid(62), school_id: school, name: 'Français' }];
 tables.school_submissions = [{ id: uid(63), school_id: school, item_id: uid(56), student_id: me, answer: 'x', score: 14, graded_at: ago(100) }];
 tables.school_attendance = Array.from({ length: 16 }, (_, i) => ({ school_id: school, class_id: uid(52), student_id: me, day: ago(1440 * i).slice(0, 10), status: i === 4 ? 'absent' : i === 7 ? 'late' : 'present' }));
+messages.push(
+  msg(uid(24), 38, me, '📊 On révise quel jour ?', 1590, { media: { kind: 'poll', options: ['Samedi', 'Dimanche'] } }),
+  msg(uid(23), 39, uid(13), 'Tu viens quand ?', 1520), msg(uid(23), 40, me, 'Le cours est à 9 h', 1510, { edited_at: ago(1505) }),
+  msg(uid(23), 45, uid(13), '🎤 Message vocal', 1504, { media: { kind: 'voice', path: 'x/y/z.m4a', size: 9e6, duration_ms: 8000, wave: Array.from({ length: 40 }, (_, i) => 20 + (i * 37) % 70) } }));
+tables.poll_votes = [[me, 0], [uid(11), 0], [uid(13), 0], [uid(12), 1]].map(([user_id, choice]) => ({ message_id: uid(38), user_id, conversation_id: uid(24), choice }));
+tables.conversation_deliveries = [{ conversation_id: uid(23), user_id: uid(13), last_delivered_at: ago(1) }];
 tables.conversation_reads = [{ conversation_id: uid(21), user_id: me, last_read_at: ago(42) }];
 const rpc = {
-  colombe_notice_prefs: { off: [], muted: [] },
+  colombe_message_history: [{ body: 'Le cours est à 8 h', at: ago(1510) }], colombe_transcript: null, colombe_mark_delivered: null, colombe_notice_prefs: { off: [], muted: [] },
   colombe_my_account: { state: 'active', delete_after: null, show_presence: true, read_receipts: true, accept_requests: true },
   colombe_status_feed: feed, colombe_status_to_clean: [], colombe_status_cleaned: 0, colombe_contact_requests: [], colombe_media_to_clean: [], colombe_see_status: null,
 };
@@ -56,6 +62,7 @@ const answer = route => {
     if (url.searchParams.get('order')?.includes('desc')) data.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
     if (url.searchParams.get('limit')) data = data.slice(0, +url.searchParams.get('limit'));
   }
+  if (url.pathname.endsWith('/colombe-transcrire')) data = { text: 'Bonjour ! N’oublie pas ton cahier de maths demain matin.' };
   if (q.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'access-control-expose-headers': 'content-range', 'content-range': `0-1/2` } });
   if (q.headers().accept?.includes('object+json') && Array.isArray(data)) data = data[0] ?? null;
   return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) });
@@ -92,6 +99,7 @@ await p6.mouse.click(200, 868); await p6.waitForTimeout(500); await p6.keyboard.
 await appui(130, 640); await shot(p6, 'tel_menu'); await p6.mouse.click(215, 60); await p6.waitForTimeout(800);
 await p6.mouse.click(82, 868); await shot(p6, 'tel_emojis'); await p6.mouse.click(82, 668); await p6.waitForTimeout(800); await p6.keyboard.type('Je finis mon exer'); await p6.waitForTimeout(900);
 await p6.mouse.click(28, 32); await shot(p6, 'tel_brouillon'); await appui(215, 500); await shot(p6, 'tel_rangement'); await p6.close();
+const p7 = await open(430, 900, true); await p7.mouse.click(215, 610); await shot(p7, 'tel_coche'); await p7.close();
 const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 560); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
 // Un téléphone Android 10 avec un réseau lent (1,6 Mb/s).
 const phone = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36' });
