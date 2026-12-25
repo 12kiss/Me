@@ -214,9 +214,11 @@ void main() {
     expect(at(const Duration(minutes: 1), mine: false), {
       MessageAction.reply,
       MessageAction.copy,
+      MessageAction.forward,
+      MessageAction.hide,
       MessageAction.report,
     });
-    expect(at(const Duration(minutes: 1), deleted: 'x'), isEmpty);
+    expect(at(const Duration(minutes: 1), deleted: 'x'), {MessageAction.hide});
   });
 
   test('présence et citation en attente', () {

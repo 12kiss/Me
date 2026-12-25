@@ -8,7 +8,7 @@ import 'media_content.dart';
 
 const messageReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
-enum MessageAction { reply, copy, save, edit, delete, report }
+enum MessageAction { reply, copy, save, forward, edit, delete, hide, report }
 
 /// Ce que l'on peut faire sur un message. Le serveur vérifie aussi ces règles.
 Set<MessageAction> actionsFor({
@@ -20,7 +20,9 @@ Set<MessageAction> actionsFor({
   final pending = message['delivery_state'] == 'pending';
   final local = message['id']?.toString().startsWith('local_') ?? true;
   if (deleted || pending || local) {
-    return deleted ? const {} : const {MessageAction.copy};
+    return deleted && !local
+        ? const {MessageAction.hide}
+        : const {MessageAction.copy};
   }
   final sent = DateTime.tryParse(message['created_at']?.toString() ?? '');
   final age = sent == null ? const Duration(days: 999) : now.difference(sent);
@@ -29,9 +31,11 @@ Set<MessageAction> actionsFor({
     MessageAction.reply,
     if (media == null) MessageAction.copy,
     if (media?['kind'] == 'photo') MessageAction.save,
+    if (media == null || media['kind'] == 'photo') MessageAction.forward,
     if (mine && media == null && age < const Duration(minutes: 15))
       MessageAction.edit,
     if (mine && age < const Duration(hours: 48)) MessageAction.delete,
+    MessageAction.hide,
     if (!mine) MessageAction.report,
   };
 }
@@ -51,10 +55,13 @@ Future<MessageChoice?> showMessageActions(
     MessageAction.reply: (Icons.reply_rounded, 'Répondre'),
     MessageAction.copy: (Icons.copy_rounded, 'Copier'),
     MessageAction.save: (Icons.download_rounded, 'Enregistrer la photo'),
+    MessageAction.forward: (Icons.shortcut_rounded, 'Transférer'),
     MessageAction.edit: (Icons.edit_outlined, 'Modifier'),
     MessageAction.delete: (Icons.delete_outline_rounded, 'Supprimer pour tous'),
+    MessageAction.hide: (Icons.delete_outline_rounded, 'Supprimer pour moi'),
     MessageAction.report: (Icons.flag_outlined, 'Signaler'),
   };
+  const red = {MessageAction.delete, MessageAction.hide};
   return showModalBottomSheet<MessageChoice>(
     context: context,
     showDragHandle: true,
@@ -96,6 +103,12 @@ Future<MessageChoice?> showMessageActions(
             for (final entry in labels.entries)
               if (actions.contains(entry.key))
                 ListTile(
+                  iconColor: red.contains(entry.key)
+                      ? const Color(0xFFFF8A8A)
+                      : const Color(0xFF8EE9F7),
+                  textColor: red.contains(entry.key)
+                      ? const Color(0xFFFF8A8A)
+                      : Colors.white,
                   leading: Icon(entry.value.$1),
                   title: Text(entry.value.$2),
                   onTap: () =>

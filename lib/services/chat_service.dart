@@ -31,6 +31,53 @@ class ChatService {
     }
   }
 
+  /// Mes discussions, pour choisir où transférer un message.
+  static Future<List<({String id, String title, bool group, String? person})>>
+  mine(String me) async {
+    final rows = await supabase
+        .from('conversation_members')
+        .select('conversation_id, conversations(id, kind, title)')
+        .eq('user_id', me);
+    final chats = [
+      for (final row in rows)
+        if (row['conversations'] case final Map c) c,
+    ];
+    if (chats.isEmpty) return const [];
+    final others = await supabase
+        .from('conversation_members')
+        .select('conversation_id, user_id')
+        .inFilter('conversation_id', [for (final c in chats) c['id']])
+        .neq('user_id', me);
+    final names = {
+      for (final row
+          in await supabase.from('profiles').select('id, display_name'))
+        row['id'].toString(): row['display_name']?.toString() ?? '',
+    };
+    final personOf = {
+      for (final row in others)
+        row['conversation_id'].toString(): row['user_id'].toString(),
+    };
+    return [
+      for (final c in chats)
+        () {
+          final id = c['id'].toString();
+          final group = c['kind'] == 'group';
+          final own = c['title']?.toString().trim() ?? '';
+          final name = group ? '' : names[personOf[id]] ?? '';
+          return (
+            id: id,
+            title: name.isNotEmpty
+                ? name
+                : own.isNotEmpty
+                ? own
+                : 'Discussion',
+            group: group,
+            person: group ? null : personOf[id],
+          );
+        }(),
+    ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+  }
+
   static Future<void> edit(String id, String body) => supabase.rpc(
     'colombe_edit_message',
     params: {'p_id': id, 'p_body': body},

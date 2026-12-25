@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
 import '../services/contact_service.dart';
 import '../services/media_service.dart';
@@ -22,9 +23,11 @@ import '../services/message_outbox_service.dart';
 import '../services/product_content_service.dart';
 import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/chat_motion.dart';
 import '../widgets/media_content.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/nuit.dart';
+import 'forward_page.dart';
 import 'group_pages.dart';
 
 class ChatPage extends StatefulWidget {
@@ -64,7 +67,6 @@ class _ChatPageState extends State<ChatPage> {
   bool _flushingOutbox = false;
   bool _messagesLoading = true;
   String? _messagesError;
-  int _lastCount = 0;
   Map<String, String> _profiles = {};
   Map<String, String> _avatars = {};
   Map<String, int> _avatarDesigns = {};
@@ -95,6 +97,22 @@ class _ChatPageState extends State<ChatPage> {
   bool _hasText = false;
   final List<OutgoingMedia> _pendingMedia = [];
   final Set<String> _forgotten = {};
+  late final _prefs = ChatPrefs.of(_myId);
+
+  /// Dernier message montré quand la personne relit plus haut : la suite attend.
+  String? _heldAt;
+  bool _away = false;
+  bool _olderFailed = false;
+  bool _emojiOpen = false;
+  bool _flushAgain = false;
+  Timer? _draftTimer;
+
+  /// Messages déjà là : ceux-ci n'ont pas besoin d'animation d'arrivée.
+  final Set<String> _settled = {};
+  DateTime? _lastRead;
+  bool _lastReadKnown = false;
+  bool _streamSeen = false;
+  String? _firstNew;
 
   String get _myId => supabase.auth.currentUser!.id;
 
@@ -102,7 +120,16 @@ class _ChatPageState extends State<ChatPage> {
   void initState() {
     super.initState();
     NoticeService.entered('chat:${widget.conversationId}');
+    // Après l'affichage : la liste derrière ne peut pas changer pendant ce temps.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _prefs.ready;
+      if (mounted) await _prefs.setUnread(widget.conversationId, false);
+    });
+    _restoreDraft();
+    _prefs.addListener(_prefsChanged);
     _inputController.addListener(_textChanged);
+    _scrollController.addListener(_scrolled);
+    unawaited(_findLastRead());
     _profiles = Map<String, String>.from(widget.initialProfiles ?? {});
     _avatars = Map<String, String>.from(widget.initialAvatars ?? {});
     _statuses = Map<String, String>.from(widget.initialStatuses ?? {});
@@ -119,6 +146,15 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void dispose() {
     NoticeService.left('chat:${widget.conversationId}');
+    _draftTimer?.cancel();
+    if (_editing == null) {
+      final prefs = _prefs,
+          chat = widget.conversationId,
+          text = _inputController.text;
+      // La liste ne peut pas se redessiner pendant que cette page se ferme.
+      Future.microtask(() => prefs.setDraft(chat, text));
+    }
+    _prefs.removeListener(_prefsChanged);
     _inputController.dispose();
     _scrollController.dispose();
     _messagesSubscription?.cancel();
@@ -215,6 +251,239 @@ class _ChatPageState extends State<ChatPage> {
   void _textChanged() {
     final hasText = _inputController.text.trim().isNotEmpty;
     if (hasText != _hasText && mounted) setState(() => _hasText = hasText);
+    if (_editing != null) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 600), () {
+      if (mounted && _editing == null) {
+        unawaited(
+          _prefs.setDraft(widget.conversationId, _inputController.text),
+        );
+      }
+    });
+  }
+
+  void _prefsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _restoreDraft() {
+    void put() {
+      final draft = _prefs.draft(widget.conversationId);
+      if (draft.isEmpty || _inputController.text.isNotEmpty) return;
+      _inputController.text = draft;
+      _hasText = true;
+    }
+
+    put();
+    unawaited(
+      _prefs.ready.then((_) {
+        if (mounted) setState(put);
+      }),
+    );
+  }
+
+  static String _keyOf(Map<String, dynamic> message) =>
+      (message['client_message_id'] ?? message['id']).toString();
+
+  Future<void> _findLastRead() async {
+    _lastRead = await ReadStatusService.getLastRead(
+      _myId,
+      widget.conversationId,
+    );
+    _lastReadKnown = true;
+    _markFirstNew();
+  }
+
+  /// Place une seule fois le repère « Nouveaux messages », à l'ouverture.
+  void _markFirstNew() {
+    if (!mounted || !_lastReadKnown || !_streamSeen || _firstNew != null) {
+      return;
+    }
+    final since = _lastRead;
+    final first = since == null
+        ? null
+        : _visibleMessages.where((m) {
+            final at = DateTime.tryParse(m['created_at']?.toString() ?? '');
+            return m['sender_id'] != _myId && at != null && at.isAfter(since);
+          }).firstOrNull;
+    setState(() => _firstNew = first == null ? '' : _keyOf(first));
+  }
+
+  void _scrolled() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (!_away && position.pixels > 220) {
+      setState(() {
+        _away = true;
+        final last = _visibleMessages.lastOrNull;
+        _heldAt = last == null ? null : _keyOf(last);
+      });
+    } else if (_away && position.pixels < 40) {
+      setState(() {
+        _away = false;
+        _heldAt = null;
+      });
+    }
+    if (_hasOlder &&
+        _streamSeen &&
+        !_loadingOlder &&
+        !_olderFailed &&
+        position.pixels > position.maxScrollExtent - 300 &&
+        position.pixels > 0) {
+      unawaited(_loadOlder());
+    }
+  }
+
+  void _toBottom() {
+    if (_away) {
+      setState(() {
+        _away = false;
+        _heldAt = null;
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      if (_scrollController.position.pixels > 2500) {
+        _scrollController.jumpTo(900);
+      }
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  void _reply(Map<String, dynamic> message) {
+    if (_editing != null) _cancelCompose();
+    setState(() {
+      _replyingTo = message;
+      _emojiOpen = false;
+    });
+    _inputFocus.requestFocus();
+  }
+
+  void _edit(Map<String, dynamic> message) {
+    final draft = _editing == null ? _inputController.text : '';
+    if (draft.trim().isNotEmpty) {
+      unawaited(_prefs.setDraft(widget.conversationId, draft));
+    }
+    setState(() {
+      _replyingTo = null;
+      _editing = message;
+      _emojiOpen = false;
+    });
+    _inputController.text = message['body']?.toString() ?? '';
+    _inputFocus.requestFocus();
+  }
+
+  /// Clavier d'ordinateur : Entrée envoie, ↑ modifie, Échap annule.
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      if (_editing == null && _replyingTo == null && !_emojiOpen) {
+        return KeyEventResult.ignored;
+      }
+      _emojiOpen = false;
+      _cancelCompose();
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter) &&
+        !HardwareKeyboard.instance.isShiftPressed &&
+        !_inputController.value.composing.isValid) {
+      unawaited(_send());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp &&
+        _inputController.text.isEmpty &&
+        _editing == null) {
+      final last = _visibleMessages.reversed.where((m) {
+        return m['sender_id'] == _myId &&
+            actionsFor(
+              message: m,
+              mine: true,
+              now: DateTime.now(),
+            ).contains(MessageAction.edit);
+      }).firstOrNull;
+      if (last == null) return KeyEventResult.ignored;
+      _edit(last);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// Supprimé pour moi : le message reste chez les autres.
+  void _hideForMe(Map<String, dynamic> message) {
+    final id = message['id'].toString();
+    unawaited(_prefs.setGone(widget.conversationId, id, true));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Message supprimé pour toi.'),
+          duration: const Duration(seconds: 5),
+          persist: false,
+          action: SnackBarAction(
+            label: 'Annuler',
+            onPressed: () =>
+                unawaited(_prefs.setGone(widget.conversationId, id, false)),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _forward(Map<String, dynamic> message) async {
+    final target = await Navigator.push<ForwardTarget>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ForwardPage(except: widget.conversationId),
+      ),
+    );
+    if (target == null || !mounted) return;
+    try {
+      if (MediaService.of(message) == null) {
+        final pending = PendingMessage(
+          clientMessageId: MessageOutboxService.newClientMessageId(),
+          conversationId: target.id,
+          senderId: _myId,
+          body: message['body'].toString(),
+          createdAt: DateTime.now().toUtc(),
+        );
+        await MessageOutboxService.enqueue(pending);
+        try {
+          await ChatService.send(pending);
+          await MessageOutboxService.remove(pending);
+        } catch (error) {
+          if (!ChatService.isRefused(error)) {
+            if (mounted) {
+              showMsg(
+                context,
+                'Pas de réseau : le message partira à l’ouverture de la discussion avec ${target.title}.',
+              );
+            }
+            return;
+          }
+          await MessageOutboxService.remove(pending);
+          rethrow;
+        }
+      } else {
+        final body = message['body']?.toString() ?? '';
+        await MediaService.send(
+          target.id,
+          await preparePhoto(
+            await MediaService.load(message),
+            caption: body == '📷 Photo' ? '' : body,
+          ),
+        );
+      }
+      if (mounted) showMsg(context, 'Transféré à ${target.title}.');
+    } catch (_) {
+      if (mounted) {
+        showMsg(context, 'Transfert impossible.', isError: true);
+      }
+    }
   }
 
   void _onTyping(String text) {
@@ -277,24 +546,18 @@ class _ChatPageState extends State<ChatPage> {
     }
     switch (choice.action!) {
       case MessageAction.reply:
-        if (_editing != null) _inputController.clear();
-        setState(() {
-          _editing = null;
-          _replyingTo = message;
-        });
-        _inputFocus.requestFocus();
+        _reply(message);
+      case MessageAction.forward:
+        await _forward(message);
+      case MessageAction.hide:
+        _hideForMe(message);
       case MessageAction.copy:
         await Clipboard.setData(
           ClipboardData(text: message['body']?.toString() ?? ''),
         );
         if (mounted) showMsg(context, 'Message copié.');
       case MessageAction.edit:
-        setState(() {
-          _replyingTo = null;
-          _editing = message;
-        });
-        _inputController.text = message['body']?.toString() ?? '';
-        _inputFocus.requestFocus();
+        _edit(message);
       case MessageAction.delete:
         await _confirmDelete(id);
       case MessageAction.save:
@@ -439,7 +702,7 @@ class _ChatPageState extends State<ChatPage> {
       _replyingTo = null;
       _pendingMedia.add(media);
     });
-    _scrollToBottomIfNeeded(_visibleMessages.length);
+    _toBottom();
     unawaited(_sendMedia(media));
   }
 
@@ -579,11 +842,15 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   void _cancelCompose() {
-    if (_editing != null) _inputController.clear();
+    final wasEditing = _editing != null;
     setState(() {
       _editing = null;
       _replyingTo = null;
     });
+    // Le brouillon commencé avant la modification revient.
+    if (wasEditing) {
+      _inputController.text = _prefs.draft(widget.conversationId);
+    }
   }
 
   Future<void> _restoreCacheAndSubscribe() async {
@@ -603,8 +870,8 @@ class _ChatPageState extends State<ChatPage> {
             _messages = _deduplicateAndSort(cached);
             _pendingMessages = pending;
             _messagesLoading = false;
+            _settled.addAll(_allMessages.map(_keyOf));
           });
-          _scrollToBottomIfNeeded(_visibleMessages.length);
         }
       }
     } catch (_) {
@@ -644,11 +911,14 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                 ]);
               }
+              if (!_streamSeen) _settled.addAll(messages.map(_keyOf));
               _messages = messages;
               if (messages.length < 100) _hasOlder = false;
               _messagesLoading = false;
               _messagesError = null;
+              _streamSeen = true;
             });
+            _markFirstNew();
             unawaited(
               MessageCacheService.save(
                 userId: _myId,
@@ -670,7 +940,6 @@ class _ChatPageState extends State<ChatPage> {
                 );
               }
             }
-            _scrollToBottomIfNeeded(_visibleMessages.length);
             unawaited(_flushOutbox());
           },
           onError: (Object error) {
@@ -759,12 +1028,14 @@ class _ChatPageState extends State<ChatPage> {
       await MessageOutboxService.enqueue(pending);
       if (!mounted) return;
       _inputController.clear();
+      _draftTimer?.cancel();
+      unawaited(_prefs.setDraft(widget.conversationId, ''));
       setState(() {
         _pendingMessages = [..._pendingMessages, pending];
         _replyingTo = null;
       });
-      _scrollToBottomIfNeeded(_visibleMessages.length);
-      await _flushOutbox();
+      _toBottom();
+      unawaited(_flushOutbox());
     } catch (_) {
       if (mounted) {
         showMsg(
@@ -778,7 +1049,12 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  List<Map<String, dynamic>> get _visibleMessages => _deduplicateAndSort([
+  List<Map<String, dynamic>> get _visibleMessages => [
+    for (final m in _allMessages)
+      if (!_prefs.isGone(widget.conversationId, m['id'].toString())) m,
+  ];
+
+  List<Map<String, dynamic>> get _allMessages => _deduplicateAndSort([
     ..._olderMessages,
     ..._messages,
     ..._pendingMessages.map((message) => message.toMessageRow()),
@@ -790,11 +1066,14 @@ class _ChatPageState extends State<ChatPage> {
   ]);
 
   Future<void> _loadOlder() async {
-    final current = _visibleMessages;
+    final current = _allMessages;
     if (_loadingOlder || current.isEmpty) return;
     final before = current.first['created_at']?.toString();
     if (before == null) return;
-    setState(() => _loadingOlder = true);
+    setState(() {
+      _loadingOlder = true;
+      _olderFailed = false;
+    });
     try {
       final rows = await supabase
           .from('messages')
@@ -805,12 +1084,16 @@ class _ChatPageState extends State<ChatPage> {
           .limit(100);
       if (mounted) {
         setState(() {
+          _settled.addAll(rows.map(_keyOf));
           _olderMessages = _deduplicateAndSort([..._olderMessages, ...rows]);
           _hasOlder = rows.length == 100;
         });
       }
     } catch (_) {
-      if (mounted) showMsg(context, 'Historique indisponible.', isError: true);
+      if (mounted) {
+        setState(() => _olderFailed = true);
+        showMsg(context, 'Historique indisponible.', isError: true);
+      }
     } finally {
       if (mounted) setState(() => _loadingOlder = false);
     }
@@ -950,7 +1233,11 @@ class _ChatPageState extends State<ChatPage> {
                   for (final hit in hits)
                     ListTile(
                       title: Text(hit['body'].toString()),
-                      subtitle: Text(hit['created_at'].toString()),
+                      subtitle: Text(
+                        formatChatListTime(
+                          DateTime.tryParse(hit['created_at'].toString()),
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -979,7 +1266,11 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Future<void> _flushOutbox() async {
-    if (_flushingOutbox || !mounted) return;
+    if (!mounted) return;
+    if (_flushingOutbox) {
+      _flushAgain = true;
+      return;
+    }
     final userId = supabase.auth.currentUser?.id;
     if (userId == null) return;
     _flushingOutbox = true;
@@ -1012,7 +1303,6 @@ class _ChatPageState extends State<ChatPage> {
               messages: _messages,
             ),
           );
-          _scrollToBottomIfNeeded(_visibleMessages.length);
         } catch (error) {
           if (mounted) {
             setState(() {
@@ -1028,6 +1318,10 @@ class _ChatPageState extends State<ChatPage> {
       // Keep the local queue and retry on the next timer or realtime event.
     } finally {
       _flushingOutbox = false;
+      if (_flushAgain && mounted) {
+        _flushAgain = false;
+        unawaited(_flushOutbox());
+      }
     }
   }
 
@@ -1106,50 +1400,7 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  Future<void> _pickEmoji() async {
-    const emojis = [
-      '😀',
-      '😊',
-      '😂',
-      '😍',
-      '🥰',
-      '😎',
-      '🤔',
-      '😢',
-      '🙏',
-      '👍',
-      '👏',
-      '❤️',
-      '🎉',
-      '🔥',
-      '✨',
-      '✅',
-      '📚',
-      '🕊️',
-      '👋',
-      '💡',
-    ];
-    final emoji = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final item in emojis)
-                IconButton(
-                  tooltip: item,
-                  onPressed: () => Navigator.pop(context, item),
-                  icon: Text(item, style: const TextStyle(fontSize: 26)),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (emoji == null || !mounted) return;
+  void _addEmoji(String emoji) {
     final value = _inputController.value;
     final selection = value.selection;
     final start = selection.isValid ? selection.start : value.text.length;
@@ -1236,29 +1487,22 @@ class _ChatPageState extends State<ChatPage> {
     for (final row in raw) {
       final id = row['id']?.toString() ?? '';
       if (id.isNotEmpty && !seen.add(id)) continue;
+      // Le même envoi, avant et après la réponse du serveur.
+      final sent = row['client_message_id'];
+      if (sent != null && !seen.add('${row['sender_id']}/$sent')) continue;
       result.add(row);
     }
     result.sort((a, b) {
+      // Un envoi en cours reste en bas, même si l'heure du téléphone est fausse.
+      final pa = a['delivery_state'] == 'pending';
+      final pb = b['delivery_state'] == 'pending';
+      if (pa != pb) return pa ? 1 : -1;
       final ta = DateTime.tryParse(a['created_at']?.toString() ?? '');
       final tb = DateTime.tryParse(b['created_at']?.toString() ?? '');
       if (ta == null || tb == null) return 0;
       return ta.compareTo(tb);
     });
     return result;
-  }
-
-  void _scrollToBottomIfNeeded(int count) {
-    if (count == _lastCount) return;
-    _lastCount = count;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-        );
-      }
-    });
   }
 
   Future<void> _call({required bool audio}) => Navigator.push<void>(
@@ -1310,6 +1554,186 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Color get _tint => Nuit.of(widget.title);
+
+  Widget _messageRow(
+    List<Map<String, dynamic>> rows,
+    int index,
+    Map<Object?, Map<String, dynamic>> byId,
+  ) {
+    DateTime? timeOf(int i) => i < 0 || i >= rows.length
+        ? null
+        : DateTime.tryParse(rows[i]['created_at']?.toString() ?? '')?.toLocal();
+    bool sameDay(DateTime? a, DateTime? b) =>
+        a != null && b != null && DateUtils.isSameDay(a, b);
+
+    final m = rows[index];
+    final senderId = m['sender_id']?.toString() ?? '';
+    final mine = senderId == _myId;
+    final time = timeOf(index);
+    final newDay = time != null && !sameDay(time, timeOf(index - 1));
+    final firstNew = _keyOf(m) == _firstNew;
+    // L'avatar se montre une seule fois, sous le dernier message d'une suite.
+    final follows =
+        !newDay &&
+        !firstNew &&
+        index > 0 &&
+        rows[index - 1]['sender_id']?.toString() == senderId;
+    final endsRun =
+        index == rows.length - 1 ||
+        rows[index + 1]['sender_id']?.toString() != senderId ||
+        !sameDay(time, timeOf(index + 1)) ||
+        _keyOf(rows[index + 1]) == _firstNew;
+    final senderName = _profiles[senderId] ?? 'Membre';
+    final avatar = Padding(
+      padding: EdgeInsets.only(
+        left: mine ? 7 : 0,
+        right: mine ? 0 : 7,
+        bottom: 3,
+      ),
+      child: endsRun
+          ? ColombeAvatar(
+              name: senderName,
+              radius: 16,
+              photoUrl: _avatars[senderId],
+              design: _avatarDesigns[senderId],
+            )
+          : const SizedBox(width: 32),
+    );
+    final canReply =
+        _canPost &&
+        actionsFor(
+          message: m,
+          mine: mine,
+          now: DateTime.now(),
+        ).contains(MessageAction.reply);
+
+    return Column(
+      children: [
+        if (newDay)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0x26FFFFFF),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                formatDayHeader(time),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white70,
+                ),
+              ),
+            ),
+          ),
+        if (firstNew)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              '— Nouveaux messages —',
+              style: TextStyle(fontSize: 12, color: Color(0xFF8EE9F7)),
+            ),
+          ),
+        SwipeToReply(
+          onReply: canReply ? () => _reply(m) : null,
+          child: Align(
+            alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+            child: GestureDetector(
+              onTap: m['failed'] == true ? () => _retry(m) : null,
+              onLongPress: () => _openActions(m, mine),
+              onSecondaryTap: () => _openActions(m, mine),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (!mine) avatar,
+                  Flexible(
+                    child: Container(
+                      margin: EdgeInsets.only(top: follows ? 1 : 5, bottom: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 8,
+                      ),
+                      constraints: BoxConstraints(
+                        maxWidth: widget.embedded
+                            ? 480
+                            : MediaQuery.sizeOf(context).width * .78,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: mine
+                            ? Nuit.mine
+                            : LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color.lerp(Nuit.panel, _tint, .55)!,
+                                  Color.lerp(Nuit.panel, _tint, .25)!,
+                                ],
+                              ),
+                        border: mine
+                            ? null
+                            : Border.all(color: _tint.withValues(alpha: .7)),
+                        borderRadius: BorderRadius.only(
+                          topLeft: const Radius.circular(20),
+                          topRight: const Radius.circular(20),
+                          bottomLeft: Radius.circular(mine ? 20 : 6),
+                          bottomRight: Radius.circular(mine ? 6 : 20),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .25),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (!mine && widget.isGroup && !follows)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text(
+                                senderName,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF8EE9F7),
+                                ),
+                              ),
+                            ),
+                          MessageContent(
+                            message: m,
+                            mine: mine,
+                            quotedAuthor: _authorOf(byId[m['reply_to']]),
+                            quotedText: m['reply_to'] == null
+                                ? null
+                                : byId[m['reply_to']]?['body']?.toString() ??
+                                      'Message plus ancien',
+                            reactions: _reactionsOf(m['id']),
+                            read:
+                                mine &&
+                                time != null &&
+                                _otherReadAt != null &&
+                                !time.isAfter(_otherReadAt!),
+                            onDiscard: () => _discard(m),
+                            preview: _pendingMediaOf(m)?.bytes,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (mine) avatar,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1445,11 +1869,12 @@ class _ChatPageState extends State<ChatPage> {
           if (_messagesError != null)
             Container(
               width: double.infinity,
-              color: const Color(0xFFFFF2D8),
+              color: const Color(0xFF7A4A08),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Text(
                 _messagesError!,
-                style: const TextStyle(color: Color(0xFF72520A), fontSize: 12),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 12),
               ),
             ),
           Expanded(
@@ -1475,224 +1900,84 @@ class _ChatPageState extends State<ChatPage> {
                   );
                 }
 
-                return ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  itemCount: rows.length + (_hasOlder ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (_hasOlder && index == 0) {
-                      return TextButton(
-                        onPressed: _loadingOlder ? null : _loadOlder,
-                        child: Text(
-                          _loadingOlder
-                              ? 'Chargement…'
-                              : 'Charger les messages précédents',
-                        ),
-                      );
-                    }
-                    final rowIndex = index - (_hasOlder ? 1 : 0);
-                    final m = rows[rowIndex];
-                    final senderId = m['sender_id']?.toString() ?? '';
-                    final mine = senderId == _myId;
-                    final time = DateTime.tryParse(
-                      m['created_at']?.toString() ?? '',
-                    )?.toLocal();
-
-                    bool showDateHeader = false;
-                    if (time != null) {
-                      if (rowIndex == 0) {
-                        showDateHeader = true;
-                      } else {
-                        final prevTime = DateTime.tryParse(
-                          rows[rowIndex - 1]['created_at']?.toString() ?? '',
-                        )?.toLocal();
-                        if (prevTime == null ||
-                            prevTime.year != time.year ||
-                            prevTime.month != time.month ||
-                            prevTime.day != time.day) {
-                          showDateHeader = true;
+                var shown = rows;
+                var waiting = 0;
+                if (_away && _heldAt != null) {
+                  final at = rows.lastIndexWhere((m) => _keyOf(m) == _heldAt);
+                  if (at >= 0) {
+                    shown = rows.sublist(0, at + 1);
+                    waiting = rows.length - shown.length;
+                  }
+                }
+                final typing = _typingName != null && !_away;
+                final extra = typing ? 1 : 0;
+                final places = {
+                  for (var i = 0; i < shown.length; i++)
+                    _keyOf(shown[i]): shown.length - 1 - i + extra,
+                };
+                return Stack(
+                  children: [
+                    ListView.builder(
+                      controller: _scrollController,
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      findChildIndexCallback: (key) =>
+                          key is ValueKey<String> ? places[key.value] : null,
+                      itemCount: shown.length + extra + (_hasOlder ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (typing && index == 0) {
+                          return Padding(
+                            key: const ValueKey('typing'),
+                            padding: const EdgeInsets.only(left: 39, top: 4),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: TypingDots(color: _tint),
+                            ),
+                          );
                         }
-                      }
-                    }
-
-                    final senderName = _profiles[senderId] ?? 'Membre';
-                    final senderAvatar = _avatars[senderId];
-
-                    return Column(
-                      children: [
-                        if (showDateHeader && time != null)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0x26FFFFFF),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Text(
-                                formatDayHeader(time),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white70,
-                                ),
-                              ),
+                        final row = shown.length - 1 - (index - extra);
+                        if (row < 0) {
+                          return TextButton(
+                            onPressed: _loadingOlder ? null : _loadOlder,
+                            child: Text(
+                              _loadingOlder
+                                  ? 'Chargement…'
+                                  : 'Charger les messages précédents',
                             ),
+                          );
+                        }
+                        final key = _keyOf(shown[row]);
+                        return KeyedSubtree(
+                          key: ValueKey(key),
+                          child: BubbleEntrance(
+                            animate: _settled.add(key),
+                            child: _messageRow(shown, row, byId),
                           ),
-                        Align(
-                          alignment: mine
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: GestureDetector(
-                            onTap: m['failed'] == true ? () => _retry(m) : null,
-                            onLongPress: () => _openActions(m, mine),
-                            onSecondaryTap: () => _openActions(m, mine),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                if (!mine)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      right: 7,
-                                      bottom: 3,
-                                    ),
-                                    child: ColombeAvatar(
-                                      name: senderName,
-                                      radius: 16,
-                                      photoUrl: senderAvatar,
-                                      design: _avatarDesigns[senderId],
-                                    ),
-                                  ),
-                                Flexible(
-                                  child: Container(
-                                    margin: const EdgeInsets.symmetric(
-                                      vertical: 3,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 13,
-                                      vertical: 8,
-                                    ),
-                                    constraints: BoxConstraints(
-                                      maxWidth: widget.embedded
-                                          ? 480
-                                          : MediaQuery.of(context).size.width *
-                                                0.78,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      gradient: mine
-                                          ? Nuit.mine
-                                          : LinearGradient(
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                              colors: [
-                                                Color.lerp(
-                                                  Nuit.panel,
-                                                  _tint,
-                                                  .55,
-                                                )!,
-                                                Color.lerp(
-                                                  Nuit.panel,
-                                                  _tint,
-                                                  .25,
-                                                )!,
-                                              ],
-                                            ),
-                                      border: mine
-                                          ? null
-                                          : Border.all(
-                                              color: _tint.withValues(
-                                                alpha: .7,
-                                              ),
-                                            ),
-                                      borderRadius: BorderRadius.only(
-                                        topLeft: const Radius.circular(20),
-                                        topRight: const Radius.circular(20),
-                                        bottomLeft: Radius.circular(
-                                          mine ? 20 : 6,
-                                        ),
-                                        bottomRight: Radius.circular(
-                                          mine ? 6 : 20,
-                                        ),
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: .25,
-                                          ),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (!mine && widget.isGroup)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              bottom: 4,
-                                            ),
-                                            child: Text(
-                                              senderName,
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w700,
-                                                color: Color(0xFF8EE9F7),
-                                              ),
-                                            ),
-                                          ),
-                                        MessageContent(
-                                          message: m,
-                                          mine: mine,
-                                          quotedAuthor: _authorOf(
-                                            byId[m['reply_to']],
-                                          ),
-                                          quotedText: m['reply_to'] == null
-                                              ? null
-                                              : byId[m['reply_to']]?['body']
-                                                        ?.toString() ??
-                                                    'Message plus ancien',
-                                          reactions: _reactionsOf(m['id']),
-                                          read:
-                                              mine &&
-                                              time != null &&
-                                              _otherReadAt != null &&
-                                              !time.isAfter(_otherReadAt!),
-                                          onDiscard: () => _discard(m),
-                                          preview: _pendingMediaOf(m)?.bytes,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                if (mine)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: 7,
-                                      bottom: 3,
-                                    ),
-                                    child: ColombeAvatar(
-                                      name: senderName,
-                                      radius: 16,
-                                      photoUrl: senderAvatar,
-                                      design: _avatarDesigns[senderId],
-                                    ),
-                                  ),
-                              ],
-                            ),
+                        );
+                      },
+                    ),
+                    if (_away)
+                      Positioned(
+                        right: 14,
+                        bottom: 10,
+                        child: Badge(
+                          isLabelVisible: waiting > 0,
+                          label: Text('$waiting'),
+                          child: RoundAction(
+                            tooltip: waiting > 0
+                                ? '$waiting nouveaux messages'
+                                : 'Aller en bas',
+                            icon: Icons.arrow_downward_rounded,
+                            color: const Color(0xFF26307A),
+                            size: 42,
+                            onPressed: _toBottom,
                           ),
                         ),
-                      ],
-                    );
-                  },
+                      ),
+                  ],
                 );
               },
             ),
@@ -1773,28 +2058,45 @@ class _ChatPageState extends State<ChatPage> {
                     ),
                     const SizedBox(width: 6),
                     RoundAction(
-                      tooltip: 'Choisir un emoji',
-                      icon: Icons.emoji_emotions_outlined,
+                      tooltip: _emojiOpen ? 'Clavier' : 'Choisir un emoji',
+                      icon: _emojiOpen
+                          ? Icons.keyboard_rounded
+                          : Icons.emoji_emotions_rounded,
                       color: Nuit.orange,
-                      onPressed: _pickEmoji,
+                      onPressed: () {
+                        setState(() => _emojiOpen = !_emojiOpen);
+                        _emojiOpen
+                            ? _inputFocus.unfocus()
+                            : _inputFocus.requestFocus();
+                      },
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: TextField(
-                        controller: _inputController,
-                        focusNode: _inputFocus,
-                        onChanged: _onTyping,
-                        style: const TextStyle(color: Colors.white),
-                        minLines: 1,
-                        maxLines: 5,
-                        textCapitalization: TextCapitalization.sentences,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _send(),
-                        decoration: const InputDecoration(
-                          hintText: 'Message',
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
+                      child: Focus(
+                        onKeyEvent: _onKey,
+                        canRequestFocus: false,
+                        skipTraversal: true,
+                        child: TextField(
+                          controller: _inputController,
+                          focusNode: _inputFocus,
+                          onChanged: _onTyping,
+                          style: const TextStyle(color: Colors.white),
+                          minLines: 1,
+                          maxLines: 5,
+                          textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.send,
+                          // Le clavier reste ouvert après l'envoi.
+                          onEditingComplete: () {},
+                          onTap: () {
+                            if (_emojiOpen) setState(() => _emojiOpen = false);
+                          },
+                          onSubmitted: (_) => _send(),
+                          decoration: const InputDecoration(
+                            hintText: 'Message',
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
                           ),
                         ),
                       ),
@@ -1822,6 +2124,8 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ),
             ),
+          if (_emojiOpen && _canPost && !_recording)
+            SafeArea(top: false, child: EmojiTray(onPick: _addEmoji)),
         ],
       ),
     );

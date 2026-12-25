@@ -10,8 +10,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
 import '../services/contact_service.dart';
+import '../services/notice_service.dart';
 import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
 import 'chat_page.dart';
@@ -68,6 +70,7 @@ class _HomePageState extends State<HomePage> {
   List<String> _today = const [];
   _ChatSummary? _selectedChat;
   final Set<String> _favorites = {};
+  late final _prefs = ChatPrefs.of(_myId);
   String? _loadError;
   int _requestCount = 0;
   Timer? _refreshTimer;
@@ -87,16 +90,126 @@ class _HomePageState extends State<HomePage> {
     _loadChats();
     unawaited(_loadToday());
     unawaited(_loadFavorites());
+    _prefs.addListener(_prefsChanged);
     _subscribeRealtime();
   }
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _prefs.removeListener(_prefsChanged);
     if (_messagesChannel != null) {
       supabase.removeChannel(_messagesChannel!);
     }
     super.dispose();
+  }
+
+  void _prefsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool _isUnread(_ChatSummary chat) =>
+      chat.hasUnread || _prefs.isUnread(chat.id);
+
+  /// Appui long sur une discussion : la ranger comme on veut.
+  Future<void> _chatMenu(_ChatSummary chat) async {
+    final favorite = _favorites.contains(chat.id);
+    final pinned = _prefs.isPinned(chat.id);
+    final marked = _prefs.isUnread(chat.id);
+    const red = Color(0xFFFF8A8A);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (id, icon, label) in [
+              (
+                'favorite',
+                favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+                favorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
+              ),
+              (
+                'pin',
+                pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                pinned ? 'Ne plus épingler' : 'Épingler en haut',
+              ),
+              if (!chat.hasUnread)
+                (
+                  'unread',
+                  Icons.mark_chat_unread_outlined,
+                  marked ? 'Marquer comme lu' : 'Marquer comme non lu',
+                ),
+              (
+                'mute',
+                Icons.notifications_off_outlined,
+                'Couper ou remettre les notifications',
+              ),
+              ('hide', Icons.delete_outline_rounded, 'Retirer de ma liste'),
+            ])
+              ListTile(
+                iconColor: id == 'hide' ? red : const Color(0xFF8EE9F7),
+                textColor: id == 'hide' ? red : Colors.white,
+                leading: Icon(icon),
+                title: Text(label),
+                onTap: () => Navigator.pop(context, id),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    switch (choice) {
+      case 'favorite':
+        await _toggleFavorite(chat.id);
+      case 'pin':
+        await _prefs.togglePin(chat.id);
+      case 'unread':
+        await _prefs.setUnread(chat.id, !marked);
+      case 'mute':
+        try {
+          final muted = (await NoticeService.settings()).muted.contains(
+            chat.id,
+          );
+          await NoticeService.mute(chat.id, !muted);
+          if (mounted) {
+            showMsg(
+              context,
+              muted ? 'Notifications remises.' : 'Notifications coupées.',
+            );
+          }
+        } catch (_) {
+          if (mounted) {
+            showMsg(
+              context,
+              'Action impossible. Vérifiez la connexion.',
+              isError: true,
+            );
+          }
+        }
+      case 'hide':
+        await _prefs.hide(chat.id, chat.lastAt);
+        if (!mounted) return;
+        if (_selectedChat?.id == chat.id) setState(() => _selectedChat = null);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: const Text(
+                'Discussion retirée. Elle revient au prochain message.',
+              ),
+              duration: const Duration(seconds: 5),
+              persist: false,
+              action: SnackBarAction(
+                label: 'Annuler',
+                onPressed: () => unawaited(_prefs.unhide(chat.id)),
+              ),
+            ),
+          );
+    }
   }
 
   void _subscribeRealtime() {
@@ -401,6 +514,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _openChat(_ChatSummary chat) async {
+    unawaited(_prefs.unhide(chat.id));
     if (_splitView && mounted) {
       setState(() => _selectedChat = chat);
       return;
@@ -500,6 +614,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildChatTile(_ChatSummary chat, {bool isGroup = false}) {
     final profileStatus = chat.statusText?.trim() ?? '';
+    final draft = _prefs.draft(chat.id).trim().replaceAll('\n', ' ');
+    final unread = _isUnread(chat);
     final subtitleText = (chat.lastBody?.trim().isNotEmpty ?? false)
         ? chat.lastBody!.trim()
         : profileStatus.isNotEmpty
@@ -514,7 +630,7 @@ class _HomePageState extends State<HomePage> {
     return GlowCard(
       color: Nuit.of(chat.title),
       selected: _splitView && _selectedChat?.id == chat.id,
-      onLongPress: () => _toggleFavorite(chat.id),
+      onLongPress: () => _chatMenu(chat),
       onTap: () => _openChat(chat),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -550,13 +666,22 @@ class _HomePageState extends State<HomePage> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
         ),
-        subtitle: Text(
-          subtitleText,
+        subtitle: Text.rich(
+          TextSpan(
+            children: [
+              if (draft.isNotEmpty)
+                const TextSpan(
+                  text: 'Brouillon : ',
+                  style: TextStyle(color: Color(0xFFFF9BC2)),
+                ),
+              TextSpan(text: draft.isNotEmpty ? draft : subtitleText),
+            ],
+          ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontWeight: chat.hasUnread ? FontWeight.w600 : FontWeight.normal,
-            color: chat.hasUnread ? Colors.white : Nuit.soft,
+            fontWeight: unread ? FontWeight.w600 : FontWeight.normal,
+            color: unread ? Colors.white : Nuit.soft,
           ),
         ),
         trailing: Column(
@@ -566,6 +691,15 @@ class _HomePageState extends State<HomePage> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (_prefs.isPinned(chat.id))
+                  const Padding(
+                    padding: EdgeInsets.only(right: 4),
+                    child: Icon(
+                      Icons.push_pin_rounded,
+                      size: 14,
+                      color: Nuit.soft,
+                    ),
+                  ),
                 if (_favorites.contains(chat.id))
                   const Padding(
                     padding: EdgeInsets.only(right: 4),
@@ -582,7 +716,7 @@ class _HomePageState extends State<HomePage> {
                   ),
               ],
             ),
-            if (chat.hasUnread) ...[
+            if (unread) ...[
               const SizedBox(height: 5),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
@@ -610,10 +744,11 @@ class _HomePageState extends State<HomePage> {
   Widget _greetingCard() {
     final hour = DateTime.now().hour;
     final name = (_profiles[_myId] ?? '').split(' ').first;
-    final unread = [
-      ..._directChats,
-      ..._groupChats,
-    ].where((chat) => chat.hasUnread).length;
+    final unread = [..._directChats, ..._groupChats]
+        .where(
+          (chat) => _isUnread(chat) && !_prefs.isHidden(chat.id, chat.lastAt),
+        )
+        .length;
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -799,21 +934,27 @@ class _HomePageState extends State<HomePage> {
             ),
           ));
     final query = _search.trim().toLowerCase();
-    final chats = source
+    final found = source
         .where(
           (chat) =>
+              (query.isNotEmpty || !_prefs.isHidden(chat.id, chat.lastAt)) &&
               (query.isEmpty ||
                   ('${chat.title} ${chat.lastBody ?? ''}')
                       .toLowerCase()
                       .contains(query)) &&
               (_filter == 0 ||
                   switch (_filter) {
-                    1 => chat.hasUnread,
+                    1 => _isUnread(chat),
                     2 => _favorites.contains(chat.id),
                     _ => chat.kind == 'group',
                   }),
         )
         .toList();
+    // Les discussions épinglées passent devant, sans changer l'ordre des autres.
+    final chats = [
+      ...found.where((chat) => _prefs.isPinned(chat.id)),
+      ...found.where((chat) => !_prefs.isPinned(chat.id)),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: GlowTitle(groups ? 'Groupes' : 'Messages'),

@@ -58,7 +58,9 @@ void main() {
     expect(actionsFor(message: photo, mine: true, now: now), {
       MessageAction.reply,
       MessageAction.save,
+      MessageAction.forward,
       MessageAction.delete,
+      MessageAction.hide,
     });
     expect(
       actionsFor(message: photo, mine: false, now: now),
