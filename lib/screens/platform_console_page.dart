@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../config/supabase_config.dart';
+import '../utils/ui_helpers.dart';
 import '../widgets/live_dashboard.dart';
 import '../widgets/nuit.dart';
 
@@ -87,6 +88,41 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
     }
   }
 
+  static const _states = {
+    'pending': 'Abonnement en attente',
+    'trial': 'Période d’essai',
+    'active': 'Abonnement actif',
+    'expired': 'Abonnement expiré',
+  };
+
+  String _day(Object? value) =>
+      formatChatListTime(DateTime.tryParse(value?.toString() ?? ''));
+
+  Widget _section(
+    IconData icon,
+    Color color,
+    String title,
+    String subtitle,
+    List<Widget> rows,
+  ) => GlowCard(
+    color: color,
+    child: ExpansionTile(
+      shape: const Border(),
+      collapsedShape: const Border(),
+      leading: GlowIcon(icon, color: color, size: 44),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: Text(subtitle),
+      children: rows.isEmpty
+          ? const [
+              Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Rien pour le moment.'),
+              ),
+            ]
+          : rows,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final counts = _data?['counts'] as Map? ?? const {};
@@ -105,40 +141,35 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
               padding: const EdgeInsets.all(16),
               children: [
                 if (_live != null) LiveDashboard(data: _live!),
-                GlowRow(
-                  icon: Icons.domain_rounded,
-                  color: Nuit.cyan,
-                  title: 'Établissements',
-                  subtitle: '${counts['schools'] ?? 0}',
-                ),
-                GlowRow(
-                  icon: Icons.flag_rounded,
-                  color: Nuit.rouge,
-                  title: 'Signalements en attente',
-                  subtitle: '${counts['pending_reports'] ?? 0}',
-                ),
-                ExpansionTile(
-                  title: const Text('Établissements'),
-                  children: [
+                _section(
+                  Icons.domain_rounded,
+                  Nuit.cyan,
+                  'Établissements',
+                  '${counts['schools'] ?? 0} au total',
+                  [
                     for (final school in _rows('schools'))
                       ListTile(
+                        leading: const Icon(Icons.school_rounded),
                         title: Text(
                           '${school['name']} · ${school['country_code']}',
                         ),
                         subtitle: Text(
-                          '${school['status'] ?? 'Sans abonnement'}',
+                          _states[school['status']] ?? 'Sans abonnement',
                         ),
                       ),
                   ],
                 ),
-                ExpansionTile(
-                  title: const Text('Signalements'),
-                  children: [
+                _section(
+                  Icons.flag_rounded,
+                  Nuit.rouge,
+                  'Signalements',
+                  '${counts['pending_reports'] ?? 0} à examiner',
+                  [
                     for (final report in _rows('reports'))
                       ListTile(
                         title: Text(report['reason'].toString()),
                         subtitle: Text(
-                          '${report['status']} · ${report['created_at']}',
+                          '${report['status'] == 'pending' ? 'À examiner' : 'Examiné'} · ${_day(report['created_at'])}',
                         ),
                         trailing: report['status'] == 'pending'
                             ? TextButton(
@@ -146,18 +177,21 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
                                     _review(report['id'].toString()),
                                 child: const Text('Marquer examiné'),
                               )
-                            : null,
+                            : const Icon(Icons.verified_rounded),
                       ),
                   ],
                 ),
-                ExpansionTile(
-                  title: const Text('Journal des interventions'),
-                  children: [
+                _section(
+                  Icons.history_rounded,
+                  Nuit.violet,
+                  'Journal des interventions',
+                  'Qui a fait quoi, et quand',
+                  [
                     for (final entry in _rows('audit'))
                       ListTile(
                         title: Text(entry['action'].toString()),
                         subtitle: Text(
-                          '${entry['created_at']} · ${entry['actor_id'] ?? 'Système'}',
+                          '${_day(entry['created_at'])} · ${entry['actor_id'] ?? 'Système'}',
                         ),
                       ),
                   ],

@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/colombe_avatar.dart';
+import '../widgets/nuit.dart';
+import '../widgets/school_orbit.dart';
 
 typedef WizardRow = Map<String, dynamic>;
 
@@ -12,13 +14,6 @@ const schoolLevels = {
   'primary': 'Primaire',
   'secondary': 'Secondaire',
   'university': 'Université',
-};
-
-const _levelIcons = {
-  'nursery': Icons.toys_outlined,
-  'primary': Icons.edit_outlined,
-  'secondary': Icons.menu_book_outlined,
-  'university': Icons.school_outlined,
 };
 
 /// Classes proposées. La direction garde, retire ou ajoute ce qu'elle veut.
@@ -384,10 +379,7 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
 
   Widget _heading(String text) => Padding(
     padding: const EdgeInsets.only(top: 22, bottom: 8),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-    ),
+    child: GlowTitle(text, size: 19),
   );
 
   List<Widget> _school() => [
@@ -397,7 +389,6 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
       maxLength: 180,
       decoration: const InputDecoration(
         labelText: 'Nom officiel',
-        border: OutlineInputBorder(),
         counterText: '',
       ),
     ),
@@ -405,10 +396,7 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
     DropdownButtonFormField<String>(
       initialValue: _country,
       isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Pays',
-        border: OutlineInputBorder(),
-      ),
+      decoration: const InputDecoration(labelText: 'Pays'),
       items: [
         for (final c in widget.countries)
           DropdownMenuItem(
@@ -441,22 +429,22 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
       maxLength: 300,
       decoration: const InputDecoration(
         labelText: 'Ville et adresse (facultatif)',
-        border: OutlineInputBorder(),
         counterText: '',
       ),
     ),
     _heading('Niveaux'),
-    Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    GlowGrid(
+      height: 118,
       children: [
-        for (final l in schoolLevels.entries)
-          FilterChip(
-            avatar: Icon(_levelIcons[l.key], size: 18),
-            label: Text(l.value),
-            selected: _levels.contains(l.key),
-            onSelected: (on) =>
-                setState(() => on ? _levels.add(l.key) : _levels.remove(l.key)),
+        for (final (id, name, icon, color) in schoolLevelLooks)
+          _LevelCard(
+            name: name,
+            icon: icon,
+            color: color,
+            selected: _levels.contains(id),
+            onTap: () => setState(
+              () => _levels.contains(id) ? _levels.remove(id) : _levels.add(id),
+            ),
           ),
       ],
     ),
@@ -465,7 +453,10 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
   Widget _person(WizardRow p, {String? note}) {
     final selected = _director?['id'] == p['id'];
     final created = DateTime.tryParse(p['created_at']?.toString() ?? '');
-    return Card(
+    return GlowCard(
+      color: selected ? Nuit.vert : Nuit.cyan,
+      selected: selected,
+      onTap: () => setState(() => _director = p),
       child: ListTile(
         leading: ColombeAvatar(
           name: (p['display_name'] ?? '').toString(),
@@ -483,9 +474,8 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
         ),
         trailing: Icon(
           selected ? Icons.check_circle : Icons.circle_outlined,
-          color: selected ? Theme.of(context).colorScheme.primary : null,
+          color: Colors.white,
         ),
-        onTap: () => setState(() => _director = p),
       ),
     );
   }
@@ -507,7 +497,6 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
       decoration: const InputDecoration(
         labelText: 'Chercher une autre personne par son nom',
         prefixIcon: Icon(Icons.search),
-        border: OutlineInputBorder(),
       ),
     ),
     const SizedBox(height: 8),
@@ -551,7 +540,6 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
         onSubmitted: (_) => _add(input, list),
         decoration: InputDecoration(
           labelText: label,
-          border: const OutlineInputBorder(),
           counterText: '',
           suffixIcon: IconButton(
             tooltip: 'Ajouter',
@@ -622,10 +610,8 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 24),
-      Icon(
-        Icons.check_circle,
-        size: 72,
-        color: Theme.of(context).colorScheme.primary,
+      const Center(
+        child: GlowIcon(Icons.verified_rounded, color: Nuit.vert, size: 104),
       ),
       const SizedBox(height: 12),
       Text(
@@ -647,9 +633,9 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
         '4. Les parents choisissent « Je suis parent : suivre mon enfant ».',
       ),
       const SizedBox(height: 24),
-      FilledButton(
+      EnvolButton(
+        label: 'Terminer',
         onPressed: () => Navigator.pop(context, _id),
-        child: const Text('Terminer'),
       ),
     ],
   );
@@ -664,7 +650,7 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_done ? 'École créée' : titles[_step]),
+          title: GlowTitle(_done ? 'École créée' : titles[_step]),
           automaticallyImplyLeading: !_done,
         ),
         body: Center(
@@ -676,7 +662,7 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
               children: _done
                   ? [_success()]
                   : [
-                      LinearProgressIndicator(value: (_step + 1) / 3),
+                      _Steps(current: _step),
                       const SizedBox(height: 20),
                       ...switch (_step) {
                         0 => _school(),
@@ -694,19 +680,10 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
                             ),
                           ),
                         ),
-                      FilledButton(
-                        onPressed: _busy
-                            ? null
-                            : _step == 2
-                            ? _create
-                            : _next,
-                        child: Text(
-                          _busy
-                              ? 'Création…'
-                              : _step == 2
-                              ? 'Créer l’école'
-                              : 'Continuer',
-                        ),
+                      EnvolButton(
+                        label: _step == 2 ? 'Créer l’école' : 'Continuer',
+                        busy: _busy,
+                        onPressed: _step == 2 ? _create : _next,
                       ),
                     ],
             ),
@@ -715,4 +692,100 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
       ),
     );
   }
+}
+
+/// Les trois étapes, reliées par une ligne qui s'allume.
+class _Steps extends StatelessWidget {
+  const _Steps({required this.current});
+  final int current;
+
+  static const _looks = [
+    (Icons.domain_rounded, Nuit.cyan),
+    (Icons.workspace_premium_rounded, Nuit.violet),
+    (Icons.auto_awesome_mosaic_rounded, Nuit.orange),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Étape ${current + 1} sur 3',
+    child: ExcludeSemantics(
+      child: Row(
+        children: [
+          for (final (i, (icon, color)) in _looks.indexed) ...[
+            if (i > 0)
+              Expanded(
+                child: Container(
+                  height: 3,
+                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    gradient: i <= current ? Nuit.envol : null,
+                    color: i <= current ? null : const Color(0x33FFFFFF),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 250),
+              opacity: i <= current ? 1 : .35,
+              child: GlowIcon(
+                i < current ? Icons.check_rounded : icon,
+                color: color,
+                size: i == current ? 58 : 44,
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class _LevelCard extends StatelessWidget {
+  const _LevelCard({
+    required this.name,
+    required this.icon,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+  final String name;
+  final IconData icon;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    child: GlowCard(
+      color: color,
+      selected: selected,
+      edge: false,
+      margin: EdgeInsets.zero,
+      onTap: onTap,
+      child: Stack(
+        children: [
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GlowIcon(icon, color: color, size: 46),
+                const SizedBox(height: 8),
+                Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
+          Positioned(
+            right: 9,
+            top: 9,
+            child: Icon(
+              selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+              size: 22,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

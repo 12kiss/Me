@@ -40,6 +40,8 @@ tables.poll_votes = [[me, 0], [uid(11), 0], [uid(13), 0], [uid(12), 1]].map(([us
 tables.conversation_deliveries = [{ conversation_id: uid(23), user_id: uid(13), last_delivered_at: ago(1) }];
 tables.conversation_reads = [{ conversation_id: uid(21), user_id: me, last_read_at: ago(42) }];
 const rpc = {
+  colombe_dashboard: { online: 3, today: 8, accounts: 12, countries: [{ name: 'RD Congo', online: 2, accounts: 9 }, { name: 'Rwanda', online: 1, accounts: 3 }], teachers: [{ rank: 1, name: 'Prof. Exemple', school: 'Institut Exemple', published: 6, graded: 9, points: 21 }] },
+  colombe_platform_console: { counts: { schools: 1, pending_reports: 0 }, schools: [{ name: 'Institut Exemple', country_code: 'CD', status: 'trial' }], reports: [], audit: [] },
   colombe_message_history: [{ body: 'Le cours est à 8 h', at: ago(1510) }], colombe_transcript: null, colombe_mark_delivered: null, colombe_notice_prefs: { off: [], muted: [] },
   colombe_my_account: { state: 'active', delete_after: null, show_presence: true, read_receipts: true, accept_requests: true },
   colombe_status_feed: feed, colombe_status_to_clean: [], colombe_status_cleaned: 0, colombe_contact_requests: [], colombe_media_to_clean: [], colombe_see_status: null,
@@ -124,13 +126,16 @@ await pv.close();
 // Une personne sans école, puis la direction de la plateforme.
 const garde = { m: tables.school_memberships };
 tables.school_memberships = []; rpc.colombe_platform_status = true;
+const direction = { ...session, access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: me, exp, aal: 'aal2', role: 'authenticated', amr: [] })}.exemple` };
 const vide = await vocal.newPage({ viewport: { width: 430, height: 1500 }, locale: 'fr-FR' });
 vide.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
 await vide.route(/supabase\.co/, answer); await vide.routeWebSocket(/supabase\.co/, () => {});
-await vide.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
+await vide.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(direction));
 await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(9000);
 await vide.mouse.click(300, 1450); await shot(vide, 'haut_ecole'); await vide.mouse.click(215, 380); await shot(vide, 'haut_pays'); await vide.mouse.click(215, 560); await shot(vide, 'haut_ecoles');
-await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(8000); await vide.mouse.click(230, 217); await shot(vide, 'haut_tableau'); await vide.close();
+await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(8000); await vide.mouse.click(230, 217); await shot(vide, 'haut_tableau'); await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(8000); await vide.mouse.click(300, 1450); await vide.waitForTimeout(1500); await vide.mouse.click(317, 548); await shot(vide, 'haut_creer');
+await vide.mouse.click(28, 28); await vide.waitForTimeout(1200); await vide.mouse.click(113, 697); await shot(vide, 'haut_tarif');
+await vide.mouse.click(28, 28); await vide.waitForTimeout(1200); await vide.mouse.click(317, 697); await shot(vide, 'haut_console'); await vide.close();
 tables.school_memberships = garde.m; delete rpc.colombe_platform_status;
 const ar = await vocal.newPage({ viewport: { width: 430, height: 900 } });
 ar.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));

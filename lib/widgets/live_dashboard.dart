@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'nuit.dart';
+import 'school_spaces.dart';
+
 /// Chiffres en direct : connectés, pays et activité des enseignants.
 class LiveDashboard extends StatelessWidget {
   const LiveDashboard({super.key, required this.data});
@@ -21,22 +24,23 @@ class LiveDashboard extends StatelessWidget {
     );
     Widget title(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(0, 22, 0, 8),
-      child: Text(
-        text,
-        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-      ),
+      child: GlowTitle(text, size: 20),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
+        GlowGrid(
+          height: 132,
           children: [
-            _Figure('Personnes connectées', data['online'], 'Depuis 5 minutes'),
-            _Figure('Pays connectés', online, 'Depuis 5 minutes'),
-            _Figure('Actifs', data['today'], 'En 24 heures'),
-            _Figure('Comptes', data['accounts'], 'Au total'),
+            _Figure(
+              'Personnes connectées',
+              data['online'],
+              'Depuis 5 minutes',
+              0,
+            ),
+            _Figure('Pays connectés', online, 'Depuis 5 minutes', 1),
+            _Figure('Actifs', data['today'], 'En 24 heures', 2),
+            _Figure('Comptes', data['accounts'], 'Au total', 3),
           ],
         ),
         title('Pays'),
@@ -89,29 +93,40 @@ class LiveDashboard extends StatelessWidget {
 }
 
 class _Figure extends StatelessWidget {
-  const _Figure(this.label, this.value, this.note);
+  const _Figure(this.label, this.value, this.note, this.look);
   final String label;
   final Object? value;
   final String note;
+  final int look;
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 164,
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(20),
-      color: Theme.of(context).colorScheme.surface,
-      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      borderRadius: BorderRadius.circular(26),
+      border: Border.all(color: const Color(0x40FFFFFF)),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: figureColors[look % figureColors.length],
+      ),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(label),
-        Text(
-          '${value ?? 0}',
-          style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '${value ?? 0}',
+            style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900),
+          ),
         ),
-        Text(note, style: const TextStyle(fontSize: 13)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(note, style: const TextStyle(fontSize: 12)),
+        ),
       ],
     ),
   );

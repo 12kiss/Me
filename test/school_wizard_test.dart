@@ -1,3 +1,4 @@
+import 'package:colombe/screens/school_plan_page.dart';
 import 'package:colombe/screens/school_wizard_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -100,5 +101,14 @@ void main() {
     expect(sent[1]['p_classes'], contains('5e primaire B'));
     expect(sent[1]['p_classes'], isNot(contains('6e primaire')));
     expect(sent[1]['p_classes'], hasLength(6));
+  });
+
+  test('le prix écrit normalement devient des centimes', () {
+    expect(priceInCents('25'), 2500);
+    expect(priceInCents('12,50'), 1250);
+    expect(priceInCents('70 000'), 7000000);
+    for (final bad in ['', '0', '-5', '1,234', 'dix']) {
+      expect(priceInCents(bad), isNull, reason: bad);
+    }
   });
 }

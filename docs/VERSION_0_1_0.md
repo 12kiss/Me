@@ -131,3 +131,7 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Vingt langues pour les menus principaux. Le reste est encore en français. Traductions à faire relire.
 - Android et Windows proposent la nouvelle version à l'ouverture.
 - À régler : adresse sécurisée de colombeapp.com, clé de signature Android fixe.
+
+## Version 0.3.4 : direction redessinée
+
+- Créer un établissement, créer un tarif et Console COLOMBE redessinés. Le prix s’écrit normalement, sans unités mineures.

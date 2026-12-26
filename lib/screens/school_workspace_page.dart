@@ -22,6 +22,7 @@ import 'school_chat_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
 import 'school_directory_page.dart';
+import 'school_plan_page.dart';
 import 'school_wizard_page.dart';
 
 typedef SchoolRow = Map<String, dynamic>;
@@ -164,7 +165,6 @@ class _SchoolFormState extends State<_SchoolForm> {
                               : null,
                           decoration: InputDecoration(
                             labelText: translate(context, field.label),
-                            border: const OutlineInputBorder(),
                             suffixIcon: _dated(field)
                                 ? const Icon(Icons.event_outlined)
                                 : null,
@@ -179,7 +179,6 @@ class _SchoolFormState extends State<_SchoolForm> {
                           isExpanded: true,
                           decoration: InputDecoration(
                             labelText: translate(context, field.label),
-                            border: const OutlineInputBorder(),
                           ),
                           items: [
                             if (field.optional)
@@ -474,21 +473,19 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
 
   Future<void> _createPlan() async {
     if (!await _secured() || !mounted) return;
-    final data = await _form(context, 'Créer un tarif approuvé', const [
-      _Field('name', 'Nom du plan'),
-      _Field('currency', 'Devise (ex. USD ou CDF)'),
-      _Field('amount', 'Montant en unités mineures'),
-      _Field('days', 'Durée en jours'),
-    ]);
-    if (data == null) return;
+    final plan = await Navigator.push<PlanDraft>(
+      context,
+      MaterialPageRoute(builder: (_) => const SchoolPlanPage()),
+    );
+    if (plan == null) return;
     await _run(
       () => supabase.rpc(
         'colombe_configure_plan',
         params: {
-          'p_name': data['name'],
-          'p_currency': data['currency'],
-          'p_amount': int.parse(data['amount']!),
-          'p_days': int.parse(data['days']!),
+          'p_name': plan.name,
+          'p_currency': plan.currency,
+          'p_amount': plan.amountMinor,
+          'p_days': plan.days,
           'p_enabled': true,
         },
       ),
@@ -1718,7 +1715,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           for (final p in plans)
             _id(
               p,
-            ): '${_label(p)} · ${p['amount_minor']} ${p['currency']} (unités mineures)',
+            ): '${_label(p)} · ${markLabel((num.tryParse('${p['amount_minor']}') ?? 0) / 100)} ${p['currency']}',
         },
       ),
       const _Field(
