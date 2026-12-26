@@ -1,5 +1,4 @@
 import 'dart:io';
-
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:file_picker/file_picker.dart';
@@ -1283,20 +1282,12 @@ class OfflineContentViewer extends StatelessWidget {
         body: FutureBuilder(
           future: ProductContentService.readWebOffline(item),
           builder: (context, snapshot) {
-            if (snapshot.hasError)
-              return const Center(child: Text('Copie locale indisponible.'));
-            if (!snapshot.hasData)
-              return const Center(child: CircularProgressIndicator());
+            if (snapshot.hasError) return const Center(child: Text('Copie locale indisponible.'));
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final bytes = snapshot.data!;
-            if (item.contentType == 'application/pdf')
-              return PdfViewer.data(bytes, sourceName: item.id);
-            if (item.contentType.startsWith('image/'))
-              return Center(
-                child: InteractiveViewer(child: Image.memory(bytes)),
-              );
-            return const Center(
-              child: Text('Aperçu indisponible pour ce format.'),
-            );
+            if (item.contentType == 'application/pdf') return PdfViewer.data(bytes, sourceName: item.id);
+            if (item.contentType.startsWith('image/')) return Center(child: InteractiveViewer(child: Image.memory(bytes)));
+            return const Center(child: Text('Aperçu indisponible pour ce format.'));
           },
         ),
       );
