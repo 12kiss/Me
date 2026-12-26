@@ -5,8 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../widgets/colombe_avatar.dart';
 import '../widgets/nuit.dart';
 import '../services/ring_service.dart';
+import 'call_pages.dart' show isAudioOffer;
+
+/// Deux invités qui s'appellent en même temps : une seule des deux offres reste.
+bool keepsOwnOffer(String me, String other) => me.compareTo(other) < 0;
 
 class GroupCallSessionPage extends StatefulWidget {
   final String conversationId;
@@ -17,6 +22,9 @@ class GroupCallSessionPage extends StatefulWidget {
   final Map<String, dynamic>? incomingInvite;
   final bool startWithScreenShare;
 
+  /// Appel sans caméra. Un invité le reconnaît à l'offre reçue.
+  final bool audioOnly;
+
   const GroupCallSessionPage({
     super.key,
     required this.conversationId,
@@ -26,6 +34,7 @@ class GroupCallSessionPage extends StatefulWidget {
     this.targetUserIds = const [],
     this.incomingInvite,
     this.startWithScreenShare = false,
+    this.audioOnly = false,
   });
 
   @override
@@ -52,6 +61,23 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
   String _status = 'Connexion à la réunion…';
   String? _error;
 
+  final Map<String, String> _names = {};
+
+  late final bool _audio = widget.outgoing
+      ? widget.audioOnly
+      : isAudioOffer(
+          widget.incomingInvite?['offer'] is Map
+              ? Map<String, dynamic>.from(
+                  widget.incomingInvite!['offer'] as Map,
+                )
+              : null,
+        );
+
+  Map<String, dynamic> get _wants => {
+    'offerToReceiveAudio': 1,
+    'offerToReceiveVideo': _audio ? 0 : 1,
+  };
+
   String get _userId => supabase.auth.currentUser!.id;
   String get _topic => 'colombe-call-${widget.conversationId}-${widget.callId}';
 
@@ -59,6 +85,29 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
   void initState() {
     super.initState();
     unawaited(_initialize());
+    unawaited(_loadNames());
+  }
+
+  Future<void> _loadNames() async {
+    try {
+      final members = await supabase
+          .from('conversation_members')
+          .select('user_id')
+          .eq('conversation_id', widget.conversationId);
+      final rows = await supabase
+          .from('profiles')
+          .select('id, display_name')
+          .inFilter('id', [for (final m in members) m['user_id'].toString()]);
+      if (!mounted) return;
+      setState(() {
+        for (final r in rows) {
+          final name = r['display_name']?.toString().trim() ?? '';
+          if (name.isNotEmpty) _names[r['id'].toString()] = name;
+        }
+      });
+    } catch (_) {
+      // Sans les noms, l'appel marche quand même.
+    }
   }
 
   Future<void> _initialize() async {
@@ -66,7 +115,9 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
       await _localRenderer.initialize();
       _cameraStream = await navigator.mediaDevices.getUserMedia({
         'audio': true,
-        'video': {'facingMode': 'user', 'width': 1280, 'height': 720},
+        'video': _audio
+            ? false
+            : {'facingMode': 'user', 'width': 1280, 'height': 720},
       });
       _localRenderer.srcObject = _cameraStream;
       await _registerCallParticipant();
@@ -140,7 +191,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
       setState(() {
         if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
           _status =
-              'Réunion active · ${_peers.length + 1} participants maximum 4';
+              '${_audio ? 'Appel' : 'Réunion'} en cours · 4 personnes au maximum';
         } else if (state ==
             RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
           _status =
@@ -194,10 +245,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
     if (mounted) setState(() => _status = 'Envoi des invitations…');
     for (final targetId in widget.targetUserIds) {
       final peer = await _createPeer(targetId);
-      final offer = await peer.createOffer({
-        'offerToReceiveAudio': 1,
-        'offerToReceiveVideo': 1,
-      });
+      final offer = await peer.createOffer(_wants);
       await peer.setLocalDescription(offer);
       await _waitForIceGathering(peer);
       final localOffer = await peer.getLocalDescription();
@@ -264,10 +312,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
         description['type']?.toString() ?? 'offer',
       ),
     );
-    final answer = await peer.createAnswer({
-      'offerToReceiveAudio': 1,
-      'offerToReceiveVideo': 1,
-    });
+    final answer = await peer.createAnswer(_wants);
     await peer.setLocalDescription(answer);
     await _waitForIceGathering(peer);
     final localAnswer = await peer.getLocalDescription();
@@ -280,6 +325,49 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
       'description_type': localAnswer.type,
     });
     if (mounted) setState(() => _status = 'Connexion à l’hôte de la réunion…');
+    // Les invités déjà là répondent par une offre : chacun entend tout le monde.
+    await _sendSignal({'type': 'hello', 'call_id': widget.callId});
+  }
+
+  Future<void> _offerTo(String userId) async {
+    if (_peers.containsKey(userId) || _peers.length >= 3) return;
+    final peer = await _createPeer(userId);
+    await peer.setLocalDescription(await peer.createOffer(_wants));
+    await _waitForIceGathering(peer);
+    if (!identical(_peers[userId], peer)) return;
+    final local = await peer.getLocalDescription();
+    if (local?.sdp == null) return;
+    await _sendSignal({
+      'type': 'offer',
+      'call_id': widget.callId,
+      'to_user_id': userId,
+      'sdp': local!.sdp,
+      'description_type': local.type,
+    });
+  }
+
+  Future<void> _acceptOffer(String userId, Map<String, dynamic> signal) async {
+    if (signal['sdp'] is! String) return;
+    if (_peers.containsKey(userId)) {
+      if (keepsOwnOffer(_userId, userId)) return;
+      await _removePeer(userId);
+    }
+    if (_peers.length >= 3) return;
+    final peer = await _createPeer(userId);
+    await peer.setRemoteDescription(
+      RTCSessionDescription(signal['sdp'] as String, 'offer'),
+    );
+    await peer.setLocalDescription(await peer.createAnswer(_wants));
+    await _waitForIceGathering(peer);
+    final local = await peer.getLocalDescription();
+    if (local?.sdp == null) return;
+    await _sendSignal({
+      'type': 'answer',
+      'call_id': widget.callId,
+      'to_user_id': userId,
+      'sdp': local!.sdp,
+      'description_type': local.type,
+    });
   }
 
   Future<void> _waitForIceGathering(RTCPeerConnection peer) async {
@@ -314,15 +402,28 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
             signal['to_user_id'].toString() != _userId)) {
       return;
     }
-    unawaited(_handleSignal(signal));
+    unawaited(
+      _handleSignal(signal).catchError((Object _) {
+        if (mounted) {
+          setState(() => _status = 'Connexion à un participant impossible.');
+        }
+      }),
+    );
   }
 
   Future<void> _handleSignal(Map<String, dynamic> signal) async {
     final senderId = signal['from_user_id']?.toString();
     if (senderId == null) return;
     switch (signal['type']) {
+      case 'hello':
+        // L'hôte est déjà relié à chaque invité.
+        if (!widget.outgoing) await _offerTo(senderId);
+        break;
+      case 'offer':
+        if (!widget.outgoing) await _acceptOffer(senderId, signal);
+        break;
       case 'answer':
-        if (!widget.outgoing || signal['sdp'] is! String) return;
+        if (signal['sdp'] is! String) return;
         final peer = _peers[senderId];
         if (peer == null || await peer.getRemoteDescription() != null) return;
         await peer.setRemoteDescription(
@@ -476,14 +577,8 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
         unawaited(RingService.done(widget.callId));
         await _sendSignal({'type': 'end', 'call_id': widget.callId});
       } else {
-        final hostId =
-            widget.incomingInvite?['host_user_id']?.toString() ??
-            widget.incomingInvite?['from_user_id']?.toString();
-        await _sendSignal({
-          'type': 'leave',
-          'call_id': widget.callId,
-          'to_user_id': hostId,
-        });
+        // Tout le monde doit savoir que je pars, pas seulement l'hôte.
+        await _sendSignal({'type': 'leave', 'call_id': widget.callId});
       }
     } catch (_) {
       // Local call teardown remains available if signaling is offline.
@@ -606,8 +701,8 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
                         _videoTile(
                           entry.value,
                           _hands.contains(entry.key)
-                              ? '✋ Participant'
-                              : 'Participant',
+                              ? '✋ ${_names[entry.key] ?? 'Participant'}'
+                              : _names[entry.key] ?? 'Participant',
                         ),
                       if (_remoteRenderers.isEmpty)
                         const Center(
@@ -637,13 +732,14 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
                             label: _microphoneOn ? 'Micro' : 'Micro coupé',
                             onPressed: _toggleMicrophone,
                           ),
-                          _GroupCallControl(
-                            icon: _cameraOn
-                                ? Icons.videocam
-                                : Icons.videocam_off,
-                            label: _cameraOn ? 'Caméra' : 'Caméra coupée',
-                            onPressed: _toggleCamera,
-                          ),
+                          if (!_audio)
+                            _GroupCallControl(
+                              icon: _cameraOn
+                                  ? Icons.videocam
+                                  : Icons.videocam_off,
+                              label: _cameraOn ? 'Caméra' : 'Caméra coupée',
+                              onPressed: _toggleCamera,
+                            ),
                           _GroupCallControl(
                             icon: Icons.back_hand_rounded,
                             label: _hands.contains(_userId)
@@ -651,15 +747,16 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
                                 : 'Lever la main',
                             onPressed: _toggleHand,
                           ),
-                          _GroupCallControl(
-                            icon: _sharingScreen
-                                ? Icons.stop_screen_share
-                                : Icons.screen_share,
-                            label: _sharingScreen
-                                ? 'Arrêter écran'
-                                : 'Partager écran',
-                            onPressed: _toggleScreenShare,
-                          ),
+                          if (!_audio)
+                            _GroupCallControl(
+                              icon: _sharingScreen
+                                  ? Icons.stop_screen_share
+                                  : Icons.screen_share,
+                              label: _sharingScreen
+                                  ? 'Arrêter écran'
+                                  : 'Partager écran',
+                              onPressed: _toggleScreenShare,
+                            ),
                           _GroupCallControl(
                             icon: Icons.call_end,
                             label: 'Terminer',
@@ -692,6 +789,16 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
               ? const Icon(Icons.person, color: Colors.white70, size: 64)
               : RTCVideoView(renderer, mirror: mirror),
         ),
+        // La vue reste dessous : elle porte aussi le son.
+        if (_audio)
+          Container(
+            color: const Color(0xFF1C2358),
+            alignment: Alignment.center,
+            child: ColombeAvatar(
+              name: title.replaceFirst('✋ ', ''),
+              radius: 40,
+            ),
+          ),
         Positioned(
           left: 10,
           bottom: 10,

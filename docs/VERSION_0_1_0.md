@@ -150,3 +150,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 ## Version 0.3.7 : ajouter un appareil
 
 - Profil → Appareils connectés → « Ajouter un appareil » : code à scanner, lien et étapes. Le code n'ouvre pas le compte : il faut se connecter.
+
+## Version 0.3.8 : appels de groupe
+
+- Appel audio et appel vidéo en haut de chaque groupe ; les membres sont dans les trois points.
+- Dans un appel à 3 ou 4, les invités sont maintenant reliés entre eux, pas seulement à celui qui appelle.
+- Page Appels et réunions : groupes en haut, appels privés en dessous.

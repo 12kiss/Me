@@ -720,7 +720,7 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _attach() async {
     final picker = ImagePicker();
-    final direct = !widget.isGroup && widget.counterpartId != null;
+    final callable = widget.isGroup || widget.counterpartId != null;
     final items = [
       if (picker.supportsImageSource(ImageSource.camera))
         ('camera', 'Photo', Icons.photo_camera_rounded, Nuit.rose),
@@ -728,8 +728,8 @@ class _ChatPageState extends State<ChatPage> {
       ('music', 'Musique', Icons.music_note_rounded, Nuit.orange),
       ('file', 'Document', Icons.description_rounded, Nuit.bleu),
       ('poll', 'Sondage', Icons.bar_chart_rounded, Nuit.orange),
-      if (direct) ('audio', 'Appel', Icons.call_rounded, Nuit.vert),
-      if (direct) ('video', 'Vidéo appel', Icons.videocam_rounded, Nuit.cyan),
+      if (callable) ('audio', 'Appel', Icons.call_rounded, Nuit.vert),
+      if (callable) ('video', 'Vidéo appel', Icons.videocam_rounded, Nuit.cyan),
     ];
     final choice = await showModalBottomSheet<String>(
       context: context,
@@ -1239,6 +1239,7 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _safetyAction(String action) async {
     if (action == 'files') return _showConversationFiles();
+    if (action == 'members') return _openProfile();
     try {
       if (action == 'mute') {
         final muted = (await NoticeService.settings()).muted.contains(
@@ -1629,19 +1630,61 @@ class _ChatPageState extends State<ChatPage> {
     return result;
   }
 
-  Future<void> _call({required bool audio}) => Navigator.push<void>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => CallSessionPage(
-        conversationId: widget.conversationId,
-        conversationTitle: widget.title,
-        callId: DateTime.now().microsecondsSinceEpoch.toString(),
-        outgoing: true,
-        targetUserId: widget.counterpartId,
-        audioOnly: audio,
+  Future<void> _call({required bool audio}) async {
+    if (widget.isGroup) return _groupCall(audio: audio);
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CallSessionPage(
+          conversationId: widget.conversationId,
+          conversationTitle: widget.title,
+          callId: DateTime.now().microsecondsSinceEpoch.toString(),
+          outgoing: true,
+          targetUserId: widget.counterpartId,
+          audioOnly: audio,
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  Future<void> _groupCall({required bool audio}) async {
+    try {
+      final rows = await supabase
+          .from('conversation_members')
+          .select('user_id')
+          .eq('conversation_id', widget.conversationId);
+      final ids = [
+        for (final r in rows)
+          if (r['user_id'].toString() != _myId) r['user_id'].toString(),
+      ];
+      final people = ids.isEmpty
+          ? const <Map<String, dynamic>>[]
+          : await supabase
+                .from('profiles')
+                .select('id, display_name')
+                .inFilter('id', ids);
+      if (!mounted) return;
+      final names = {
+        for (final p in people)
+          p['id'].toString(): p['display_name']?.toString() ?? 'Membre',
+      };
+      await startGroupCall(
+        context,
+        conversationId: widget.conversationId,
+        title: widget.title,
+        members: {for (final id in ids) id: names[id] ?? 'Membre'},
+        audio: audio,
+      );
+    } catch (_) {
+      if (mounted) {
+        showMsg(
+          context,
+          'Appel impossible. Vérifiez la connexion.',
+          isError: true,
+        );
+      }
+    }
+  }
 
   void _openProfile() {
     if (widget.isGroup) {
@@ -1893,7 +1936,7 @@ class _ChatPageState extends State<ChatPage> {
           ),
         ),
         actions: [
-          if (!widget.isGroup && widget.counterpartId != null)
+          if (widget.isGroup || widget.counterpartId != null)
             RoundAction(
               tooltip: 'Appel vidéo',
               icon: Icons.videocam_rounded,
@@ -1902,7 +1945,7 @@ class _ChatPageState extends State<ChatPage> {
               onPressed: () => _call(audio: false),
             ),
           const SizedBox(width: 8),
-          if (!widget.isGroup && widget.counterpartId != null)
+          if (widget.isGroup || widget.counterpartId != null)
             RoundAction(
               tooltip: 'Appel audio',
               icon: Icons.call_rounded,
@@ -1913,6 +1956,11 @@ class _ChatPageState extends State<ChatPage> {
           PopupMenuButton<String>(
             onSelected: _safetyAction,
             itemBuilder: (_) => [
+              if (widget.isGroup)
+                const PopupMenuItem(
+                  value: 'members',
+                  child: Text('Membres du groupe'),
+                ),
               const PopupMenuItem(value: 'search', child: Text('Rechercher')),
               const PopupMenuItem(
                 value: 'files',
@@ -1930,20 +1978,6 @@ class _ChatPageState extends State<ChatPage> {
               const PopupMenuItem(value: 'report', child: Text('Signaler')),
             ],
           ),
-          if (widget.isGroup)
-            IconButton(
-              tooltip: 'Membres du groupe',
-              icon: const Icon(Icons.group_outlined),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => GroupInfoPage(
-                    conversationId: widget.conversationId,
-                    title: widget.title,
-                  ),
-                ),
-              ),
-            ),
         ],
         title: InkWell(
           onTap: _openProfile,

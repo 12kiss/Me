@@ -11,6 +11,7 @@ import '../widgets/nuit.dart';
 import '../utils/ui_helpers.dart';
 import '../services/ring_service.dart';
 import 'group_call_page.dart';
+import 'home_page.dart';
 
 class CallContact {
   final String conversationId;
@@ -135,24 +136,19 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
     return contacts;
   }
 
-  Future<void> _call(CallContact contact) async {
+  Future<void> _call(CallContact contact, {bool audio = false}) async {
     if (contact.isGroup) {
-      final invitees = await _selectGroupInvitees(contact);
-      if (invitees == null || invitees.isEmpty || !mounted) return;
-      await Navigator.push(
+      return startGroupCall(
         context,
-        MaterialPageRoute(
-          builder: (_) => GroupCallSessionPage(
-            conversationId: contact.conversationId,
-            conversationTitle: contact.title,
-            callId: _newCallId(),
-            outgoing: true,
-            targetUserIds: invitees,
-            startWithScreenShare: widget.startWithScreenShare,
-          ),
-        ),
+        conversationId: contact.conversationId,
+        title: contact.title,
+        members: {
+          for (final id in contact.memberIds)
+            id: contact.memberNames[id] ?? 'Membre',
+        },
+        audio: audio,
+        screenShare: widget.startWithScreenShare,
       );
-      return;
     }
     final callId = _newCallId();
     await Navigator.push(
@@ -164,59 +160,8 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
           callId: callId,
           outgoing: true,
           targetUserId: contact.userId,
+          audioOnly: audio,
           startWithScreenShare: widget.startWithScreenShare,
-        ),
-      ),
-    );
-  }
-
-  Future<List<String>?> _selectGroupInvitees(CallContact contact) async {
-    if (contact.memberIds.isEmpty) return null;
-    final selected = <String>{};
-    if (!mounted) return null;
-    return showDialog<List<String>>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Inviter à la réunion'),
-          content: SizedBox(
-            width: 420,
-            height: MediaQuery.of(context).size.height * 0.55,
-            child: ListView.builder(
-              itemCount: contact.memberIds.length,
-              itemBuilder: (context, index) {
-                final memberId = contact.memberIds[index];
-                final isSelected = selected.contains(memberId);
-                return CheckboxListTile(
-                  value: isSelected,
-                  title: Text(contact.memberNames[memberId] ?? 'Membre'),
-                  subtitle: isSelected ? null : const Text('Maximum 3 invités'),
-                  onChanged: !isSelected && selected.length >= 3
-                      ? null
-                      : (checked) => setDialogState(() {
-                          if (checked == true) {
-                            selected.add(memberId);
-                          } else {
-                            selected.remove(memberId);
-                          }
-                        }),
-                );
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Annuler'),
-            ),
-            FilledButton.icon(
-              onPressed: selected.isEmpty
-                  ? null
-                  : () => Navigator.pop(dialogContext, selected.toList()),
-              icon: const Icon(Icons.video_call_outlined),
-              label: Text('Démarrer (${selected.length}/3)'),
-            ),
-          ],
         ),
       ),
     );
@@ -225,10 +170,10 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(
+      title: GlowTitle(
         widget.startWithScreenShare
             ? 'Partager mon écran'
-            : 'Appels & réunions',
+            : 'Appels et réunions',
       ),
     ),
     body: FutureBuilder<List<CallContact>>(
@@ -241,48 +186,209 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
           return const _CallMessage('Impossible de charger vos discussions.');
         }
         final contacts = snapshot.data ?? const <CallContact>[];
-        if (contacts.isEmpty) {
-          return const _CallMessage(
-            'Ouvrez une discussion privée avec un membre pour commencer un appel.',
-          );
-        }
+        final groups = contacts.where((c) => c.isGroup).toList();
+        final people = contacts.where((c) => !c.isGroup).toList();
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
           children: [
-            Text(
-              widget.startWithScreenShare
-                  ? 'Choisissez une personne ou un groupe; le partage d’écran sera proposé une fois l’appel lancé.'
-                  : 'Lancez un appel individuel ou une réunion de groupe jusqu’à 4 participants.',
-            ),
-            const SizedBox(height: 12),
-            ...contacts.map(
-              (contact) => Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    child: Icon(
-                      contact.isGroup
-                          ? Icons.groups_outlined
-                          : Icons.person_outline,
-                    ),
-                  ),
-                  title: Text(contact.title),
-                  subtitle: Text(
-                    contact.isGroup
-                        ? 'Réunion vidéo · jusqu’à 4 personnes'
-                        : 'Appel vidéo privé',
-                  ),
-                  trailing: Icon(
-                    widget.startWithScreenShare
-                        ? Icons.screen_share_outlined
-                        : Icons.video_call_outlined,
-                  ),
-                  onTap: () => _call(contact),
+            if (widget.startWithScreenShare)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Choisis une personne ou un groupe. Le partage d’écran sera proposé une fois l’appel lancé.',
                 ),
               ),
+            const GlowTitle('Réunions de groupe', size: 19),
+            const Text(
+              'Jusqu’à 4 personnes, toi compris',
+              style: TextStyle(fontSize: 12, color: Nuit.soft),
             ),
+            const SizedBox(height: 6),
+            for (final group in groups) _row(group),
+            GlowRow(
+              icon: Icons.group_add_rounded,
+              color: Nuit.cyan,
+              title: 'Nouveau groupe',
+              subtitle: 'Choisis des personnes, puis un nom',
+              onTap: () async {
+                await Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const HomePage(section: HomeSection.groups),
+                  ),
+                );
+                if (mounted) setState(() => _contacts = _loadContacts());
+              },
+            ),
+            const SizedBox(height: 18),
+            const GlowTitle('Appels privés', size: 19),
+            const SizedBox(height: 6),
+            for (final person in people) _row(person),
+            if (people.isEmpty)
+              const GlowRow(
+                icon: Icons.chat_bubble_rounded,
+                color: Nuit.violet,
+                title: 'Personne à appeler pour le moment',
+                subtitle: 'Commence d’abord une discussion',
+              ),
           ],
         );
       },
+    ),
+  );
+
+  Widget _row(CallContact contact) {
+    final color = contact.isGroup ? Nuit.orange : Nuit.of(contact.title);
+    return GlowCard(
+      color: color,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        leading: ColombeAvatar(
+          name: contact.title,
+          radius: 22,
+          group: contact.isGroup,
+        ),
+        title: Text(
+          contact.title,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: contact.isGroup
+            ? Text(
+                '${contact.memberIds.length + 1} membre${contact.memberIds.isEmpty ? '' : 's'}',
+              )
+            : null,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!widget.startWithScreenShare)
+              RoundAction(
+                tooltip: 'Appel audio avec ${contact.title}',
+                icon: Icons.call_rounded,
+                color: Nuit.vert,
+                size: 42,
+                onPressed: () => _call(contact, audio: true),
+              ),
+            const SizedBox(width: 8),
+            RoundAction(
+              tooltip: 'Appel vidéo avec ${contact.title}',
+              icon: widget.startWithScreenShare
+                  ? Icons.screen_share_rounded
+                  : Icons.videocam_rounded,
+              color: Nuit.violet,
+              size: 42,
+              onPressed: () => _call(contact),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lance un appel de groupe. À 4 personnes ou moins, tout le monde est invité
+/// d'un coup ; au-delà, on choisit trois personnes.
+Future<void> startGroupCall(
+  BuildContext context, {
+  required String conversationId,
+  required String title,
+  required Map<String, String> members,
+  bool audio = false,
+  bool screenShare = false,
+}) async {
+  if (members.isEmpty) {
+    showMsg(context, 'Ajoute d’abord des personnes à ce groupe.');
+    return;
+  }
+  final chosen = await showModalBottomSheet<List<String>>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (_) => GroupCallPicker(members: members, audio: audio),
+  );
+  if (chosen == null || chosen.isEmpty || !context.mounted) return;
+  await Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => GroupCallSessionPage(
+        conversationId: conversationId,
+        conversationTitle: title,
+        callId: _newCallId(),
+        outgoing: true,
+        targetUserIds: chosen,
+        startWithScreenShare: screenShare,
+        audioOnly: audio,
+      ),
+    ),
+  );
+}
+
+class GroupCallPicker extends StatefulWidget {
+  const GroupCallPicker({
+    super.key,
+    required this.members,
+    required this.audio,
+  });
+  final Map<String, String> members;
+  final bool audio;
+
+  @override
+  State<GroupCallPicker> createState() => _GroupCallPickerState();
+}
+
+class _GroupCallPickerState extends State<GroupCallPicker> {
+  late final _chosen = <String>{
+    if (widget.members.length <= 3) ...widget.members.keys,
+  };
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GlowTitle(widget.audio ? 'Appel de groupe' : 'Appel vidéo de groupe'),
+          const SizedBox(height: 4),
+          Text(
+            '${_chosen.length} sur 3 invités au maximum',
+            style: const TextStyle(color: Nuit.soft),
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .5,
+            ),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final MapEntry(key: id, value: name)
+                    in widget.members.entries)
+                  CheckboxListTile(
+                    value: _chosen.contains(id),
+                    secondary: ColombeAvatar(name: name, radius: 19),
+                    title: Text(name),
+                    onChanged: !_chosen.contains(id) && _chosen.length >= 3
+                        ? null
+                        : (on) => setState(
+                            () => on == true
+                                ? _chosen.add(id)
+                                : _chosen.remove(id),
+                          ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          EnvolButton(
+            label: 'Appeler',
+            onPressed: _chosen.isEmpty
+                ? null
+                : () => Navigator.pop(context, _chosen.toList()),
+          ),
+        ],
+      ),
     ),
   );
 }
