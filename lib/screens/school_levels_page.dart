@@ -52,35 +52,35 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
     icon: Icons.wb_sunny_rounded,
     color: Nuit.rose,
     features: [
-      LevelFeature(
+      const LevelFeature(
         Icons.schedule_rounded,
         Nuit.vert,
         'Arrivée et départ',
         'Heure notée chaque jour',
         _open,
       ),
-      LevelFeature(
+      const LevelFeature(
         Icons.verified_user_rounded,
         Nuit.violet,
         'Qui peut venir chercher',
         'Personnes autorisées par les parents',
         _open,
       ),
-      LevelFeature(
+      const LevelFeature(
         Icons.restaurant_rounded,
         Nuit.orange,
         'Repas et sieste',
         'Résumé de la journée',
         _open,
       ),
-      LevelFeature(
+      const LevelFeature(
         Icons.health_and_safety_rounded,
         Nuit.rouge,
         'Santé et allergies',
         'Accès limité au personnel concerné',
         _open,
       ),
-      LevelFeature(
+      const LevelFeature(
         Icons.photo_library_rounded,
         Nuit.bleu,
         'Photos',
@@ -102,7 +102,7 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
         'Visible par le parent',
         _school(SchoolView.homework),
       ),
-      LevelFeature(
+      const LevelFeature(
         Icons.emoji_events_rounded,
         Nuit.rose,
         'Félicitations',
@@ -165,7 +165,7 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
         'En parler avec l’Assistant IA',
         (_) => const AiAssistantPage(),
       ),
-      LevelFeature(
+      const LevelFeature(
         Icons.gavel_rounded,
         Nuit.orange,
         'Discipline',
