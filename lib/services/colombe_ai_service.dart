@@ -39,26 +39,53 @@ class AiFile {
   };
 }
 
+/// Un bout de la réponse. [question] : ce que l'assistant a compris d'un message audio.
+typedef AiPiece = ({String? question, String text});
+
 class ColombeAiService {
+  /// La réponse arrive mot après mot. Arrêter l'écoute arrête aussi l'assistant.
   /// [history] : les derniers échanges, pour que l'assistant suive la leçon.
-  static Future<String> ask(
+  static Stream<AiPiece> ask(
     String prompt, {
     List<Map<String, String>> history = const [],
     AiFile? file,
-  }) async {
+    ({Uint8List bytes, String type})? audio,
+  }) async* {
     final response = await supabase.functions.invoke(
       'colombe-ai',
       body: {
         'prompt': prompt,
         'history': history,
+        'stream': true,
         if (file != null) 'file': file.toJson(),
+        if (audio != null)
+          'audio': {'type': audio.type, 'data': base64Encode(audio.bytes)},
       },
     );
     final data = response.data;
     if (data is Map && data['answer'] is String) {
-      return (data['answer'] as String).trim();
+      yield (
+        question: data['question']?.toString(),
+        text: (data['answer'] as String).trim(),
+      );
+      return;
     }
-    throw StateError('Réponse IA invalide.');
+    if (data is! Stream<List<int>>) throw StateError('Réponse IA invalide.');
+    yield* readAnswer(data);
+  }
+
+  static Stream<AiPiece> readAnswer(Stream<List<int>> bytes) async* {
+    await for (final line
+        in bytes.transform(utf8.decoder).transform(const LineSplitter())) {
+      if (!line.startsWith('data: ')) continue;
+      final event = jsonDecode(line.substring(6)) as Map<String, dynamic>;
+      if (event['error'] != null) throw StateError('colombe-ai');
+      if (event['done'] == true) return;
+      yield (
+        question: event['question']?.toString(),
+        text: event['t']?.toString() ?? '',
+      );
+    }
   }
 }
 

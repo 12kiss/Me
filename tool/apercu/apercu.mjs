@@ -120,8 +120,7 @@ pv.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
 await pv.route(/supabase\.co/, answer); await pv.routeWebSocket(/supabase\.co/, () => {});
 await pv.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
 await pv.goto(`http://localhost:8099${base}`); await pv.waitForTimeout(9000);
-await pv.mouse.click(215, 850); await pv.waitForTimeout(1500); await pv.mouse.click(360, 431); await pv.waitForTimeout(1500); await pv.mouse.click(332, 864); await shot(pv, 'tel_voix');
-await pv.mouse.click(215, 850); await pv.waitForTimeout(6000); await shot(pv, 'tel_voix_direct');
+await pv.mouse.click(215, 850); await pv.waitForTimeout(1500); await pv.mouse.click(360, 431); await pv.waitForTimeout(1500); await shot(pv, 'tel_ia_repos'); await pv.mouse.click(338, 864); await pv.waitForTimeout(1200); await shot(pv, 'tel_ia_audio'); await pv.keyboard.press('Escape'); await pv.reload(); await pv.waitForTimeout(8000); await pv.mouse.click(215, 850); await pv.waitForTimeout(1500); await pv.mouse.click(360, 431); await pv.waitForTimeout(1500); await pv.mouse.click(394, 864); await pv.waitForTimeout(700); await shot(pv, 'tel_voix'); await pv.waitForTimeout(6000); await shot(pv, 'tel_voix_direct');
 await pv.close();
 // Une personne sans école, puis la direction de la plateforme.
 const garde = { m: tables.school_memberships };

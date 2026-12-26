@@ -25,6 +25,13 @@ for entry in permissions:
         if match is None:
             raise SystemExit("Android manifest has no application element.")
         text = text[: match.start()] + f"    {entry}\n" + text[match.start() :]
+# Android 11 et plus : sans cette ligne, la reconnaissance vocale reste invisible.
+if "android.speech.RecognitionService" not in text:
+    entry = '<intent><action android:name="android.speech.RecognitionService" /></intent>'
+    if "</queries>" in text:
+        text = text.replace("</queries>", f"    {entry}\n    </queries>", 1)
+    else:
+        text = text.replace("</manifest>", f"    <queries>{entry}</queries>\n</manifest>", 1)
 manifest.write_text(text, encoding="utf-8")
 
 build_files = [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]

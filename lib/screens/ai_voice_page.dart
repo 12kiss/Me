@@ -54,7 +54,18 @@ Future<AiVoice?> pickAiVoice(BuildContext context) async {
   return voice;
 }
 
-/// Parler avec COLOMBE à voix haute, en direct. On peut la couper à tout moment.
+/// Vrai quand COLOMBE a compris qu'on lui dit au revoir.
+bool saysGoodbye(Map<String, dynamic> event) {
+  final response = event['response'];
+  final output = response is Map ? response['output'] : null;
+  return output is List &&
+      output.any(
+        (item) => item is Map && item['name'] == 'terminer_conversation',
+      );
+}
+
+/// Parler avec COLOMBE à voix haute, en direct. On peut la couper à tout moment,
+/// et un « au revoir » ferme la page.
 class AiVoicePage extends StatefulWidget {
   const AiVoicePage({super.key});
 
@@ -70,6 +81,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
   MediaStream? _micro;
   Timer? _meter;
   Timer? _clock;
+  Timer? _farewell;
   VoiceMood _mood = VoiceMood.connecting;
   AiVoice _voice = AiVoiceService.voices.first;
   Duration _left = const Duration(minutes: 5);
@@ -79,6 +91,14 @@ class _AiVoicePageState extends State<AiVoicePage> {
   bool _started = false;
   bool _rendererReady = false;
   int _attempt = 0;
+  bool _goodbye = false;
+
+  /// La page s'ouvre après un geste ou un appel : la conversation commence aussitôt.
+  @override
+  void initState() {
+    super.initState();
+    unawaited(Future.microtask(_start));
+  }
 
   @override
   void dispose() {
@@ -92,6 +112,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
   Future<void> _close() async {
     _meter?.cancel();
     _clock?.cancel();
+    _farewell?.cancel();
     final events = _events, peer = _peer, micro = _micro;
     _events = null;
     _peer = null;
@@ -118,6 +139,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
       _problem = null;
       _words = '';
       _muted = false;
+      _goodbye = false;
       _mood = VoiceMood.connecting;
     });
     bool gone() => !mounted || attempt != _attempt;
@@ -184,7 +206,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
             jsonEncode({
               'type': 'response.create',
               'response': {
-                'instructions': 'Salue en une phrase courte et chaleureuse, et demande ce que la personne veut apprendre aujourd’hui.',
+                'instructions': 'Dis seulement « Oui, je t’écoute » ou une phrase aussi courte et chaleureuse.',
               },
             }),
           ),
@@ -239,6 +261,16 @@ class _AiVoicePageState extends State<AiVoicePage> {
     });
   }
 
+  /// On laisse finir le petit mot d'adieu, puis on ferme.
+  void _leave(Duration wait) {
+    _farewell?.cancel();
+    _farewell = Timer(wait, () {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        Navigator.pop(context, true);
+      }
+    });
+  }
+
   void _setMood(VoiceMood mood) {
     if (mounted && _mood != mood) setState(() => _mood = mood);
   }
@@ -266,7 +298,12 @@ class _AiVoicePageState extends State<AiVoicePage> {
         _setMood(VoiceMood.speaking);
       case 'output_audio_buffer.stopped' || 'output_audio_buffer.cleared':
         _setMood(_muted ? VoiceMood.paused : VoiceMood.listening);
+        if (_goodbye) _leave(const Duration(milliseconds: 500));
       case 'response.done':
+        if (saysGoodbye(event)) {
+          _goodbye = true;
+          _leave(Duration(seconds: _mood == VoiceMood.speaking ? 7 : 2));
+        }
         final response = event['response'];
         if (response is Map && response['status'] == 'failed') {
           _stop('COLOMBE ne peut pas répondre pour le moment. Réessaie.');
@@ -377,7 +414,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        _words.isNotEmpty ? _words : 'Ta voix part chez l’assistant IA. COLOMBE ne l’enregistre pas. Évite les informations personnelles.',
+                        _words.isNotEmpty ? _words : 'Dis « au revoir » pour terminer. Ta voix part chez l’assistant IA. COLOMBE ne l’enregistre pas. Évite les informations personnelles.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: _words.isEmpty ? 12 : 16,

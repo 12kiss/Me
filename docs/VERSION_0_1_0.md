@@ -164,3 +164,10 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Statuts vidéo (une minute, 20 Mo).
 - « À propos » et « Nous contacter » dans l'application et sur le site.
 - Boutons de connexion en couleur, profils et cartes plus arrondis.
+
+## Version 0.4.0 : l'assistant à la voix
+
+- « Au revoir » ferme la conversation. « Colombe » la rouvre, si on l'accepte (page de l'assistant, Android et web).
+- Message audio à l'assistant : il l'écrit, puis il répond.
+- Les réponses arrivent mot après mot, et un bouton les arrête.
+- La conversation vocale commence dès l'ouverture et répond plus vite.

@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/colombe_ai_service.dart';
 import '../services/media_service.dart';
+import '../services/wake_word.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/chat_motion.dart';
+import '../widgets/media_content.dart';
 import '../widgets/nuit.dart';
 import 'ai_voice_page.dart';
 
@@ -15,7 +21,8 @@ class AiAssistantPage extends StatefulWidget {
   State<AiAssistantPage> createState() => _AiAssistantPageState();
 }
 
-class _AiAssistantPageState extends State<AiAssistantPage> {
+class _AiAssistantPageState extends State<AiAssistantPage>
+    with WidgetsBindingObserver {
   final _prompt = TextEditingController();
   final _scroll = ScrollController();
   final List<_AiMessage> _messages = [];
@@ -23,10 +30,116 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   bool _preparing = false;
   AiFile? _file;
 
-  void _talk() => Navigator.push<void>(
-    context,
-    MaterialPageRoute(builder: (_) => const AiVoicePage()),
+  StreamSubscription<AiPiece>? _answer;
+  bool _recording = false;
+  bool _inFront = true;
+  bool _wanted = false;
+  late final _wake = WakeWord(
+    onCall: () => unawaited(_talk()),
+    canListen: () =>
+        mounted &&
+        _inFront &&
+        !_recording &&
+        !_sending &&
+        (ModalRoute.of(context)?.isCurrent ?? false),
   );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _prompt.addListener(_typed);
+    unawaited(_wakeIfWanted());
+  }
+
+  void _typed() {
+    if (_hasText != _prompt.text.trim().isNotEmpty) {
+      setState(() => _hasText = !_hasText);
+    }
+  }
+
+  bool _hasText = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      _inFront = state == AppLifecycleState.resumed;
+
+  Future<void> _wakeIfWanted() async {
+    final wanted = await WakeWord.wanted();
+    if (!mounted) return;
+    setState(() => _wanted = wanted);
+    if (wanted) await _wake.start();
+  }
+
+  Future<void> _setWake(bool on) async {
+    if (!on) {
+      await WakeWord.remember(false);
+      await _wake.stop();
+      if (mounted) setState(() => _wanted = false);
+      return;
+    }
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Appeler COLOMBE par son nom ?'),
+        content: const Text(
+          'Sur cette page, le micro écoute pour reconnaître « Colombe ». Le son passe par la reconnaissance vocale de ton appareil, souvent celle de Google. COLOMBE ne garde rien. L’écoute s’arrête après 3 minutes, ou quand tu quittes la page.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Non'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Oui, écouter'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final started = await _wake.start();
+    if (!mounted) return;
+    if (!started) {
+      showMsg(
+        context,
+        'Cet appareil ne permet pas l’appel par la voix. Touche le bouton pour parler.',
+        isError: true,
+      );
+      return;
+    }
+    await WakeWord.remember(true);
+    if (mounted) setState(() => _wanted = true);
+  }
+
+  Future<void> _talk() async {
+    await _wake.stop();
+    if (!mounted) return;
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const AiVoicePage()),
+    );
+    // Après « au revoir », elle attend qu'on la rappelle.
+    if (mounted && _wanted) await _wake.start();
+  }
+
+  Future<void> _record() async {
+    await _wake.stop();
+    if (mounted) setState(() => _recording = true);
+  }
+
+  void _recorded(String? problem) {
+    setState(() => _recording = false);
+    if (problem != null) showMsg(context, problem, isError: true);
+    if (_wanted) unawaited(_wake.start());
+  }
+
+  Future<String> _audioPath(String extension) async {
+    if (kIsWeb) return '';
+    final file = await MediaStore.file('question_vocale', extension);
+    await file!.parent.create(recursive: true);
+    return file.path;
+  }
 
   Future<void> _attach() async {
     final picker = ImagePicker();
@@ -147,20 +260,32 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_answer?.cancel());
+    _wake.dispose();
     _prompt.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _send() async {
+  void _send() {
     final file = _file;
     final typed = _prompt.text.trim();
     if ((typed.isEmpty && file == null) || _sending || _preparing) return;
-    final text = typed.isEmpty ? 'Explique-moi ce document.' : typed;
+    _prompt.clear();
+    _ask(typed.isEmpty ? 'Explique-moi ce document.' : typed);
+  }
+
+  /// Une question écrite, ou un message audio.
+  void _ask(String text, {OutgoingMedia? audio}) {
+    if (_sending) return;
+    final file = _file;
     // Le dernier fichier montré reste sous les yeux de l'assistant.
     final shown = file ?? _messages.map((m) => m.file).nonNulls.lastOrNull;
     final history = [
-      for (final message in _messages.where((m) => !m.failed))
+      for (final message in _messages.where(
+        (m) => !m.failed && m.text.isNotEmpty,
+      ))
         {
           'role': message.isUser ? 'user' : 'assistant',
           'text': message.text.length > 1500
@@ -168,47 +293,100 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
               : message.text,
         },
     ];
+    final question = _AiMessage(
+      text,
+      isUser: true,
+      file: file,
+      spoken: audio != null,
+    );
+    final answer = _AiMessage('');
     setState(() {
-      _messages.add(_AiMessage(text, isUser: true, file: file));
+      _messages.addAll([question, answer]);
       _file = null;
       _sending = true;
-      _prompt.clear();
     });
-    try {
-      final answer = await ColombeAiService.ask(
-        text,
-        file: shown,
-        history: history.length > 8
-            ? history.sublist(history.length - 8)
-            : history,
-      );
+    _down();
+    void finish([Object? error]) {
       if (!mounted) return;
-      setState(() => _messages.add(_AiMessage(answer)));
-    } catch (error) {
-      if (!mounted) return;
-      setState(
-        () => _messages.add(_AiMessage(_friendlyError(error), failed: true)),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _sending = false);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_scroll.hasClients) {
-            _scroll.animateTo(
-              _scroll.position.maxScrollExtent,
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOut,
-            );
-          }
-        });
-      }
+      setState(() {
+        _sending = false;
+        if (error != null) {
+          answer
+            ..text = answer.text.isEmpty
+                ? _friendlyError(error)
+                : '${answer.text}…'
+            ..failed = answer.text.isEmpty;
+          if (question.text.isEmpty) question.failed = true;
+        }
+      });
+      _down();
     }
+
+    _answer =
+        ColombeAiService.ask(
+          text,
+          file: shown,
+          audio: audio == null
+              ? null
+              : (bytes: audio.bytes, type: audio.contentType),
+          history: history.length > 8
+              ? history.sublist(history.length - 8)
+              : history,
+        ).listen(
+          (piece) {
+            if (!mounted) return;
+            setState(() {
+              if (piece.question != null) question.text = piece.question!;
+              answer.text += piece.text;
+            });
+            _down(near: true);
+          },
+          onError: finish,
+          onDone: finish,
+          cancelOnError: true,
+        );
   }
+
+  /// Couper la réponse, comme on coupe la parole.
+  void _interrupt() {
+    unawaited(_answer?.cancel());
+    setState(() {
+      _sending = false;
+      final last = _messages.last;
+      last.text = last.text.isEmpty ? 'Réponse arrêtée.' : '${last.text}…';
+      if (last.text == 'Réponse arrêtée.') last.failed = true;
+      final question = _messages[_messages.length - 2];
+      if (question.text.isEmpty) question.failed = true;
+    });
+  }
+
+  /// [near] : ne bouge pas si la personne relit plus haut.
+  void _down({bool near = false}) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        final end = _scroll.position.maxScrollExtent;
+        if (near && end - _scroll.offset > 160) return;
+        if (near) {
+          _scroll.jumpTo(end);
+        } else {
+          _scroll.animateTo(
+            end,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+          );
+        }
+      });
 
   String _friendlyError(Object error) {
     final message = error.toString();
     if (message.contains('daily_limit_reached')) {
       return 'Vous avez utilisé vos 30 questions du jour. Revenez demain, ou relisez vos échanges.';
+    }
+    if (message.contains('audio_silent')) {
+      return 'Je n’ai rien entendu. Rapproche-toi du micro et réessaie.';
+    }
+    if (message.contains('audio_invalid')) {
+      return 'Ce message audio est trop long. Reste en dessous de dix minutes.';
     }
     if (message.contains('file_invalid')) {
       return 'Je n’arrive pas à lire ce fichier. Essaie avec une photo plus nette.';
@@ -257,6 +435,25 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                           icon: const Icon(Icons.mic_rounded),
                           label: const Text('Parler à voix haute'),
                         ),
+                        if (WakeWord.possible)
+                          ValueListenableBuilder(
+                            valueListenable: _wake.listening,
+                            builder: (context, on, _) => TextButton.icon(
+                              onPressed: () => on || !_wanted
+                                  ? _setWake(!on)
+                                  : _wake.start(),
+                              icon: Icon(
+                                on
+                                    ? Icons.hearing_rounded
+                                    : Icons.hearing_disabled_rounded,
+                              ),
+                              label: Text(
+                                on
+                                    ? 'Dis « Colombe », j’arrive'
+                                    : 'M’appeler par mon nom',
+                              ),
+                            ),
+                          ),
                         const SizedBox(height: 14),
                         const Text(
                           'Je t’explique, tu apprends.',
@@ -298,17 +495,8 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
               : ListView.builder(
                   controller: _scroll,
                   padding: const EdgeInsets.all(16),
-                  itemCount: _messages.length + (_sending ? 1 : 0),
+                  itemCount: _messages.length,
                   itemBuilder: (context, index) {
-                    if (index == _messages.length) {
-                      return const Align(
-                        alignment: Alignment.centerLeft,
-                        child: Padding(
-                          padding: EdgeInsets.all(12),
-                          child: CircularProgressIndicator(),
-                        ),
-                      );
-                    }
                     final message = _messages[index];
                     return Align(
                       alignment: message.isUser
@@ -333,12 +521,42 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                                 padding: const EdgeInsets.only(bottom: 8),
                                 child: _FilePreview(file, ink: Nuit.ink),
                               ),
-                            SelectableText(
-                              message.text,
-                              style: TextStyle(
-                                color: message.isUser ? Nuit.ink : Colors.white,
+                            if (message.spoken)
+                              const Padding(
+                                padding: EdgeInsets.only(bottom: 4),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.mic_rounded,
+                                      size: 17,
+                                      color: Nuit.ink,
+                                    ),
+                                    SizedBox(width: 5),
+                                    Text(
+                                      'Message audio',
+                                      style: TextStyle(
+                                        color: Nuit.ink,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
+                            if (message.text.isEmpty && !message.failed)
+                              TypingDots(
+                                color: message.isUser ? Nuit.ink : Nuit.aqua,
+                              )
+                            else if (message.text.isNotEmpty)
+                              SelectableText(
+                                message.text,
+                                style: TextStyle(
+                                  color: message.isUser
+                                      ? Nuit.ink
+                                      : Colors.white,
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -371,49 +589,75 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-            child: Row(
-              children: [
-                RoundAction(
-                  tooltip: 'Joindre une photo ou un document',
-                  icon: Icons.add_rounded,
-                  color: Nuit.violet,
-                  size: 48,
-                  busy: _preparing,
-                  onPressed: _attach,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _prompt,
-                    minLines: 1,
-                    maxLines: 4,
-                    maxLength: 4000,
-                    onSubmitted: (_) => _send(),
-                    decoration: const InputDecoration(
-                      hintText: 'Pose ta question…',
-                      counterText: '',
-                    ),
+            child: _recording
+                ? VoiceRecorderBar(
+                    path: _audioPath,
+                    onDone: (media) {
+                      _recorded(null);
+                      _ask('', audio: media);
+                    },
+                    onCancel: _recorded,
+                  )
+                : Row(
+                    children: [
+                      RoundAction(
+                        tooltip: 'Joindre une photo ou un document',
+                        icon: Icons.add_rounded,
+                        color: Nuit.violet,
+                        size: 48,
+                        busy: _preparing,
+                        onPressed: _attach,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _prompt,
+                          minLines: 1,
+                          maxLines: 4,
+                          maxLength: 4000,
+                          onSubmitted: (_) => _send(),
+                          decoration: const InputDecoration(
+                            hintText: 'Pose ta question…',
+                            counterText: '',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (_sending)
+                        RoundAction(
+                          onPressed: _interrupt,
+                          icon: Icons.stop_rounded,
+                          color: Nuit.rouge,
+                          size: 48,
+                          tooltip: 'Arrêter la réponse',
+                        )
+                      else if (_hasText || _file != null)
+                        RoundAction(
+                          onPressed: _send,
+                          icon: Icons.send_rounded,
+                          color: Nuit.cyan,
+                          size: 48,
+                          tooltip: 'Envoyer',
+                        )
+                      else ...[
+                        RoundAction(
+                          tooltip: 'Envoyer un message audio',
+                          icon: Icons.mic_rounded,
+                          color: Nuit.orange,
+                          size: 48,
+                          onPressed: _record,
+                        ),
+                        const SizedBox(width: 6),
+                        RoundAction(
+                          tooltip: 'Parler à voix haute',
+                          icon: Icons.graphic_eq_rounded,
+                          color: Nuit.rose,
+                          size: 48,
+                          onPressed: _talk,
+                        ),
+                      ],
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                RoundAction(
-                  tooltip: 'Parler à voix haute',
-                  icon: Icons.mic_rounded,
-                  color: Nuit.orange,
-                  size: 48,
-                  onPressed: _talk,
-                ),
-                const SizedBox(width: 6),
-                RoundAction(
-                  onPressed: _send,
-                  busy: _sending,
-                  icon: Icons.send_rounded,
-                  color: Nuit.cyan,
-                  size: 48,
-                  tooltip: 'Envoyer',
-                ),
-              ],
-            ),
           ),
         ),
       ],
@@ -422,16 +666,14 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 }
 
 class _AiMessage {
-  final String text;
+  _AiMessage(this.text, {this.isUser = false, this.file, this.spoken = false});
+
+  /// Grandit pendant que la réponse arrive.
+  String text;
+  bool failed = false;
   final bool isUser;
-  final bool failed;
   final AiFile? file;
-  const _AiMessage(
-    this.text, {
-    this.isUser = false,
-    this.failed = false,
-    this.file,
-  });
+  final bool spoken;
 }
 
 class _FilePreview extends StatelessWidget {

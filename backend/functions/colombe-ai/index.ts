@@ -25,7 +25,16 @@ const VOICE_COST = 5;
 const VOICES = ["marin", "cedar", "coral"];
 
 const VOICE_STYLE = `
-Tu parles à voix haute, en direct. Réponds en une à trois phrases courtes et naturelles, avec chaleur et énergie, puis laisse la personne parler. Pas de liste, pas de symboles, pas d'emoji. Si elle te coupe, arrête-toi et écoute. Si tu n'as pas compris, demande de répéter. Parle français, sauf si la personne parle une autre langue. Si on te le demande, dis que tu es une intelligence artificielle.`;
+Tu parles à voix haute, en direct. Réponds en une à trois phrases courtes et naturelles, avec chaleur et énergie, puis laisse la personne parler. Pas de liste, pas de symboles, pas d'emoji. Si elle te coupe, arrête-toi et écoute. Si tu n'as pas compris, demande de répéter. Parle français, sauf si la personne parle une autre langue. Si on te le demande, dis que tu es une intelligence artificielle.
+Quand la personne te dit au revoir, à bientôt, bonne nuit, ou te demande d'arrêter, réponds par un au revoir très court, puis appelle terminer_conversation dans la même réponse. Ne l'appelle jamais pour une autre raison.`;
+
+// « Au revoir » ferme la conversation : l'application attend cet appel.
+const VOICE_TOOLS = [{
+  type: "function",
+  name: "terminer_conversation",
+  description: "Ferme la conversation vocale. Seulement quand la personne dit au revoir ou demande d'arrêter.",
+  parameters: { type: "object", properties: {}, additionalProperties: false },
+}];
 
 // Seulement le code d'erreur : ni la clé, ni la question de l'élève.
 async function logFailure(name: string, response: Response) {
@@ -73,7 +82,10 @@ async function openVoice(admin: any, key: string, user: string, sdp: string, wan
   let answer = await open({
     ...base,
     max_output_tokens: 1200,
-    audio: { input: { turn_detection: { type: "semantic_vad" } }, output: { voice } },
+    tools: VOICE_TOOLS,
+    tool_choice: "auto",
+    // « high » : COLOMBE répond dès que la phrase est finie.
+    audio: { input: { turn_detection: { type: "semantic_vad", eagerness: "high" } }, output: { voice } },
   });
   if (answer.status === 400) {
     await logFailure("colombe-voix", answer);
@@ -105,6 +117,77 @@ function readFile(value: unknown): Record<string, string>[] | null {
   return null;
 }
 
+// Un message audio devient du texte. Le son n'est pas gardé.
+async function hear(key: string, value: unknown): Promise<string | null> {
+  const audio = value as { type?: unknown; data?: unknown };
+  const extension = { "audio/mp4": "m4a", "audio/webm": "webm" }[String(audio?.type)];
+  if (!extension || typeof audio.data !== "string" || audio.data.length > 4_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audio.data)) return null;
+  const bytes = Uint8Array.from(atob(audio.data), (c) => c.charCodeAt(0));
+  const write = (model: string) => {
+    const form = new FormData();
+    form.append("file", new File([bytes], `message.${extension}`, { type: String(audio.type) }));
+    form.append("model", model);
+    return fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: form });
+  };
+  let answer = await write(Deno.env.get("OPENAI_TRANSCRIBE_MODEL") ?? "gpt-transcribe");
+  if ([400, 403, 404].includes(answer.status)) {
+    await logFailure("colombe-audio", answer);
+    answer = await write("gpt-4o-mini-transcribe");
+  }
+  if (!answer.ok) {
+    await logFailure("colombe-audio", answer);
+    throw new Error("transcription");
+  }
+  return String((await answer.json()).text ?? "").trim().slice(0, 4000);
+}
+
+// Envoie la réponse mot après mot. Si la personne arrête, l'appel s'arrête aussi.
+function relay(source: ReadableStream<Uint8Array>, question: string | null): Response {
+  const reader = source.pipeThrough(new TextDecoderStream()).getReader();
+  const encoder = new TextEncoder();
+  let rest = "", wrote = false;
+  const line = (value: unknown) => encoder.encode(`data: ${JSON.stringify(value)}\n\n`);
+  const stream = new ReadableStream<Uint8Array>({
+    start(out) {
+      if (question) out.enqueue(line({ question }));
+    },
+    async pull(out) {
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) {
+            out.enqueue(line(wrote ? { done: true } : { error: "empty_assistant_response" }));
+            return out.close();
+          }
+          rest += value;
+          const lines = rest.split("\n");
+          rest = lines.pop() ?? "";
+          let sent = false;
+          for (const text of lines) {
+            if (!text.startsWith("data: {")) continue;
+            const event = JSON.parse(text.slice(6));
+            if (event.type === "response.output_text.delta" && event.delta) {
+              out.enqueue(line({ t: event.delta }));
+              wrote = sent = true;
+            } else if (event.type === "response.failed" || event.type === "error") {
+              console.error("colombe-ai", "stream", event.response?.error?.code ?? event.code ?? "unknown");
+              out.enqueue(line({ error: "assistant_provider_error" }));
+              await reader.cancel();
+              return out.close();
+            }
+          }
+          if (sent) return;
+        }
+      } catch {
+        out.enqueue(line({ error: "assistant_provider_error" }));
+        out.close();
+      }
+    },
+    cancel: () => reader.cancel(),
+  });
+  return new Response(stream, { headers: { ...headers, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
@@ -128,7 +211,7 @@ Deno.serve(async (request: Request) => {
   const { data: authData, error: authError } = await authClient.auth.getUser(token);
   if (authError || !authData.user) return json(401, { error: "invalid_session" });
 
-  let body: { prompt?: unknown; history?: unknown; file?: unknown; sdp?: unknown; voice?: unknown };
+  let body: { prompt?: unknown; history?: unknown; file?: unknown; sdp?: unknown; voice?: unknown; audio?: unknown; stream?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -140,8 +223,9 @@ Deno.serve(async (request: Request) => {
   if (typeof body.sdp === "string") {
     return await openVoice(admin, openAiKey, authData.user.id, body.sdp, body.voice);
   }
-  const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-  if (!prompt || prompt.length > 4000) {
+  let prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+  const spoken = body.audio != null;
+  if ((!prompt && !spoken) || prompt.length > 4000) {
     return json(400, { error: "prompt_must_be_1_to_4000_characters" });
   }
 
@@ -163,16 +247,27 @@ Deno.serve(async (request: Request) => {
 
   const { error: usageError } = await admin.from("colombe_ai_usage").insert({
     user_id: authData.user.id,
-    input_chars: prompt.length,
+    input_chars: Math.max(prompt.length, 1),
   });
   if (usageError) return json(503, { error: "quota_record_unavailable" });
+
+  if (spoken) {
+    try {
+      const heard = await hear(openAiKey, body.audio);
+      if (heard === null) return json(400, { error: "audio_invalid" });
+      if (!heard) return json(400, { error: "audio_silent" });
+      prompt = heard;
+    } catch {
+      return json(502, { error: "assistant_provider_error" });
+    }
+  }
 
   const input = [...history, { role: "user", content: [...attachment, { type: "input_text", text: prompt }] }];
   const ask = (model: string, extra: Record<string, unknown>) =>
     fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { Authorization: `Bearer ${openAiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, instructions: INSTRUCTIONS, input, store: false, ...extra }),
+      body: JSON.stringify({ model, instructions: INSTRUCTIONS, input, store: false, stream: body.stream === true, ...extra }),
     });
   // gpt-4o-mini s'arrête le 14 janvier 2027 : il ne sert plus que de secours.
   let response = await ask(Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna", { max_output_tokens: 2500, reasoning: { effort: "low" } });
@@ -185,6 +280,8 @@ Deno.serve(async (request: Request) => {
     return json(502, { error: "assistant_provider_error" });
   }
 
+  if (body.stream === true && response.body) return relay(response.body, spoken ? prompt : null);
+
   const result = await response.json();
   const answer = (result.output ?? [])
     .flatMap((item: { content?: Array<{ type?: string; text?: string }> }) => item.content ?? [])
@@ -193,5 +290,5 @@ Deno.serve(async (request: Request) => {
     .join("\n")
     .trim();
   if (!answer) return json(502, { error: "empty_assistant_response" });
-  return json(200, { answer });
+  return json(200, spoken ? { answer, question: prompt } : { answer });
 });
