@@ -50,13 +50,20 @@ async function usedToday(admin: any, user: string): Promise<number | null> {
   return error ? null : count ?? 0;
 }
 
+// 30 par jour ; davantage pour le créateur, qui fait les essais.
+// deno-lint-ignore no-explicit-any
+async function dailyLimit(admin: any, user: string): Promise<number> {
+  const { data, error } = await admin.rpc("colombe_ai_limit", { p_user: user });
+  return error || typeof data !== "number" ? DAILY_LIMIT : data;
+}
+
 /// Ouvre une conversation vocale. La clé reste ici : l'appareil ne reçoit que la réponse de connexion.
 // deno-lint-ignore no-explicit-any
 async function openVoice(admin: any, key: string, user: string, sdp: string, wanted: unknown): Promise<Response> {
   if (!sdp.startsWith("v=0") || sdp.length > 60000) return json(400, { error: "voice_invalid" });
   const used = await usedToday(admin, user);
   if (used === null) return json(503, { error: "quota_check_unavailable" });
-  if (used + VOICE_COST > DAILY_LIMIT) return json(429, { error: "daily_limit_reached" });
+  if (used + VOICE_COST > await dailyLimit(admin, user)) return json(429, { error: "daily_limit_reached" });
   const { error } = await admin.from("colombe_ai_usage")
     .insert(Array.from({ length: VOICE_COST }, () => ({ user_id: user, input_chars: 1 })));
   if (error) return json(503, { error: "quota_record_unavailable" });
@@ -243,7 +250,7 @@ Deno.serve(async (request: Request) => {
 
   const used = await usedToday(admin, authData.user.id);
   if (used === null) return json(503, { error: "quota_check_unavailable" });
-  if (used >= DAILY_LIMIT) return json(429, { error: "daily_limit_reached" });
+  if (used >= await dailyLimit(admin, authData.user.id)) return json(429, { error: "daily_limit_reached" });
 
   const { error: usageError } = await admin.from("colombe_ai_usage").insert({
     user_id: authData.user.id,

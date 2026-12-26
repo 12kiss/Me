@@ -46,7 +46,8 @@ Deno.serve(async (request: Request) => {
   const { count, error: countError } = await admin.from("colombe_ai_usage")
     .select("id", { count: "exact", head: true }).eq("user_id", who.user.id).gte("created_at", since);
   if (countError) return json(503, { error: "quota_check_unavailable" });
-  if ((count ?? 0) >= 30) return json(429, { error: "daily_limit_reached" });
+  const { data: limit } = await admin.rpc("colombe_ai_limit", { p_user: who.user.id });
+  if ((count ?? 0) >= (typeof limit === "number" ? limit : 30)) return json(429, { error: "daily_limit_reached" });
 
   const path = String(message.media.path);
   const { data: file, error: fileError } = await user.storage.from("colombe-files").download(path);

@@ -564,6 +564,9 @@ assert.equal(await vus(passant, 'contact_messages'), 0); assert.equal((await adm
 // Statut vidéo
 await admin("insert into storage.objects values ($1,'colombe-statuts',$2),($3,'colombe-statuts',$4)", [`${passant}/v.mp4`, { mimetype: 'video/mp4', size: 15e6 }, `${passant}/s.mp3`, { mimetype: 'audio/mpeg', size: 1000 }]); await as(passant); const st = (i, k, p) => q('select public.colombe_publish_status($1,$2,$3,$4)', [u(i), k, '', p]);
 await assert.rejects(st(40, 'video', `${passant}/s.mp3`), /status_file/); await assert.rejects(st(40, 'photo', `${passant}/v.mp4`), /status_file/); await assert.rejects(st(40, 'music', `${passant}/v.mp4`), /status_file/); await st(40, 'video', `${passant}/v.mp4`); await st(41, 'music', `${passant}/s.mp3`);
+// Limite de l'assistant : le créateur seulement a plus
+await db.exec('reset role'); await db.exec(await readFile(new URL('../../backend/migrations/20261226_limite_ia.sql', import.meta.url), 'utf8')); await as(passant); await non('select public.colombe_ai_limit($1)', [passant], /permission denied/);
+await db.exec('reset role; set role service_role'); assert.deepEqual((await q('select public.colombe_ai_limit($1) a, public.colombe_ai_limit($2) b', [chef, passant]))[0], { a: 300, b: 30 });
 const ouverts5 = (await admin("select proname from pg_proc where pronamespace='public'::regnamespace and proname like 'colombe_%' and has_function_privilege('anon',oid,'execute') order by 1")).map(r => r.proname); assert.deepEqual(ouverts5, ouverts2);
 console.log('Félicitations, discipline, maternelle, Profil Pro et contact : chacun ne voit que ce qui le concerne'); }
 await db.close();
