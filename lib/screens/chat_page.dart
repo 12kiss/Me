@@ -2091,9 +2091,9 @@ class _ChatPageState extends State<ChatPage> {
                                 left: widget.isGroup ? 39 : 0,
                                 top: 4,
                               ),
-                              child: Align(
+                              child: const Align(
                                 alignment: Alignment.centerLeft,
-                                child: const TypingDots(),
+                                child: TypingDots(),
                               ),
                             );
                           }

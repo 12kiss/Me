@@ -244,9 +244,9 @@ class MessageContent extends StatelessWidget {
                 ),
               ],
               if (failed)
-                Text(
+                const Text(
                   ' Toucher pour réessayer',
-                  style: TextStyle(fontSize: 12, color: ink),
+                  style: const TextStyle(fontSize: 12, color: ink),
                 ),
               if (pending && onDiscard != null)
                 IconButton(
@@ -258,7 +258,7 @@ class MessageContent extends StatelessWidget {
                   ),
                   padding: EdgeInsets.zero,
                   onPressed: onDiscard,
-                  icon: Icon(Icons.delete_outline, size: 17, color: ink),
+                  icon: const Icon(Icons.delete_outline, size: 17, color: ink),
                 ),
             ],
           );
@@ -280,7 +280,7 @@ class MessageContent extends StatelessWidget {
               children: [
                 Text(
                   quotedAuthor ?? 'Membre',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: ink,
@@ -358,7 +358,7 @@ class MessageContent extends StatelessWidget {
                       entry.value > 1
                           ? '${entry.key} ${entry.value}'
                           : entry.key,
-                      style: TextStyle(fontSize: 13, color: ink),
+                      style: const TextStyle(fontSize: 13, color: ink),
                     ),
                   ),
               ],

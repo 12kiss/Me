@@ -366,7 +366,7 @@ class _VoiceContentState extends State<VoiceContent> {
                       active && position > Duration.zero ? position : _total,
                     ),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: ink, fontSize: 13),
+                    style: const TextStyle(color: ink, fontSize: 13),
                   ),
                 ),
             ],
