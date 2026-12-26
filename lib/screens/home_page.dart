@@ -13,6 +13,7 @@ import '../config/supabase_config.dart';
 import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
 import '../services/contact_service.dart';
+import '../services/language_service.dart';
 import '../services/notice_service.dart';
 import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
@@ -859,7 +860,7 @@ class _HomePageState extends State<HomePage> {
                 color: Nuit.vert,
                 size: 40,
               ),
-              title: const Text('Nouvelle discussion'),
+              title: Text(translate(context, 'Nouvelle discussion')),
               onTap: () => Navigator.pop(context, 0),
             ),
             ListTile(
@@ -868,7 +869,7 @@ class _HomePageState extends State<HomePage> {
                 color: Nuit.violet,
                 size: 40,
               ),
-              title: const Text('Nouveau groupe'),
+              title: Text(translate(context, 'Nouveau groupe')),
               onTap: () => Navigator.pop(context, 1),
             ),
             const SizedBox(height: 10),
@@ -1045,39 +1046,57 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         if (_greeting && !groups && _loadError == null)
                           _greetingCard(),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                        child: TextField(
-                          controller: _searchField,
-                          onChanged: (value) => setState(() => _search = value),
-                          decoration: const InputDecoration(
-                            hintText: 'Rechercher',
-                            prefixIcon: Icon(Icons.search_rounded),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                          child: TextField(
+                            controller: _searchField,
+                            onChanged: (value) =>
+                                setState(() => _search = value),
+                            decoration: InputDecoration(
+                              hintText: translate(context, 'Rechercher'),
+                              prefixIcon: const Icon(Icons.search_rounded),
+                            ),
                           ),
                         ),
-                      ),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                        child: Row(
-                          children: [
-                            for (var i = 0; i < (groups ? 3 : 4); i++) ...[
-                              ChoiceChip(
-                                label: Text(['Tous', 'Non lus', 'Favoris', 'Groupes'][i]),
-                                selected: _filter == i,
-                                backgroundColor: Nuit.at(i).withValues(alpha: .3),
-                                side: BorderSide(color: Nuit.at(i)),
-                                labelStyle: TextStyle(
-                                  color: _filter == i ? Nuit.ink : Colors.white,
-                                  fontWeight: FontWeight.w700,
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              for (var i = 0; i < (groups ? 3 : 4); i++) ...[
+                                ChoiceChip(
+                                  label: Text(
+                                    translate(
+                                      context,
+                                      [
+                                        'Tous',
+                                        'Non lus',
+                                        'Favoris',
+                                        'Groupes',
+                                      ][i],
+                                    ),
+                                  ),
+                                  selected: _filter == i,
+                                  backgroundColor: Nuit.at(i)
+                                      .withValues(alpha: .3),
+                                  side: BorderSide(color: Nuit.at(i)),
+                                  labelStyle: TextStyle(
+                                    color: _filter == i
+                                        ? Nuit.ink
+                                        : Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  onSelected: (_) =>
+                                      setState(() => _filter = i),
                                 ),
-                                onSelected: (_) => setState(() => _filter = i),
-                              ),
-                              const SizedBox(width: 8),
+                                const SizedBox(width: 8),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
                         if (_loadError != null)
                           ListTile(
                             leading: const Icon(Icons.cloud_off_outlined),

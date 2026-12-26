@@ -30,3 +30,7 @@ jobs:
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
           node tool/apercu/apercu.mjs
+      - name: Vérifier l’adresse du site
+        continue-on-error: true
+        run: |
+          for u in https://colombeapp.com/downloads/manifest.json http://colombeapp.com/downloads/manifest.json https://www.colombeapp.com/ https://12kiss.github.io/Me/app/; do echo "SITE $u $(curl -sS -m 20 -o /tmp/r -w '%{http_code} %{redirect_url} %{ssl_verify_result}' $u 2>&1)"; done; head -c 700 /tmp/r || true

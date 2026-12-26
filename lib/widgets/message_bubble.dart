@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/language_service.dart';
 import '../services/media_service.dart';
 import 'media_content.dart';
 import 'message_extras.dart';
@@ -111,7 +112,7 @@ Future<MessageChoice?> showMessageActions(
                       ? const Color(0xFFFF8A8A)
                       : Colors.white,
                   leading: Icon(entry.value.$1),
-                  title: Text(entry.value.$2),
+                  title: Text(translate(context, entry.value.$2)),
                   onTap: () =>
                       Navigator.pop(context, MessageChoice(action: entry.key)),
                 ),

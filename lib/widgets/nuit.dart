@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../services/language_service.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'colombe_brand.dart';
@@ -274,8 +276,11 @@ class GlowRow extends StatelessWidget {
     child: ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       leading: GlowIcon(icon, color: color, size: 42),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: subtitle == null ? null : Text(subtitle!),
+      title: Text(
+        translate(context, title),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      subtitle: subtitle == null ? null : Text(translate(context, subtitle!)),
       trailing:
           trailing ??
           (onTap == null ? null : const Icon(Icons.chevron_right_rounded)),
@@ -314,7 +319,7 @@ class GlowTile extends StatelessWidget {
           GlowIcon(icon, color: color, size: 42),
           const SizedBox(height: 10),
           Text(
-            title,
+            translate(context, title),
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -322,7 +327,7 @@ class GlowTile extends StatelessWidget {
           ),
           if (subtitle != null)
             Text(
-              subtitle!,
+              translate(context, subtitle!),
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -377,7 +382,7 @@ class GlowTitle extends StatelessWidget {
       colors: [Colors.white, Color(0xFF8EE9F7), Color(0xFFC4B5FD)],
     ).createShader(bounds),
     child: Text(
-      text,
+      translate(context, text),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
@@ -489,7 +494,7 @@ class EnvolButton extends StatelessWidget {
               ),
             )
           : Text(
-              label,
+              translate(context, label),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
     ),
@@ -646,7 +651,7 @@ class _DockItem extends StatelessWidget {
             GlowIcon(item.icon, color: item.color, size: 34),
             const SizedBox(height: 4),
             Text(
-              item.label,
+              translate(context, item.label),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

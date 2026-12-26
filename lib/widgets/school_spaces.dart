@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/language_service.dart';
 import 'nuit.dart';
 
 typedef SpaceRow = Map<String, dynamic>;
@@ -166,7 +167,10 @@ class SpaceFigure extends StatelessWidget {
             style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
           ),
         ),
-        FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(translate(context, label)),
+        ),
       ],
     ),
   );
@@ -179,6 +183,8 @@ const figureColors = [
   [Color(0xFF7E22CE), Color(0xFF9D174D)],
 ];
 
+enum SchoolView { courses, homework, dashboard, report, attendance }
+
 /// « Mon tableau de bord » : les chiffres de l'élève, calculés sur ses vraies données.
 class StudentDashboard extends StatelessWidget {
   const StudentDashboard({
@@ -188,9 +194,13 @@ class StudentDashboard extends StatelessWidget {
     required this.attendance,
     required this.subjects,
     required this.now,
+    this.onOpen,
+    this.onOpenItem,
   });
   final List<SpaceRow> items, submissions, attendance, subjects;
   final DateTime now;
+  final ValueChanged<SchoolView>? onOpen;
+  final ValueChanged<SpaceRow>? onOpenItem;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +211,22 @@ class StudentDashboard extends StatelessWidget {
       (item) => item['kind'] == 'assignment' && !answered.contains(item['id']),
     );
     final lessons = items.where((item) => item['kind'] == 'timetable');
+    final next = [
+      for (final lesson in lessons)
+        if (_when(lesson['starts_at']) case final start?)
+          if (!start.isBefore(now)) (lesson, start),
+    ]..sort((a, b) => a.$2.compareTo(b.$2));
+    final work = todo.toList()
+      ..sort(
+        (a, b) => (_when(a['due_at']) ?? DateTime(2100)).compareTo(
+          _when(b['due_at']) ?? DateTime(2100),
+        ),
+      );
+    final names = {for (final s in subjects) s['id']: s['name']};
+    String titleOf(SpaceRow item) => [
+      names[item['subject_id']],
+      item['title'],
+    ].whereType<Object>().join(' · ');
     final byItem = {for (final item in items) item['id']: item['subject_id']};
     final marks = [
       for (final subject in subjects)
@@ -233,6 +259,94 @@ class StudentDashboard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
+        _NextLesson(
+          title: next.isEmpty ? null : titleOf(next.first.$1),
+          start: next.isEmpty ? null : next.first.$2,
+          onTap: onOpen == null ? null : () => onOpen!(SchoolView.courses),
+        ),
+        const SizedBox(height: 14),
+        if (onOpen != null) ...[
+          GlowGrid(
+            height: 118,
+            children: [
+              for (final (view, icon, color, name) in const [
+                (
+                  SchoolView.homework,
+                  Icons.assignment_rounded,
+                  Nuit.orange,
+                  'Devoirs',
+                ),
+                (
+                  SchoolView.attendance,
+                  Icons.fact_check_rounded,
+                  Nuit.vert,
+                  'Présences',
+                ),
+                (
+                  SchoolView.report,
+                  Icons.description_rounded,
+                  Nuit.bleu,
+                  'Bulletin',
+                ),
+                (
+                  SchoolView.courses,
+                  Icons.calendar_month_rounded,
+                  Nuit.rose,
+                  'Calendrier',
+                ),
+              ])
+                GlowTile(
+                  icon: icon,
+                  color: color,
+                  title: name,
+                  onTap: () => onOpen!(view),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
+        SpacePanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '📝 ${translate(context, 'Mes devoirs')}',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              if (work.isEmpty) const Text('🎉 Rien à rendre pour le moment.'),
+              for (final item in work.take(5))
+                InkWell(
+                  onTap: onOpenItem == null ? null : () => onOpenItem!(item),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.circle,
+                          size: 11,
+                          color: homeworkState(item, null, now).color,
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(child: Text(titleOf(item))),
+                        if (_when(item['due_at']) case final due?)
+                          Text(
+                            dayLabel(due),
+                            style: const TextStyle(
+                              color: Nuit.soft,
+                              fontSize: 13,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
         SpacePanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,6 +388,63 @@ class StudentDashboard extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Le prochain cours, en grand.
+class _NextLesson extends StatelessWidget {
+  const _NextLesson({this.title, this.start, this.onTap});
+  final String? title;
+  final DateTime? start;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      gradient: Nuit.carte,
+      borderRadius: BorderRadius.circular(26),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x55C0267E),
+          blurRadius: 24,
+          offset: Offset(0, 10),
+        ),
+      ],
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              const Icon(Icons.rocket_launch_rounded, size: 38),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(translate(context, 'Prochain cours')),
+                    Text(
+                      title ?? 'Aucun cours programmé',
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (start case final start?)
+                      Text('${dayLabel(start)} · ${hourLabel(start)}'),
+                  ],
+                ),
+              ),
+              if (onTap != null) const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// « Mes devoirs » avec les filtres Tous, À rendre, En retard, Rendu.
@@ -888,7 +1059,8 @@ class NoSchoolCard extends StatelessWidget {
   Widget build(BuildContext context) => SpacePanel(
     child: Column(
       children: [
-        const Text('🔒', style: TextStyle(fontSize: 40)),
+        const GlowIcon(Icons.lock_open_rounded, color: Nuit.violet, size: 62),
+        const SizedBox(height: 6),
         const SizedBox(height: 6),
         const Text(
           'La partie école est fermée',

@@ -142,14 +142,23 @@ class _SecurityPageState extends State<SecurityPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Center(
+                child: GlowIcon(
+                  Icons.shield_moon_rounded,
+                  color: Nuit.vert,
+                  size: 92,
+                ),
+              ),
+              const SizedBox(height: 18),
               const Text(
                 'La direction d’une école protège les données des élèves. Il faut donc un deuxième code pour y entrer.',
               ),
               const SizedBox(height: 16),
               if (_factor == null)
-                FilledButton(
-                  onPressed: _busy ? null : _enroll,
-                  child: const Text('Activer la double vérification'),
+                EnvolButton(
+                  label: 'Activer la double vérification',
+                  busy: _busy,
+                  onPressed: _enroll,
                 ),
               if (_secret != null) ...[
                 const Text(

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../config/supabase_config.dart';
 
 /// Une photo ou un document que l'élève montre à l'assistant.
@@ -57,5 +59,41 @@ class ColombeAiService {
       return (data['answer'] as String).trim();
     }
     throw StateError('Réponse IA invalide.');
+  }
+}
+
+/// Une voix de l'assistant, au choix de la personne.
+typedef AiVoice = ({String id, String name, String about});
+
+class AiVoiceService {
+  static const voices = <AiVoice>[
+    (id: 'marin', name: 'Claire', about: 'Douce et naturelle'),
+    (id: 'cedar', name: 'Horizon', about: 'Grave et posée'),
+    (id: 'coral', name: 'Soleil', about: 'Vive et joyeuse'),
+  ];
+  static const _key = 'colombe_ai_voice';
+
+  static Future<AiVoice> chosen() async {
+    final saved = (await SharedPreferences.getInstance()).getString(_key);
+    return voices.firstWhere((v) => v.id == saved, orElse: () => voices.first);
+  }
+
+  static Future<void> choose(AiVoice voice) async =>
+      (await SharedPreferences.getInstance()).setString(_key, voice.id);
+
+  /// Ouvre la conversation vocale : rend la réponse de connexion et la durée permise.
+  static Future<({String sdp, Duration limit})> open(
+    String offer,
+    AiVoice voice,
+  ) async {
+    final response = await supabase.functions.invoke(
+      'colombe-ai',
+      body: {'sdp': offer, 'voice': voice.id},
+    );
+    final data = response.data as Map;
+    return (
+      sdp: data['sdp'] as String,
+      limit: Duration(seconds: (data['seconds'] as num? ?? 300).toInt()),
+    );
   }
 }

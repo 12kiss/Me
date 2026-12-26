@@ -71,20 +71,23 @@ class _ColombeAppState extends State<ColombeApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Locale>(
-      valueListenable: LanguageService.locale,
-      builder: (context, locale, _) => MaterialApp(
+    return ValueListenableBuilder<String>(
+      valueListenable: LanguageService.code,
+      builder: (context, code, _) => MaterialApp(
         title: appName,
-        locale: locale,
-        supportedLocales: const [Locale('fr'), Locale('en')],
+        locale: LanguageService.systemLocale(code),
+        supportedLocales: LanguageService.supportedLocales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
         theme: colombeTheme,
-        builder: (context, child) => WaterRipple(
-          child: LockGate(
-            key: ValueKey(supabase.auth.currentUser?.id),
-            user: supabase.auth.currentUser?.id,
-            child: child!,
+        builder: (context, child) => LanguageScope(
+          code: code,
+          child: WaterRipple(
+            child: LockGate(
+              key: ValueKey(supabase.auth.currentUser?.id),
+              user: supabase.auth.currentUser?.id,
+              child: child!,
+            ),
           ),
         ),
         home: supabase.auth.currentSession == null

@@ -24,7 +24,7 @@ const feed = [[41, uid(11), 'Amina', 'text', 'Sortie au jardin botanique 🌿', 
   .map(([n, user_id, name, kind, body, m]) => ({ id: uid(n), user_id, mine: user_id === me, name, kind, body, path: kind === 'text' ? null : 'x/y.mp3', created_at: ago(m), expires_at: ago(m - 1440), seen: user_id === me, views: 2, avatar_url: null, avatar_design: null, duration_ms: 3000, reaction: null }));
 const school = uid(51);
 const tables = {
-  profiles: people, messages, schools: [{ id: school, name: 'Institut Exemple', country_code: 'CD', city: 'Goma' }],
+  profiles: people, messages, schools: [{ id: school, name: 'Institut Exemple', country_code: 'CD', city: 'Goma', levels: ['primary', 'secondary'] }], countries: [{ code: 'CD', name: 'RD Congo' }, { code: 'RW', name: 'Rwanda' }, { code: 'FR', name: 'France' }, { code: 'KE', name: 'Kenya' }],
   school_memberships: [{ school_id: school, user_id: me, role: 'student' }],
   school_classes: [{ id: uid(52), school_id: school, name: '6e A' }],
   school_items: [{ id: uid(53), school_id: school, class_id: uid(52), kind: 'assignment', title: 'Fractions', published: true, created_at: ago(100), due_at: ago(-2000), subject_id: uid(61), max_points: 20 }, { id: uid(55), school_id: school, class_id: uid(52), subject_id: uid(62), kind: 'assignment', title: 'Rédaction', published: true, created_at: ago(9000), due_at: ago(3000), max_points: 20 }, { id: uid(56), school_id: school, class_id: uid(52), subject_id: uid(61), kind: 'assignment', title: 'Page 12', published: true, created_at: ago(9000), due_at: ago(5000), max_points: 20 }, { id: uid(54), school_id: school, class_id: uid(52), kind: 'timetable', title: 'Les fractions', subject_id: uid(61), published: true, starts_at: ago(-300), created_at: ago(100) }],
@@ -62,6 +62,7 @@ const answer = route => {
     if (url.searchParams.get('order')?.includes('desc')) data.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
     if (url.searchParams.get('limit')) data = data.slice(0, +url.searchParams.get('limit'));
   }
+  if (url.pathname.endsWith('/colombe-ai') && q.postDataJSON()?.sdp) return new Promise(r => setTimeout(r, 60000));
   if (url.pathname.endsWith('/colombe-ai')) data = { answer: 'Regarde les deux chiffres du bas : 2 et 4. Comment écrire 1/2 avec 4 en bas ?' };
   if (url.pathname.endsWith('/colombe-transcrire')) data = { text: 'Bonjour ! N’oublie pas ton cahier de maths demain matin.' };
   if (q.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'access-control-expose-headers': 'content-range', 'content-range': `0-1/2` } });
@@ -109,9 +110,40 @@ await p8.mouse.click(215, 850); await p8.waitForTimeout(1500); await p8.mouse.cl
 const choix = p8.waitForEvent('filechooser', { timeout: 6000 }).catch(() => null); await p8.mouse.click(342, 765); const fichier = await choix;
 if (fichier) { await fichier.setFiles({ name: 'Exercice de maths.txt', mimeType: 'text/plain', buffer: Buffer.from('Calcule 1/2 + 1/4') }); await shot(p8, 'tel_ia_fichier'); await p8.mouse.click(230, 864); await p8.waitForTimeout(400); await p8.keyboard.type('Comment je commence ?'); await p8.mouse.click(394, 864); await shot(p8, 'tel_ia_reponse'); } else console.log('ERREUR PAGE choix de fichier absent');
 await p8.close();
-const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 560); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
+const p9 = await open(430, 900, true); await p9.mouse.click(300, 850); await p9.waitForTimeout(800); await p9.close();
+await browser.close();
+const vocal = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+const pv = await vocal.newPage({ viewport: { width: 430, height: 900 }, locale: 'fr-FR' });
+pv.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
+await pv.route(/supabase\.co/, answer); await pv.routeWebSocket(/supabase\.co/, () => {});
+await pv.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
+await pv.goto(`http://localhost:8099${base}`); await pv.waitForTimeout(9000);
+await pv.mouse.click(215, 850); await pv.waitForTimeout(1500); await pv.mouse.click(360, 431); await pv.waitForTimeout(1500); await pv.mouse.click(332, 864); await shot(pv, 'tel_voix');
+await pv.mouse.click(215, 850); await pv.waitForTimeout(6000); await shot(pv, 'tel_voix_direct');
+await pv.close();
+// Une personne sans école, puis la direction de la plateforme.
+const garde = { m: tables.school_memberships };
+tables.school_memberships = []; rpc.colombe_platform_status = true;
+const vide = await vocal.newPage({ viewport: { width: 430, height: 1500 }, locale: 'fr-FR' });
+vide.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
+await vide.route(/supabase\.co/, answer); await vide.routeWebSocket(/supabase\.co/, () => {});
+await vide.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
+await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(9000);
+await vide.mouse.click(300, 1450); await shot(vide, 'haut_ecole'); await vide.mouse.click(215, 560); await shot(vide, 'haut_pays');
+await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(8000); await vide.mouse.click(230, 217); await shot(vide, 'haut_tableau'); await vide.close();
+tables.school_memberships = garde.m; delete rpc.colombe_platform_status;
+const ar = await vocal.newPage({ viewport: { width: 430, height: 900 } });
+ar.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
+await ar.route(/supabase\.co/, answer); await ar.routeWebSocket(/supabase\.co/, () => {});
+for (const langue of ['es', 'ln', 'ar']) {
+  await ar.addInitScript(([s, l]) => { localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s); localStorage.setItem('flutter.colombe_language', JSON.stringify(l)); }, [JSON.stringify(session), langue]);
+  await ar.goto(`http://localhost:8099${base}`); await ar.waitForTimeout(9000); await ar.mouse.click(langue === 'ar' ? 50 : 380, 850); await shot(ar, 'tel_langue_' + langue);
+}
+await ar.close(); await vocal.close();
+const navigateur = await chromium.launch(); const open2 = async (w, h) => { const page = await navigateur.newPage({ viewport: { width: w, height: h }, locale: 'fr-FR' }); await page.route(/supabase\.co/, answer); await page.routeWebSocket(/supabase\.co/, () => {}); await page.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session)); await page.goto(`http://localhost:8099${base}`); await page.waitForTimeout(9000); return page; };
+const pc = await open2(1360, 820); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 560); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
 // Un téléphone Android 10 avec un réseau lent (1,6 Mb/s).
-const phone = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36' });
+const phone = await navigateur.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36' });
 const m = await phone.newPage();
 m.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
 m.on('response', r => /main\.dart|bootstrap/.test(r.url()) && console.log('CHARGE', r.status(), r.url()));
@@ -123,4 +155,4 @@ await m.waitForTimeout(8000); await shot(m, 'tel_lent');
 await m.waitForFunction(() => !document.getElementById('attente'), null, { timeout: 180000 }).catch(() => console.log('ERREUR PAGE le téléphone lent n’ouvre pas'));
 console.log('OUVERTURE LENTE', Math.round((Date.now() - debut) / 1000), 's'); await shot(m, 'tel_android');
 await phone.close();
-await browser.close(); server.close();
+await navigateur.close(); server.close();

@@ -19,6 +19,73 @@ Quand une photo ou un document est joint : aide à le comprendre, avec la même 
 Ne demande jamais de nom, d'adresse, de numéro, de photo ni de mot de passe. Refuse les demandes dangereuses ou sexuelles.
 Si l'élève parle de violence, de harcèlement, de danger ou de se faire du mal, réponds avec douceur, dis-lui qu'il compte, et encourage-le à parler tout de suite à un adulte de confiance ou aux secours de son pays.`;
 
+const DAILY_LIMIT = 30;
+// Une conversation à voix haute dure 5 minutes au plus et compte pour 5 questions.
+const VOICE_COST = 5;
+const VOICES = ["marin", "cedar", "coral"];
+
+const VOICE_STYLE = `
+Tu parles à voix haute, en direct. Réponds en une à trois phrases courtes et naturelles, avec chaleur et énergie, puis laisse la personne parler. Pas de liste, pas de symboles, pas d'emoji. Si elle te coupe, arrête-toi et écoute. Si tu n'as pas compris, demande de répéter. Parle français, sauf si la personne parle une autre langue. Si on te le demande, dis que tu es une intelligence artificielle.`;
+
+// Seulement le code d'erreur : ni la clé, ni la question de l'élève.
+async function logFailure(name: string, response: Response) {
+  const failure = await response.json().catch(() => null);
+  console.error(name, response.status, failure?.error?.code ?? failure?.error?.type ?? "unknown", failure?.error?.param ?? "");
+}
+
+// deno-lint-ignore no-explicit-any
+async function usedToday(admin: any, user: string): Promise<number | null> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count, error } = await admin.from("colombe_ai_usage")
+    .select("id", { count: "exact", head: true }).eq("user_id", user).gte("created_at", since);
+  return error ? null : count ?? 0;
+}
+
+/// Ouvre une conversation vocale. La clé reste ici : l'appareil ne reçoit que la réponse de connexion.
+// deno-lint-ignore no-explicit-any
+async function openVoice(admin: any, key: string, user: string, sdp: string, wanted: unknown): Promise<Response> {
+  if (!sdp.startsWith("v=0") || sdp.length > 60000) return json(400, { error: "voice_invalid" });
+  const used = await usedToday(admin, user);
+  if (used === null) return json(503, { error: "quota_check_unavailable" });
+  if (used + VOICE_COST > DAILY_LIMIT) return json(429, { error: "daily_limit_reached" });
+  const { error } = await admin.from("colombe_ai_usage")
+    .insert(Array.from({ length: VOICE_COST }, () => ({ user_id: user, input_chars: 1 })));
+  if (error) return json(503, { error: "quota_record_unavailable" });
+
+  const voice = VOICES.includes(String(wanted)) ? String(wanted) : VOICES[0];
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`colombe:${user}`));
+  const person = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  const open = (session: Record<string, unknown>) => {
+    const form = new FormData();
+    form.set("sdp", sdp);
+    form.set("session", JSON.stringify(session));
+    return fetch("https://api.openai.com/v1/realtime/calls", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "OpenAI-Safety-Identifier": person },
+      body: form,
+    });
+  };
+  const base = {
+    type: "realtime",
+    model: Deno.env.get("OPENAI_VOICE_MODEL") ?? "gpt-realtime-2.1-mini",
+    instructions: INSTRUCTIONS + VOICE_STYLE,
+  };
+  let answer = await open({
+    ...base,
+    max_output_tokens: 1200,
+    audio: { input: { turn_detection: { type: "semantic_vad" } }, output: { voice } },
+  });
+  if (answer.status === 400) {
+    await logFailure("colombe-voix", answer);
+    answer = await open({ ...base, audio: { output: { voice } } });
+  }
+  if (!answer.ok) {
+    await logFailure("colombe-voix", answer);
+    return json(502, { error: "assistant_provider_error" });
+  }
+  return json(200, { sdp: await answer.text(), seconds: 300 });
+}
+
 // Vérifie le vrai contenu du fichier, pas seulement ce que dit l'appareil.
 function readFile(value: unknown): Record<string, string>[] | null {
   const file = value as { kind?: unknown; name?: unknown; data?: unknown };
@@ -61,11 +128,17 @@ Deno.serve(async (request: Request) => {
   const { data: authData, error: authError } = await authClient.auth.getUser(token);
   if (authError || !authData.user) return json(401, { error: "invalid_session" });
 
-  let body: { prompt?: unknown; history?: unknown; file?: unknown };
+  let body: { prompt?: unknown; history?: unknown; file?: unknown; sdp?: unknown; voice?: unknown };
   try {
     body = await request.json();
   } catch {
     return json(400, { error: "invalid_json" });
+  }
+  const admin = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  if (typeof body.sdp === "string") {
+    return await openVoice(admin, openAiKey, authData.user.id, body.sdp, body.voice);
   }
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   if (!prompt || prompt.length > 4000) {
@@ -84,17 +157,9 @@ Deno.serve(async (request: Request) => {
       typeof turn.text === "string" && turn.text.trim().length > 0)
     .map((turn) => ({ role: turn.role, content: turn.text.slice(0, 1500) }));
 
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const windowStart = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count, error: countError } = await admin
-    .from("colombe_ai_usage")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", authData.user.id)
-    .gte("created_at", windowStart);
-  if (countError) return json(503, { error: "quota_check_unavailable" });
-  if ((count ?? 0) >= 30) return json(429, { error: "daily_limit_reached" });
+  const used = await usedToday(admin, authData.user.id);
+  if (used === null) return json(503, { error: "quota_check_unavailable" });
+  if (used >= DAILY_LIMIT) return json(429, { error: "daily_limit_reached" });
 
   const { error: usageError } = await admin.from("colombe_ai_usage").insert({
     user_id: authData.user.id,
@@ -102,24 +167,21 @@ Deno.serve(async (request: Request) => {
   });
   if (usageError) return json(503, { error: "quota_record_unavailable" });
 
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${openAiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: Deno.env.get("OPENAI_MODEL") ?? "gpt-4o-mini",
-      instructions: INSTRUCTIONS,
-      input: [...history, { role: "user", content: [...attachment, { type: "input_text", text: prompt }] }],
-      max_output_tokens: 900,
-      store: false,
-    }),
-  });
+  const input = [...history, { role: "user", content: [...attachment, { type: "input_text", text: prompt }] }];
+  const ask = (model: string, extra: Record<string, unknown>) =>
+    fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${openAiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, instructions: INSTRUCTIONS, input, store: false, ...extra }),
+    });
+  // gpt-4o-mini s'arrête le 14 janvier 2027 : il ne sert plus que de secours.
+  let response = await ask(Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna", { max_output_tokens: 2500, reasoning: { effort: "low" } });
+  if (response.status === 400 || response.status === 403 || response.status === 404) {
+    await logFailure("colombe-ai", response);
+    response = await ask("gpt-4o-mini", { max_output_tokens: 900 });
+  }
   if (!response.ok) {
-    // Seulement le code d'erreur : ni la clé, ni la question de l'élève.
-    const failure = await response.json().catch(() => null);
-    console.error("colombe-ai", response.status, failure?.error?.code ?? failure?.error?.type ?? "unknown");
+    await logFailure("colombe-ai", response);
     return json(502, { error: "assistant_provider_error" });
   }
 

@@ -54,18 +54,28 @@ Deno.serve(async (request: Request) => {
   const { error: usageError } = await admin.from("colombe_ai_usage").insert({ user_id: who.user.id, input_chars: 1 });
   if (usageError) return json(503, { error: "quota_record_unavailable" });
 
-  const form = new FormData();
-  form.append("file", file, `vocal.${path.split(".").pop()}`);
-  form.append("model", Deno.env.get("OPENAI_TRANSCRIBE_MODEL") ?? "gpt-4o-mini-transcribe");
-  const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${openAiKey}` },
-    body: form,
-  });
+  const write = (model: string) => {
+    const form = new FormData();
+    form.append("file", file, `vocal.${path.split(".").pop()}`);
+    form.append("model", model);
+    return fetch("https://api.openai.com/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${openAiKey}` },
+      body: form,
+    });
+  };
+  // Seulement le code d'erreur : ni la clé, ni le vocal.
+  const note = async (failed: Response) => {
+    const failure = await failed.json().catch(() => null);
+    console.error("colombe-transcrire", failed.status, failure?.error?.code ?? "unknown");
+  };
+  let response = await write(Deno.env.get("OPENAI_TRANSCRIBE_MODEL") ?? "gpt-transcribe");
+  if (response.status === 400 || response.status === 403 || response.status === 404) {
+    await note(response);
+    response = await write("gpt-4o-mini-transcribe");
+  }
   if (!response.ok) {
-    // Seulement le code d'erreur : ni la clé, ni le vocal.
-    const failure = await response.json().catch(() => null);
-    console.error("colombe-transcrire", response.status, failure?.error?.code ?? "unknown");
+    await note(response);
     return json(502, { error: "provider_error" });
   }
   const text = String((await response.json()).text ?? "").trim();

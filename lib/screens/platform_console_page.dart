@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../config/supabase_config.dart';
 import '../widgets/live_dashboard.dart';
+import '../widgets/nuit.dart';
 
 class PlatformConsolePage extends StatefulWidget {
   const PlatformConsolePage({super.key});
@@ -91,7 +92,7 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
     final counts = _data?['counts'] as Map? ?? const {};
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Console COLOMBE'),
+        title: const GlowTitle('Console COLOMBE'),
         actions: [
           IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
         ],
@@ -104,9 +105,17 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
               padding: const EdgeInsets.all(16),
               children: [
                 if (_live != null) LiveDashboard(data: _live!),
-                Text('Établissements · ${counts['schools'] ?? 0}'),
-                Text(
-                  'Signalements en attente · ${counts['pending_reports'] ?? 0}',
+                GlowRow(
+                  icon: Icons.domain_rounded,
+                  color: Nuit.cyan,
+                  title: 'Établissements',
+                  subtitle: '${counts['schools'] ?? 0}',
+                ),
+                GlowRow(
+                  icon: Icons.flag_rounded,
+                  color: Nuit.rouge,
+                  title: 'Signalements en attente',
+                  subtitle: '${counts['pending_reports'] ?? 0}',
                 ),
                 ExpansionTile(
                   title: const Text('Établissements'),

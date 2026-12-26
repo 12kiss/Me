@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../widgets/colombe_brand.dart';
+import '../widgets/nuit.dart';
+import '../widgets/school_orbit.dart';
 
 typedef DirectoryRow = Map<String, dynamic>;
 
@@ -64,24 +65,15 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
     }
   }
 
-  Widget _card({required Widget child, VoidCallback? onTap}) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Material(
-      color: const Color(0xFF17283A),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFF3B4690)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
+  Widget _card({required Widget child, VoidCallback? onTap, Color? color}) =>
+      GlowCard(
+        color: color ?? Nuit.cyan,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           child: child,
         ),
-      ),
-    ),
-  );
+      );
 
   Future<void> _send() async {
     if (_selected == null || _busy) return;
@@ -122,13 +114,12 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
         if (!didPop) _back();
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0B1522),
         appBar: AppBar(
           leading: IconButton(
             onPressed: _back,
             icon: const Icon(Icons.arrow_back_rounded),
           ),
-          title: const ColombeBrand(size: 30),
+          title: GlowTitle(title),
         ),
         body: Center(
           child: ConstrainedBox(
@@ -136,20 +127,25 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
+                if (school == null && _country == null) ...[
+                  const SchoolOrbit(
+                    title: 'Ton école est quelque part ici',
+                    subtitle: 'Choisis ton pays pour commencer',
                   ),
-                ),
-                const SizedBox(height: 20),
+                  const SizedBox(height: 18),
+                ],
                 if (school != null) ...[
                   _card(
+                    color: Nuit.of(_name(school)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        GlowIcon(
+                          Icons.school_rounded,
+                          color: Nuit.of(_name(school)),
+                          size: 58,
+                        ),
+                        const SizedBox(height: 12),
                         Text(
                           _name(school),
                           style: const TextStyle(
@@ -248,6 +244,7 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                   const SizedBox(height: 18),
                   for (final r in rows)
                     _card(
+                      color: Nuit.of(_name(r)),
                       onTap: () {
                         if (_country == null) {
                           setState(() {
@@ -276,15 +273,28 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                       child: Row(
                         children: [
                           if (_country == null)
-                            Text(
-                              _flag(r['code'].toString()),
-                              style: const TextStyle(fontSize: 28),
+                            Container(
+                              width: 50,
+                              height: 50,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0x33FFFFFF),
+                                border: Border.all(
+                                  color: Nuit.of(_name(r)),
+                                  width: 2,
+                                ),
+                              ),
+                              child: Text(
+                                _flag(r['code'].toString()),
+                                style: const TextStyle(fontSize: 25),
+                              ),
                             )
                           else
-                            const Icon(
-                              Icons.school_outlined,
-                              color: Color(0xFF5CE1F2),
-                              size: 30,
+                            GlowIcon(
+                              Icons.school_rounded,
+                              color: Nuit.of(_name(r)),
+                              size: 48,
                             ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -307,6 +317,11 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                                       color: Colors.white70,
                                       fontSize: 13,
                                     ),
+                                  ),
+                                if (_country != null && r['levels'] is List)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 7),
+                                    child: LevelChips(r['levels'] as List),
                                   ),
                               ],
                             ),

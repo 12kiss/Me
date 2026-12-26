@@ -19,6 +19,8 @@ import '../services/ring_service.dart';
 import '../widgets/colombe_brand.dart';
 import '../widgets/constellation.dart';
 import '../widgets/nuit.dart';
+import '../widgets/school_spaces.dart';
+import '../widgets/update_prompt.dart';
 
 class FeatureHubPage extends StatefulWidget {
   const FeatureHubPage({super.key, this.initialSection = 0});
@@ -33,6 +35,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   final Set<String> _handledCalls = {};
   late final AppLifecycleListener _lifecycle;
   bool _showingCallInvite = false;
+  Timer? _updateTimer;
 
   @override
   void initState() {
@@ -44,6 +47,9 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(_checkCalls()));
     NoticeService.opened.addListener(_openNotice);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openNotice());
+    _updateTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted && !_showingCallInvite) unawaited(offerUpdate(context));
+    });
   }
 
   /// Un appel arrivé pendant que l'application était fermée.
@@ -336,6 +342,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
 
   @override
   void dispose() {
+    _updateTimer?.cancel();
     _lifecycle.dispose();
     NoticeService.opened.removeListener(_openNotice);
     for (final channel in _callInvitations) {

@@ -6,6 +6,7 @@ import '../services/colombe_ai_service.dart';
 import '../services/media_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/nuit.dart';
+import 'ai_voice_page.dart';
 
 class AiAssistantPage extends StatefulWidget {
   const AiAssistantPage({super.key});
@@ -21,6 +22,11 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   bool _sending = false;
   bool _preparing = false;
   AiFile? _file;
+
+  void _talk() => Navigator.push<void>(
+    context,
+    MaterialPageRoute(builder: (_) => const AiVoicePage()),
+  );
 
   Future<void> _attach() async {
     final picker = ImagePicker();
@@ -38,7 +44,12 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                 children: [
                   for (final (value, label, icon, color) in [
                     if (picker.supportsImageSource(ImageSource.camera))
-                      ('camera', 'Photo', Icons.photo_camera_rounded, Nuit.rose),
+                      (
+                        'camera',
+                        'Photo',
+                        Icons.photo_camera_rounded,
+                        Nuit.rose,
+                      ),
                     (
                       'gallery',
                       'Galerie',
@@ -211,7 +222,16 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const GlowTitle('COLOMBE IA')),
+    appBar: AppBar(
+      title: const GlowTitle('COLOMBE IA'),
+      actions: [
+        IconButton(
+          tooltip: 'Choisir la voix',
+          onPressed: () => pickAiVoice(context),
+          icon: const Icon(Icons.record_voice_over_rounded),
+        ),
+      ],
+    ),
     body: Column(
       children: [
         Container(
@@ -231,6 +251,12 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                     child: Column(
                       children: [
                         const DoveOrb(),
+                        const SizedBox(height: 6),
+                        FilledButton.icon(
+                          onPressed: _talk,
+                          icon: const Icon(Icons.mic_rounded),
+                          label: const Text('Parler à voix haute'),
+                        ),
                         const SizedBox(height: 14),
                         const Text(
                           'Je t’explique, tu apprends.',
@@ -310,9 +336,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                             SelectableText(
                               message.text,
                               style: TextStyle(
-                                color: message.isUser
-                                    ? Nuit.ink
-                                    : Colors.white,
+                                color: message.isUser ? Nuit.ink : Colors.white,
                               ),
                             ),
                           ],
@@ -372,6 +396,14 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                RoundAction(
+                  tooltip: 'Parler à voix haute',
+                  icon: Icons.mic_rounded,
+                  color: Nuit.orange,
+                  size: 48,
+                  onPressed: _talk,
+                ),
+                const SizedBox(width: 6),
                 RoundAction(
                   onPressed: _send,
                   busy: _sending,

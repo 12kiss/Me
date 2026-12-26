@@ -19,6 +19,7 @@ import '../widgets/nuit.dart';
 import '../widgets/lock_gate.dart';
 import 'account_page.dart';
 import 'ai_assistant_page.dart';
+import 'ai_voice_page.dart';
 import 'notices_page.dart';
 import 'tools_page.dart';
 
@@ -435,15 +436,15 @@ class _ProfilePageState extends State<ProfilePage> {
                           foregroundColor: const Color(0xFF4C1D95),
                         ),
                         onPressed: _openAccount,
-                        child: const Text('Modifier mon compte'),
+                        child: Text(translate(context, 'Modifier mon compte')),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Mon espace',
-                  style: TextStyle(
+                Text(
+                  translate(context, 'Mon espace'),
+                  style: const TextStyle(
                     color: Nuit.soft,
                     fontWeight: FontWeight.w700,
                   ),
@@ -482,9 +483,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ),
                 const SizedBox(height: 18),
-                const Text(
-                  'Réglages',
-                  style: TextStyle(
+                Text(
+                  translate(context, 'Réglages'),
+                  style: const TextStyle(
                     color: Nuit.soft,
                     fontWeight: FontWeight.w700,
                   ),
@@ -519,14 +520,21 @@ class _ProfilePageState extends State<ProfilePage> {
                   subtitle: 'Choisir ce qui me prévient',
                   onTap: () => _go(const NoticeSettingsPage()),
                 ),
+                GlowRow(
+                  icon: Icons.record_voice_over_rounded,
+                  color: Nuit.violet,
+                  title: 'Voix de l’assistant',
+                  subtitle: 'Trois voix au choix',
+                  onTap: () => pickAiVoice(context),
+                ),
                 const SizedBox(height: 8),
-                ValueListenableBuilder<Locale>(
-                  valueListenable: LanguageService.locale,
-                  builder: (context, locale, _) => ListTile(
+                ValueListenableBuilder<String>(
+                  valueListenable: LanguageService.code,
+                  builder: (context, code, _) => ListTile(
                     leading: const Icon(Icons.language),
                     title: Text(translate(context, 'Langue')),
                     trailing: DropdownButton<String>(
-                      value: locale.languageCode,
+                      value: code,
                       items: [
                         for (final language
                             in LanguageService.languages.entries)

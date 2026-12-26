@@ -9,6 +9,7 @@ import '../services/language_service.dart';
 import '../services/notice_service.dart';
 import '../widgets/fee_list.dart';
 import '../widgets/nuit.dart';
+import '../widgets/school_orbit.dart';
 import '../widgets/school_spaces.dart';
 import 'ai_assistant_page.dart';
 import '../widgets/parent_overview.dart';
@@ -533,6 +534,17 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
     );
   }
 
+  Widget _heading(String text, IconData icon) => Padding(
+    padding: const EdgeInsets.only(top: 4, bottom: 8),
+    child: Row(
+      children: [
+        Icon(icon, size: 21, color: Nuit.aqua),
+        const SizedBox(width: 8),
+        Expanded(child: GlowTitle(text, size: 19)),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final schoolsById = {for (final s in _schools) _id(s): s};
@@ -577,30 +589,67 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
               children: [
                 if (_memberships.isEmpty && _children.isEmpty && !_platform)
                   NoSchoolCard(onJoin: _openDirectory),
-                GlowRow(
-                  icon: Icons.school_rounded,
-                  color: Nuit.orange,
+                SchoolOrbit(
                   title: 'Choisir un pays et une école',
                   subtitle: 'Maternelle, primaire, secondaire, université',
                   onTap: _openDirectory,
                 ),
                 const SizedBox(height: 16),
-                if (_platform || _memberships.any((m) => m['role'] == 'admin'))
-                  OutlinedButton(
-                    onPressed: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const SecurityPage()),
-                      );
-                      if (mounted) await _load();
-                    },
-                    child: const Text('Sécurité administrateur'),
+                if (_platform ||
+                    _memberships.any((m) => m['role'] == 'admin')) ...[
+                  _heading('Direction', Icons.workspace_premium_rounded),
+                  GlowGrid(
+                    height: 142,
+                    children: [
+                      GlowTile(
+                        icon: Icons.shield_moon_rounded,
+                        color: Nuit.vert,
+                        title: 'Sécurité',
+                        subtitle: 'Double vérification',
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const SecurityPage(),
+                            ),
+                          );
+                          if (mounted) await _load();
+                        },
+                      ),
+                      if (_platform) ...[
+                        GlowTile(
+                          icon: Icons.add_business_rounded,
+                          color: Nuit.cyan,
+                          title: 'Créer un établissement',
+                          subtitle: 'Classes et matières prêtes',
+                          onTap: _createSchool,
+                        ),
+                        GlowTile(
+                          icon: Icons.sell_rounded,
+                          color: Nuit.orange,
+                          title: 'Créer un tarif',
+                          subtitle: 'Prix et durée',
+                          onTap: _createPlan,
+                        ),
+                        GlowTile(
+                          icon: Icons.rocket_launch_rounded,
+                          color: Nuit.violet,
+                          title: 'Console COLOMBE',
+                          subtitle: 'Tout piloter en direct',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const PlatformConsolePage(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
+                  const SizedBox(height: 20),
+                ],
                 if (_memberships.isNotEmpty) ...[
-                  Text(
-                    'Établissement actif',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  _heading('Établissement actif', Icons.domain_rounded),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     initialValue: _school,
@@ -641,48 +690,20 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                   ),
                   const SizedBox(height: 24),
                 ],
-                if (_platform) ...[
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      OutlinedButton(
-                        onPressed: _createSchool,
-                        child: const Text('Créer un établissement'),
-                      ),
-                      OutlinedButton(
-                        onPressed: _createPlan,
-                        child: const Text('Créer un tarif'),
-                      ),
-                      OutlinedButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const PlatformConsolePage(),
-                          ),
-                        ),
-                        child: const Text('Console COLOMBE'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                ],
                 if (_children.any((c) => c['status'] != 'removed')) ...[
-                  Text(
-                    'Mes enfants',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  _heading('Mes enfants', Icons.family_restroom_rounded),
                   for (final child in _children)
                     if (child['status'] != 'removed')
-                      ListTile(
-                        leading: Icon(
-                          child['status'] == 'accepted'
-                              ? Icons.family_restroom_outlined
-                              : Icons.pending_outlined,
-                        ),
-                        title: Text(child['child_name'].toString()),
-                        subtitle: Text(
-                          '${_label(schoolsById[child['school_id']] ?? child)} · ${parentLinkStates[child['status']]}',
-                        ),
+                      GlowRow(
+                        icon: child['status'] == 'accepted'
+                            ? Icons.family_restroom_rounded
+                            : Icons.hourglass_top_rounded,
+                        color: child['status'] == 'accepted'
+                            ? Nuit.vert
+                            : Nuit.orange,
+                        title: child['child_name'].toString(),
+                        subtitle:
+                            '${_label(schoolsById[child['school_id']] ?? child)} · ${parentLinkStates[child['status']]}',
                         trailing: child['status'] == 'pending'
                             ? TextButton(
                                 onPressed: () => _run(
@@ -698,31 +719,36 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                   const SizedBox(height: 16),
                 ],
                 if (_requests.isNotEmpty) ...[
-                  Text(
+                  _heading(
                     'Mes demandes d’adhésion',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    Icons.hourglass_top_rounded,
                   ),
                   for (final request in _requests)
-                    ListTile(
-                      leading: Icon(
-                        request['status'] == 'accepted'
-                            ? Icons.check_circle_outline
-                            : Icons.pending_outlined,
+                    GlowRow(
+                      icon: switch (request['status']) {
+                        'accepted' => Icons.verified_rounded,
+                        'refused' => Icons.block_rounded,
+                        _ => Icons.hourglass_top_rounded,
+                      },
+                      color: switch (request['status']) {
+                        'accepted' => Nuit.vert,
+                        'refused' => Nuit.rouge,
+                        _ => Nuit.orange,
+                      },
+                      title: _label(
+                        schoolsById[request['school_id']] ?? request,
                       ),
-                      title: Text(
-                        _label(schoolsById[request['school_id']] ?? request),
-                      ),
-                      subtitle: Text(switch (request['status']) {
+                      subtitle: switch (request['status']) {
                         'accepted' => 'Validée',
                         'refused' => 'Refusée',
                         _ => 'En attente de validation',
-                      }),
+                      },
                     ),
                   const SizedBox(height: 16),
                 ],
-                Text(
+                _heading(
                   'Rechercher un établissement',
-                  style: Theme.of(context).textTheme.titleLarge,
+                  Icons.travel_explore_rounded,
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
@@ -744,22 +770,24 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                   ],
                   onChanged: (value) => setState(() => _country = value ?? ''),
                 ),
+                const SizedBox(height: 10),
                 TextField(
                   decoration: const InputDecoration(
                     hintText: 'Nom ou code pays',
+                    prefixIcon: Icon(Icons.search_rounded),
                   ),
                   onChanged: (v) => setState(() => _search = v),
                 ),
                 for (final s in matches)
-                  ListTile(
-                    title: Text(_label(s)),
-                    subtitle: Text(
-                      [
-                        s['country_code'].toString(),
-                        for (final l in (s['levels'] as List?) ?? const [])
-                          schoolLevels[l] ?? '',
-                      ].join(' · '),
-                    ),
+                  GlowRow(
+                    icon: Icons.school_rounded,
+                    color: Nuit.of(_label(s)),
+                    title: _label(s),
+                    subtitle: [
+                      s['country_code'].toString(),
+                      for (final l in (s['levels'] as List?) ?? const [])
+                        schoolLevels[l] ?? '',
+                    ].join(' · '),
                     trailing: _platform
                         ? IconButton(
                             tooltip: 'Abonnement',
@@ -867,8 +895,6 @@ Future<void> openSchool(BuildContext context, String school) async {
   );
 }
 
-enum SchoolView { courses, homework, dashboard, report }
-
 /// Cours, Devoirs, Tableau et Bulletin en raccourci : ouvre directement mon école.
 class SchoolShortcut extends StatefulWidget {
   const SchoolShortcut({super.key, required this.view, required this.onSchool});
@@ -911,6 +937,7 @@ class _SchoolShortcutState extends State<SchoolShortcut> {
         SchoolView.homework => 'Mes devoirs',
         SchoolView.dashboard => 'Mon tableau de bord',
         SchoolView.report => 'Bulletin',
+        SchoolView.attendance => 'Présences',
       };
       if (snapshot.connectionState != ConnectionState.done) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -931,7 +958,21 @@ class _SchoolShortcutState extends State<SchoolShortcut> {
       if (mine == null) {
         return SpacePage(
           title: title,
-          child: NoSchoolCard(onJoin: widget.onSchool),
+          child: Column(
+            children: [
+              NoSchoolCard(onJoin: widget.onSchool),
+              // Le tableau se montre tout de suite, vide : il se remplit avec l'école.
+              if (widget.view == SchoolView.dashboard)
+                StudentDashboard(
+                  items: const [],
+                  submissions: const [],
+                  attendance: const [],
+                  subjects: const [],
+                  now: DateTime.now(),
+                  onOpen: (_) => widget.onSchool(),
+                ),
+            ],
+          ),
         );
       }
       final role = mine.$1['role'];
@@ -1918,6 +1959,23 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     attendance: _own('school_attendance'),
     subjects: rows('school_subjects'),
     now: DateTime.now(),
+    onOpen: (view) => switch (view) {
+      SchoolView.homework => _show('Mes devoirs', _homework()),
+      SchoolView.courses => _show('Cours en ligne', _courses()),
+      SchoolView.report => _show(
+        'Bulletin',
+        _reports(_own('school_report_cards')),
+      ),
+      SchoolView.attendance => _show(
+        'Présences',
+        AttendanceView(
+          attendance: _own('school_attendance'),
+          now: DateTime.now(),
+        ),
+      ),
+      SchoolView.dashboard => null,
+    },
+    onOpenItem: _openItem,
   );
 
   Widget _homework() => HomeworkView(
@@ -2294,6 +2352,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               SchoolView.homework => 'Mes devoirs',
               SchoolView.dashboard => 'Mon tableau de bord',
               SchoolView.report => 'Bulletin',
+              SchoolView.attendance => 'Présences',
             }),
             actions: [
               IconButton(
@@ -2317,6 +2376,10 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       _teacher
                           ? rows('school_report_cards')
                           : _own('school_report_cards'),
+                    ),
+                    SchoolView.attendance => AttendanceView(
+                      attendance: _own('school_attendance'),
+                      now: DateTime.now(),
                     ),
                   },
                 ),
