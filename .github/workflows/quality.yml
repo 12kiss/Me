@@ -33,4 +33,4 @@ jobs:
       - name: Vérifier l’adresse du site
         continue-on-error: true
         run: |
-          for u in https://colombeapp.com/downloads/manifest.json http://colombeapp.com/downloads/manifest.json https://www.colombeapp.com/ https://12kiss.github.io/Me/app/; do echo "SITE $u $(curl -sS -m 20 -o /tmp/r -w '%{http_code} %{redirect_url} %{ssl_verify_result}' $u 2>&1)"; done; head -c 700 /tmp/r || true
+          for u in https://colombeapp.com/downloads/manifest.json http://colombeapp.com/downloads/manifest.json http://colombeapp.com/app/version.json https://12kiss.github.io/Me/app/; do echo "SITE $u $(curl -sS -m 20 -o /tmp/r -w '%{http_code} %{redirect_url} %{ssl_verify_result}' $u 2>&1)"; done; curl -sSL -m 20 http://colombeapp.com/downloads/manifest.json | tr -d "\n" | head -c 900; echo; curl -sSL -m 20 http://colombeapp.com/app/version.json; curl -sS -o /dev/null -w " APK %{http_code} %{size_download}\n" http://colombeapp.com/downloads/android/COLOMBE.apk
