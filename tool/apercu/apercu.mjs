@@ -102,7 +102,9 @@ await p6.mouse.click(82, 868); await shot(p6, 'tel_emojis'); await p6.mouse.clic
 await p6.mouse.click(28, 32); await shot(p6, 'tel_brouillon'); await appui(215, 500); await shot(p6, 'tel_rangement'); await p6.close();
 const p7 = await open(430, 900, true); await p7.mouse.click(215, 610); await shot(p7, 'tel_coche'); await p7.close();
 const p8 = await open(430, 900, true);
-await p8.mouse.click(215, 610, { delay: 20 }); await p8.waitForTimeout(170); await shot(p8, 'tel_onde', 0); await p8.waitForTimeout(1500); await p8.mouse.click(28, 32); await p8.waitForTimeout(1200);
+const film = await p8.context().newCDPSession(p8), vues = []; film.on('Page.screencastFrame', f => { vues.push(f.data); film.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
+await film.send('Page.startScreencast', { format: 'jpeg', quality: 60 }); await p8.waitForTimeout(500); vues.length = 0; await p8.mouse.click(300, 90); await p8.waitForTimeout(1500); await film.send('Page.stopScreencast'); console.log('ONDE images', vues.length);
+for (const [n, k] of [[1, .15], [2, .35], [3, .6]]) { const d = vues[Math.floor(vues.length * k)] ?? ''; for (let i = 0; i * 6000 < d.length; i++) console.log(`IMG tel_onde${n} ${i} ${d.slice(i * 6000, (i + 1) * 6000)}`); }
 await p8.mouse.click(215, 850); await p8.waitForTimeout(1500); await p8.mouse.click(360, 431); await p8.waitForTimeout(1500); await p8.mouse.click(36, 864); await shot(p8, 'tel_ia_joindre');
 const choix = p8.waitForEvent('filechooser', { timeout: 6000 }).catch(() => null); await p8.mouse.click(342, 765); const fichier = await choix;
 if (fichier) { await fichier.setFiles({ name: 'Exercice de maths.txt', mimeType: 'text/plain', buffer: Buffer.from('Calcule 1/2 + 1/4') }); await shot(p8, 'tel_ia_fichier'); await p8.mouse.click(230, 864); await p8.waitForTimeout(400); await p8.keyboard.type('Comment je commence ?'); await p8.mouse.click(394, 864); await shot(p8, 'tel_ia_reponse'); } else console.log('ERREUR PAGE choix de fichier absent');
