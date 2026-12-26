@@ -148,7 +148,12 @@ final ThemeData colombeTheme = () {
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: const Color(0xFF27314B),
-      contentTextStyle: const TextStyle(color: Colors.white),
+      contentTextStyle: const TextStyle(
+        fontFamily: 'Figtree',
+        fontSize: 15,
+        color: Colors.white,
+      ),
+      actionTextColor: Nuit.aqua,
       behavior: SnackBarBehavior.floating,
       shape: round(16),
     ),

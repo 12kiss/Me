@@ -729,7 +729,7 @@ class _HomePageState extends State<HomePage> {
       minVerticalPadding: 10,
       leading: ColombeAvatar(
         name: name,
-        radius: 27,
+        radius: 28,
         photoUrl: person['avatar_url']?.toString(),
         design: person['avatar_design'] as int?,
       ),
@@ -970,9 +970,7 @@ class _HomePageState extends State<HomePage> {
     final sender = chat.lastSender;
     final author = draft.isNotEmpty || (chat.lastBody ?? '').trim().isEmpty
         ? ''
-        : sender == _myId
-        ? (isGroup ? 'Vous : ' : '')
-        : isGroup && _profiles[sender] != null
+        : isGroup && sender != _myId && _profiles[sender] != null
         ? '${_profiles[sender]!.split(' ').first} : '
         : '';
     final selected = _splitView && _selectedChat?.id == chat.id;
@@ -1533,10 +1531,18 @@ class _HomePageState extends State<HomePage> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 160),
                       children: [
+                        // Toujours deux places avant la recherche : sinon le
+                        // champ perd le clavier dès la première lettre.
                         if (!groups && _greetingOpen && _loadError == null)
-                          _greetingCard(),
-                        if (!groups && query.isEmpty) _storyStrip(),
+                          _greetingCard()
+                        else
+                          const SizedBox.shrink(),
+                        if (!groups && query.isEmpty)
+                          _storyStrip()
+                        else
+                          const SizedBox.shrink(),
                         Padding(
+                          key: const ValueKey('recherche'),
                           padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
                           child: TextField(
                             controller: _searchField,
