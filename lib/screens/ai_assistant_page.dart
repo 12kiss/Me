@@ -50,6 +50,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
     WidgetsBinding.instance.addObserver(this);
     _prompt.addListener(_typed);
     unawaited(_wakeIfWanted());
+    unawaited(ColombeAiService.warm());
   }
 
   void _typed() {

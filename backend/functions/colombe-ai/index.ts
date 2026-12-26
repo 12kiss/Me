@@ -7,6 +7,8 @@ const headers = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  // Le navigateur ne redemande pas la permission à chaque question.
+  "Access-Control-Max-Age": "7200",
 };
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers });
@@ -57,13 +59,21 @@ async function dailyLimit(admin: any, user: string): Promise<number> {
   return error || typeof data !== "number" ? DAILY_LIMIT : data;
 }
 
+// Lu dans le jeton, déjà contrôlé par Supabase, pour compter pendant que le compte est vérifié.
+function claimedUser(token: string): string {
+  try {
+    return String(JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub ?? "");
+  } catch {
+    return "";
+  }
+}
+
 /// Ouvre une conversation vocale. La clé reste ici : l'appareil ne reçoit que la réponse de connexion.
 // deno-lint-ignore no-explicit-any
-async function openVoice(admin: any, key: string, user: string, sdp: string, wanted: unknown): Promise<Response> {
+async function openVoice(admin: any, key: string, user: string, sdp: string, wanted: unknown, used: number | null, limit: number): Promise<Response> {
   if (!sdp.startsWith("v=0") || sdp.length > 60000) return json(400, { error: "voice_invalid" });
-  const used = await usedToday(admin, user);
   if (used === null) return json(503, { error: "quota_check_unavailable" });
-  if (used + VOICE_COST > await dailyLimit(admin, user)) return json(429, { error: "daily_limit_reached" });
+  if (used + VOICE_COST > limit) return json(429, { error: "daily_limit_reached" });
   const { error } = await admin.from("colombe_ai_usage")
     .insert(Array.from({ length: VOICE_COST }, () => ({ user_id: user, input_chars: 1 })));
   if (error) return json(503, { error: "quota_record_unavailable" });
@@ -88,6 +98,8 @@ async function openVoice(admin: any, key: string, user: string, sdp: string, wan
   };
   let answer = await open({
     ...base,
+    // Réfléchir le moins possible : à l'oral, la vitesse compte plus.
+    reasoning: { effort: "minimal" },
     max_output_tokens: 1200,
     tools: VOICE_TOOLS,
     tool_choice: "auto",
@@ -212,23 +224,27 @@ Deno.serve(async (request: Request) => {
     return json(503, { error: "assistant_not_configured" });
   }
 
-  const authClient = createClient(supabaseUrl, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: authData, error: authError } = await authClient.auth.getUser(token);
-  if (authError || !authData.user) return json(401, { error: "invalid_session" });
-
-  let body: { prompt?: unknown; history?: unknown; file?: unknown; sdp?: unknown; voice?: unknown; audio?: unknown; stream?: unknown };
+  let body: { prompt?: unknown; history?: unknown; file?: unknown; sdp?: unknown; voice?: unknown; audio?: unknown; stream?: unknown; ping?: unknown };
   try {
     body = await request.json();
   } catch {
     return json(400, { error: "invalid_json" });
   }
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  // La page de l'assistant s'ouvre : le serveur se réveille avant la première question.
+  if (body.ping === true) return json(200, { ready: true });
+
+  const options = { auth: { persistSession: false, autoRefreshToken: false } };
+  const admin = createClient(supabaseUrl, serviceKey, options);
+  const claimed = claimedUser(token);
+  const [{ data: authData, error: authError }, used, limit] = await Promise.all([
+    createClient(supabaseUrl, anonKey, options).auth.getUser(token),
+    usedToday(admin, claimed),
+    dailyLimit(admin, claimed),
+  ]);
+  if (authError || !authData.user || authData.user.id !== claimed) return json(401, { error: "invalid_session" });
+
   if (typeof body.sdp === "string") {
-    return await openVoice(admin, openAiKey, authData.user.id, body.sdp, body.voice);
+    return await openVoice(admin, openAiKey, authData.user.id, body.sdp, body.voice, used, limit);
   }
   let prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   const spoken = body.audio != null;
@@ -248,9 +264,8 @@ Deno.serve(async (request: Request) => {
       typeof turn.text === "string" && turn.text.trim().length > 0)
     .map((turn) => ({ role: turn.role, content: turn.text.slice(0, 1500) }));
 
-  const used = await usedToday(admin, authData.user.id);
   if (used === null) return json(503, { error: "quota_check_unavailable" });
-  if (used >= await dailyLimit(admin, authData.user.id)) return json(429, { error: "daily_limit_reached" });
+  if (used >= limit) return json(429, { error: "daily_limit_reached" });
 
   const { error: usageError } = await admin.from("colombe_ai_usage").insert({
     user_id: authData.user.id,
@@ -277,7 +292,7 @@ Deno.serve(async (request: Request) => {
       body: JSON.stringify({ model, instructions: INSTRUCTIONS, input, store: false, stream: body.stream === true, ...extra }),
     });
   // gpt-4o-mini s'arrête le 14 janvier 2027 : il ne sert plus que de secours.
-  let response = await ask(Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna", { max_output_tokens: 2500, reasoning: { effort: "low" } });
+  let response = await ask(Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna", { max_output_tokens: 2500, reasoning: { effort: attachment.length ? "low" : "none" } });
   if (response.status === 400 || response.status === 403 || response.status === 404) {
     await logFailure("colombe-ai", response);
     response = await ask("gpt-4o-mini", { max_output_tokens: 900 });

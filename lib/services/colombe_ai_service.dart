@@ -43,6 +43,15 @@ class AiFile {
 typedef AiPiece = ({String? question, String text});
 
 class ColombeAiService {
+  /// Réveille le serveur dès que la page s'ouvre : la première réponse arrive plus vite.
+  static Future<void> warm() async {
+    try {
+      await supabase.functions.invoke('colombe-ai', body: {'ping': true});
+    } catch (_) {
+      // Sans réseau, la question le dira.
+    }
+  }
+
   /// La réponse arrive mot après mot. Arrêter l'écoute arrête aussi l'assistant.
   /// [history] : les derniers échanges, pour que l'assistant suive la leçon.
   static Stream<AiPiece> ask(

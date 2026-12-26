@@ -176,3 +176,7 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Le numéro de version reste 0.1.0 tant que David n'en demande pas un autre. Les numéros 0.2 à 0.4 plus haut étaient de simples mises à jour.
 - Une mise à jour augmente seulement le compteur, visible en bas de Profil.
+
+## Mise à jour 34
+
+- L'assistant répond plus vite, à l'écrit et à l'oral.
