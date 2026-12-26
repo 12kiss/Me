@@ -107,7 +107,12 @@ final ThemeData colombeTheme = () {
       backgroundColor: const Color(0x1FFFFFFF),
       selectedColor: Nuit.aqua,
       showCheckmark: false,
-      labelStyle: const TextStyle(color: Colors.white),
+      labelStyle: TextStyle(
+        color: WidgetStateColor.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? Nuit.ink : Colors.white,
+        ),
+      ),
       side: const BorderSide(color: Color(0x33FFFFFF)),
       shape: round(20),
     ),
