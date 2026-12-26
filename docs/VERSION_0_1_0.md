@@ -121,3 +121,13 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Cours, devoirs et tableau : relus à chaque ouverture.
 - Web : la nouvelle version est chargée dès l'ouverture.
 - Messages, Statuts, École et Profil suivent les quatre écrans de référence de David. Page Outils remise.
+
+## Version 0.3.3 : messages complets, assistant qui parle, école redessinée
+
+- Messages : envoi immédiat, glisser pour répondre, transfert, brouillons, épingles, suppression pour soi, sondages, message reçu, texte d'avant modification, transcription des vocaux.
+- Assistant : photos, PDF et textes ; conversation à voix haute avec trois voix. Cinq minutes au plus, compte pour cinq questions sur trente par jour.
+- L'assistant utilise un modèle récent, car l'ancien s'arrête le 14 janvier 2027.
+- École, sécurité, console et tableau de bord redessinés. Ondulation d'eau au toucher.
+- Vingt langues pour les menus principaux. Le reste est encore en français. Traductions à faire relire.
+- Android et Windows proposent la nouvelle version à l'ouverture.
+- À régler : adresse sécurisée de colombeapp.com, clé de signature Android fixe.

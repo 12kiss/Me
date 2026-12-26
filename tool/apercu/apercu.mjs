@@ -129,7 +129,7 @@ vide.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
 await vide.route(/supabase\.co/, answer); await vide.routeWebSocket(/supabase\.co/, () => {});
 await vide.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
 await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(9000);
-await vide.mouse.click(300, 1450); await shot(vide, 'haut_ecole'); await vide.mouse.click(215, 560); await shot(vide, 'haut_pays');
+await vide.mouse.click(300, 1450); await shot(vide, 'haut_ecole'); await vide.mouse.click(215, 380); await shot(vide, 'haut_pays'); await vide.mouse.click(215, 560); await shot(vide, 'haut_ecoles');
 await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(8000); await vide.mouse.click(230, 217); await shot(vide, 'haut_tableau'); await vide.close();
 tables.school_memberships = garde.m; delete rpc.colombe_platform_status;
 const ar = await vocal.newPage({ viewport: { width: 430, height: 900 } });
