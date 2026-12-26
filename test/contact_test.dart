@@ -25,6 +25,7 @@ void main() {
             return 'sent';
           },
           myUsername: () async => 'lea48213',
+          listing: () async => const Listing(byName: true),
           near: (_) async => [
             {'id': 'g', 'display_name': 'Grâce', 'city': 'Bunia'},
           ],

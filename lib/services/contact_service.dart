@@ -37,6 +37,7 @@ class Listing {
   const Listing({
     this.decided = false,
     this.visible = false,
+    this.byName = false,
     this.pupil = false,
     this.city,
     this.country,
@@ -44,10 +45,14 @@ class Listing {
   factory Listing.fromMap(Map<String, dynamic> row) => Listing(
     decided: row['decided'] == true,
     visible: row['visible'] == true,
+    byName: row['by_name'] == true,
     pupil: row['pupil'] == true,
     city: row['city']?.toString(),
     country: row['country']?.toString(),
   );
+
+  /// On peut me trouver, et je peux chercher, avec un simple nom.
+  final bool byName;
   final bool decided, visible, pupil;
   final String? city, country;
 }
@@ -55,7 +60,7 @@ class Listing {
 enum RequestAnswer { accept, decline, report }
 
 class ContactService {
-  /// Mes contacts et mon école par nom ; une autre personne par son nom d'utilisateur exact.
+  /// Mes contacts, mon école, et tous ceux qui acceptent d'être trouvés par leur nom.
   static Future<List<Map<String, dynamic>>> find(String query) async => [
     for (final row in await supabase.rpc(
       'colombe_find_people',
@@ -82,6 +87,10 @@ class ContactService {
       'p_adult': adult,
     },
   );
+
+  /// Être trouvé par son nom, sans montrer sa ville.
+  static Future<void> setFindable({required bool adult}) =>
+      supabase.rpc('colombe_set_findable', params: {'p_adult': adult});
 
   /// « Vous connaissez peut-être » : même classe, école, groupe, ou amis en commun.
   static Future<List<Map<String, dynamic>>> suggestions() async => [

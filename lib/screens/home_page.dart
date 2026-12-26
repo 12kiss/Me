@@ -101,6 +101,8 @@ class _HomePageState extends State<HomePage> {
   bool _askPhone = false;
   List<Map<String, dynamic>> _suggestions = const [];
   List<Map<String, dynamic>> _people = const [];
+  List<Map<String, dynamic>> _found = const [];
+  Timer? _searchDelay;
   final _searchField = TextEditingController();
   _ChatSummary? _selectedChat;
   final Set<String> _favorites = {};
@@ -134,6 +136,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _searchField.dispose();
+    _searchDelay?.cancel();
     _refreshTimer?.cancel();
     _prefs.removeListener(_prefsChanged);
     if (_messagesChannel != null) {
@@ -712,7 +715,7 @@ class _HomePageState extends State<HomePage> {
       });
       if (!first || listing.decided || listing.pupil) return;
       final prefs = await SharedPreferences.getInstance();
-      final key = 'colombe_people_asked_$_myId';
+      final key = 'colombe_name_search_asked_$_myId';
       if (prefs.getBool(key) == true || !mounted) return;
       await prefs.setBool(key, true);
       await _chooseListing();
@@ -725,6 +728,32 @@ class _HomePageState extends State<HomePage> {
     final listing = _listing;
     if (listing == null || !mounted) return;
     if (await showListingSheet(context, listing)) await _loadPeople();
+  }
+
+  /// La recherche montre aussi les personnes, pas seulement les discussions.
+  void _searchChanged(String value) {
+    setState(() {
+      _search = value;
+      _found = const [];
+    });
+    _searchDelay?.cancel();
+    final query = value.trim();
+    if (query.length < 3 || widget.section == HomeSection.groups) return;
+    _searchDelay = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final people = await ContactService.find(query);
+        if (mounted && _search.trim() == query) {
+          setState(
+            () => _found = [
+              for (final person in people)
+                if (relationOf(person) != Relation.contact) person,
+            ],
+          );
+        }
+      } catch (_) {
+        // Les discussions trouvées restent affichées.
+      }
+    });
   }
 
   Widget _personTile(Map<String, dynamic> person) {
@@ -747,7 +776,10 @@ class _HomePageState extends State<HomePage> {
         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
       ),
       subtitle: Text(
-        '${person['city']}',
+        person['city']?.toString() ??
+            (person['username'] == null
+                ? 'Sur COLOMBE'
+                : '@${person['username']}'),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(color: Nuit.soft, fontSize: 15),
@@ -892,7 +924,9 @@ class _HomePageState extends State<HomePage> {
             icon: Icons.location_city_rounded,
             color: Nuit.orange,
             title: 'Trouver des gens de votre ville',
-            subtitle: 'Choisissez votre ville pour voir et être vu',
+            subtitle: listing.byName
+                ? 'On vous trouve déjà par votre nom'
+                : 'Par leur nom, ou près de vous',
             onTap: _chooseListing,
           ),
         ),
@@ -1694,8 +1728,7 @@ class _HomePageState extends State<HomePage> {
                           padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
                           child: TextField(
                             controller: _searchField,
-                            onChanged: (value) =>
-                                setState(() => _search = value),
+                            onChanged: _searchChanged,
                             decoration: InputDecoration(
                               hintText: groups
                                   ? translate(context, 'Rechercher')
@@ -1876,7 +1909,9 @@ class _HomePageState extends State<HomePage> {
                               onTap: _createPrivateChat,
                             ),
                           ),
-                        if (chats.isEmpty && _loadError == null)
+                        if (chats.isEmpty &&
+                            _found.isEmpty &&
+                            _loadError == null)
                           Padding(
                             padding: const EdgeInsets.all(32),
                             child: Column(
@@ -1900,6 +1935,34 @@ class _HomePageState extends State<HomePage> {
                           ),
                         for (final chat in chats)
                           _buildChatTile(chat, isGroup: chat.kind == 'group'),
+                        if (!groups && query.isNotEmpty) ...[
+                          if (_listing case final listing?
+                              when !listing.byName && !listing.pupil)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              child: GlowRow(
+                                icon: Icons.person_search_rounded,
+                                color: Nuit.bleu,
+                                title: 'Chercher des personnes par leur nom',
+                                subtitle: 'Activer la recherche',
+                                onTap: _chooseListing,
+                              ),
+                            ),
+                          if (_found.isNotEmpty)
+                            const Padding(
+                              padding: EdgeInsets.fromLTRB(16, 16, 16, 2),
+                              child: Text(
+                                'Personnes',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          for (final person in _found) _personTile(person),
+                        ],
                         if (!groups &&
                             query.isEmpty &&
                             (_filter == 0 || _filter == 4)) ...[

@@ -221,3 +221,7 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Retrouver d'un coup ses contacts avec le répertoire (application Android, Chrome sur Android), après accord.
 - « Vous connaissez peut-être » : classe, école, groupes, amis en commun.
+
+## Mise à jour 43 : recherche par nom
+
+- Chercher une personne par son nom ou prénom, depuis la barre de recherche. Réservé aux 18 ans et plus qui l'acceptent, dans les deux sens.

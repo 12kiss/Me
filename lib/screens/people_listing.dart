@@ -38,7 +38,9 @@ class ListingSheet extends StatefulWidget {
     required this.current,
     this.save = ContactService.setListing,
     this.countries = _loadCountries,
+    this.saveName = ContactService.setFindable,
   });
+  final Future<void> Function({required bool adult}) saveName;
   final Listing current;
   final Future<void> Function({
     required bool visible,
@@ -56,7 +58,7 @@ class ListingSheet extends StatefulWidget {
 class _ListingSheetState extends State<ListingSheet> {
   late final _city = TextEditingController(text: widget.current.city);
   late String _country = widget.current.country ?? 'CD';
-  late bool _adult = widget.current.visible;
+  late bool _adult = widget.current.visible || widget.current.byName;
   List<Map<String, dynamic>> _countries = const [];
   bool _busy = false;
   String? _error;
@@ -79,6 +81,26 @@ class _ListingSheetState extends State<ListingSheet> {
       if (mounted) setState(() => _countries = found);
     } catch (_) {
       // Le pays reste celui de départ.
+    }
+  }
+
+  Future<void> _nameOnly() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.saveName(adult: _adult);
+      if (!mounted) return;
+      showMsg(context, 'On peut vous trouver par votre nom.');
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = ContactService.friendlyError(error);
+        });
+      }
     }
   }
 
@@ -130,12 +152,12 @@ class _ListingSheetState extends State<ListingSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Text(
-            'Trouver des gens de votre ville',
+            'Trouver et être trouvé',
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           const Text(
-            'Les autres inscrits verront votre nom, votre photo et votre ville. Jamais votre e-mail, votre numéro ni votre position.',
+            'Les autres inscrits pourront vous chercher par votre nom et voir votre photo. Avec votre ville, vous apparaissez aussi dans la liste des gens près de vous. Votre e-mail et votre numéro restent cachés.',
             style: TextStyle(color: Nuit.soft),
           ),
           const SizedBox(height: 16),
@@ -214,12 +236,22 @@ class _ListingSheetState extends State<ListingSheet> {
               ),
             ),
           ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: _busy || !_adult ? null : _nameOnly,
+              child: const Text('Seulement par mon nom, sans ville'),
+            ),
+          ),
           SizedBox(
             width: double.infinity,
             child: TextButton(
               onPressed: _busy ? null : () => _save(false),
               child: Text(
-                widget.current.visible ? 'Ne plus apparaître' : 'Non merci',
+                widget.current.visible || widget.current.byName
+                    ? 'Ne plus être trouvé'
+                    : 'Non merci',
               ),
             ),
           ),
