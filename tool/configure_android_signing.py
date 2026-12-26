@@ -37,10 +37,9 @@ def main() -> None:
     keystore = app_dir / "colombe-upload-keystore.jks"
     problem = write_keystore(keystore, values)
     if problem:
-        # La publication continue avec la signature habituelle ; aucune valeur n'est montrée.
+        # Une application signée autrement ne pourrait plus se mettre à jour : on s'arrête.
         keystore.unlink(missing_ok=True)
-        print("::warning::Android signing secrets are present but unusable: " + problem)
-        return
+        raise SystemExit("Android signing secrets are present but unusable: " + problem)
 
     properties = Path("android/key.properties")
     properties.write_text(
