@@ -1122,6 +1122,17 @@ class _HomePageState extends State<HomePage> {
                             trailing: const Icon(Icons.chevron_right_rounded),
                             onTap: _openRequests,
                           ),
+                        if ((groups || _filter == 3) && query.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: GlowRow(
+                              icon: Icons.group_add_rounded,
+                              color: Nuit.cyan,
+                              title: 'Nouveau groupe',
+                              subtitle: 'Choisis des personnes, puis un nom',
+                              onTap: _createGroup,
+                            ),
+                          ),
                         if (chats.isEmpty && _loadError == null)
                           Padding(
                             padding: const EdgeInsets.all(32),
@@ -1137,7 +1148,7 @@ class _HomePageState extends State<HomePage> {
                                   query.isNotEmpty || _filter != 0
                                       ? 'Aucune discussion ne correspond.'
                                       : groups
-                                      ? 'Créez un groupe avec le bouton en bas à droite.'
+                                      ? 'Aucun groupe pour le moment.'
                                       : 'Démarrez une discussion avec le bouton en bas à droite.',
                                   textAlign: TextAlign.center,
                                 ),

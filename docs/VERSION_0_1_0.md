@@ -142,3 +142,7 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Le numéro de version se lit en bas de la page Profil, aussi sur le web.
 - Espaces par niveau : Maternelle, Primaire, Secondaire, Université et Outils de cours. Ce qui n'est pas ouvert porte « Bientôt ».
 - Tableau blanc personnel, reçus des frais payés, groupes de classe dans « Groupes ».
+
+## Version 0.3.6 : créer un groupe
+
+- Bouton « Nouveau groupe » bien visible en haut de « Groupes » et du filtre « Groupes » de Messages.
