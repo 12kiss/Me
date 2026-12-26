@@ -246,7 +246,7 @@ class MessageContent extends StatelessWidget {
               if (failed)
                 const Text(
                   ' Toucher pour réessayer',
-                  style: const TextStyle(fontSize: 12, color: ink),
+                  style: TextStyle(fontSize: 12, color: ink),
                 ),
               if (pending && onDiscard != null)
                 IconButton(
