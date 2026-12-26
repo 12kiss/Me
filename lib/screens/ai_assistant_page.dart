@@ -15,7 +15,10 @@ import '../widgets/nuit.dart';
 import 'ai_voice_page.dart';
 
 class AiAssistantPage extends StatefulWidget {
-  const AiAssistantPage({super.key});
+  const AiAssistantPage({super.key, this.question});
+
+  /// Une question déjà écrite, posée dès l'ouverture.
+  final String? question;
 
   @override
   State<AiAssistantPage> createState() => _AiAssistantPageState();
@@ -51,6 +54,12 @@ class _AiAssistantPageState extends State<AiAssistantPage>
     _prompt.addListener(_typed);
     unawaited(_wakeIfWanted());
     unawaited(ColombeAiService.warm());
+    final question = widget.question?.trim() ?? '';
+    if (question.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ask(question);
+      });
+    }
   }
 
   void _typed() {

@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -77,6 +77,9 @@ class StatusThread {
   final List<StatusItem> items;
   StatusItem get last => items.last;
   bool get mine => last.mine;
+
+  /// Un trait par statut autour de la photo.
+  List<bool> get ring => [for (final item in items) !mine && !item.seen];
   bool get allSeen => items.every((item) => item.seen);
 
   /// On reprend au premier statut pas encore vu.
@@ -132,12 +135,17 @@ String? videoType(Uint8List bytes) {
 abstract final class StatusService {
   static const _bucket = 'colombe-statuts';
 
+  /// Vrai s'il reste un statut à regarder.
+  static final fresh = ValueNotifier(false);
+
   static Future<List<StatusThread>> load() async {
     final rows = await supabase.rpc('colombe_status_feed') as List;
-    return groupStatuses([
+    final threads = groupStatuses([
       for (final row in rows)
         StatusItem.fromRow(Map<String, dynamic>.from(row as Map)),
     ]);
+    fresh.value = threads.any((thread) => !thread.mine && !thread.allSeen);
+    return threads;
   }
 
   static Future<void> publish({

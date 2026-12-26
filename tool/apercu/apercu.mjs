@@ -22,6 +22,7 @@ const messages = [
 ];
 const feed = [[41, uid(11), 'Amina', 'text', 'Sortie au jardin botanique 🌿', 30], [42, uid(12), 'Samuel', 'music', 'Ma chanson du matin', 80], [43, me, 'David Exemple', 'text', 'Bonne chance pour l’interro !', 20]]
   .map(([n, user_id, name, kind, body, m]) => ({ id: uid(n), user_id, mine: user_id === me, name, kind, body, path: kind === 'text' ? null : 'x/y.mp3', created_at: ago(m), expires_at: ago(m - 1440), seen: user_id === me, views: 2, avatar_url: null, avatar_design: null, duration_ms: 3000, reaction: null }));
+feed.push({ ...feed[0], id: uid(44), body: 'Mon dessin', seen: true, created_at: ago(300) }, { ...feed[0], id: uid(45), body: 'Bonne journée', created_at: ago(20) });
 const school = uid(51);
 const tables = {
   profiles: people, messages, schools: [{ id: school, name: 'Institut Exemple', country_code: 'CD', city: 'Goma', levels: ['primary', 'secondary'] }], countries: [{ code: 'CD', name: 'RD Congo' }, { code: 'RW', name: 'Rwanda' }, { code: 'FR', name: 'France' }, { code: 'KE', name: 'Kenya' }],
@@ -106,9 +107,11 @@ await p6.mouse.click(200, 868); await p6.waitForTimeout(500); await p6.keyboard.
 await appui(80, 720); await shot(p6, 'tel_menu'); await p6.mouse.click(215, 60); await p6.waitForTimeout(800);
 await p6.mouse.click(32, 864); await shot(p6, 'tel_emojis'); await p6.mouse.click(82, 668); await p6.waitForTimeout(800); await p6.keyboard.type('Je finis mon exer'); await p6.waitForTimeout(900);
 await p6.mouse.click(28, 32); await shot(p6, 'tel_brouillon'); await appui(215, 372); await shot(p6, 'tel_rangement'); await p6.close();
-const pp = await open(430, 900, true); await pp.mouse.click(358, 28); await shot(pp, 'tel_journee'); await pp.close();
+const pp = await open(430, 900, true); await pp.mouse.click(408, 28); await pp.waitForTimeout(900); await shot(pp, 'tel_menu_haut', 300); await pp.mouse.click(330, 40); await shot(pp, 'tel_journee'); await pp.close();
 const pq = await open(430, 900, true); await pq.mouse.click(386, 768); await shot(pq, 'tel_nouveau'); await pq.mouse.click(215, 780); await shot(pq, 'tel_prive'); await pq.close();
 rpc.colombe_my_listing = { decided: false, visible: false, pupil: false }; const pv0 = await open(430, 900, true); await shot(pv0, 'tel_ville'); await pv0.close(); rpc.colombe_my_listing = { decided: true, visible: true, pupil: false, city: 'Bunia', country: 'CD' };
+const pr = await open(430, 900, true); await pr.mouse.click(215, 188); await pr.waitForTimeout(600); await pr.keyboard.type('fractions'); await shot(pr, 'tel_recherche'); await pr.close();
+const pa = await open(430, 900, true); await pa.mouse.move(215, 449); await pa.mouse.down(); await pa.waitForTimeout(800); await pa.mouse.up(); await pa.waitForTimeout(900); await pa.mouse.click(215, 868); await shot(pa, 'tel_archive'); await pa.close();
 const p7 = await open(430, 900, true); await p7.mouse.click(215, 448); await shot(p7, 'tel_coche'); await p7.close();
 const p8 = await open(430, 900, true);
 const film = await p8.context().newCDPSession(p8), vues = []; film.on('Page.screencastFrame', f => { vues.push(f.data); film.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
@@ -138,7 +141,7 @@ await vide.route(/supabase\.co/, answer); await vide.routeWebSocket(/supabase\.c
 await vide.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(direction));
 await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(9000);
 await vide.mouse.click(300, 1450); await shot(vide, 'haut_ecole'); await vide.mouse.click(215, 380); await shot(vide, 'haut_pays'); await vide.mouse.click(215, 560); await shot(vide, 'haut_ecoles');
-await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(8000); await vide.mouse.click(358, 28); await vide.waitForTimeout(900); await vide.mouse.click(230, 217); await shot(vide, 'haut_tableau'); await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(8000); await vide.mouse.click(300, 1450); await vide.waitForTimeout(1500); await vide.mouse.click(317, 548); await shot(vide, 'haut_creer');
+await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(8000); await vide.mouse.click(408, 28); await vide.waitForTimeout(900); await vide.mouse.click(330, 40); await vide.waitForTimeout(900); await vide.mouse.click(230, 217); await shot(vide, 'haut_tableau'); await vide.goto(`http://localhost:8099${base}`); await vide.waitForTimeout(8000); await vide.mouse.click(300, 1450); await vide.waitForTimeout(1500); await vide.mouse.click(317, 548); await shot(vide, 'haut_creer');
 await vide.mouse.click(28, 28); await vide.waitForTimeout(1200); await vide.mouse.click(113, 697); await shot(vide, 'haut_tarif');
 await vide.mouse.click(28, 28); await vide.waitForTimeout(1200); await vide.mouse.click(317, 697); await shot(vide, 'haut_console'); await vide.close();
 tables.school_memberships = garde.m; delete rpc.colombe_platform_status;

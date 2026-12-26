@@ -16,6 +16,7 @@ import 'school_workspace_page.dart';
 import 'status_page.dart';
 import '../services/notice_service.dart';
 import '../services/ring_service.dart';
+import '../services/status_service.dart';
 import '../widgets/colombe_brand.dart';
 import '../widgets/constellation.dart';
 import '../widgets/nuit.dart';
@@ -487,6 +488,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                 selected: section,
                 onSelected: _selectSection,
                 onDove: _openConstellation,
+                dot: StatusService.fresh,
               ),
       );
     },

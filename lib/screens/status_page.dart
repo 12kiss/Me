@@ -389,7 +389,7 @@ class StatusRow extends StatelessWidget {
             photoUrl: last.avatarUrl,
             design: last.avatarDesign,
             radius: 28,
-            story: !thread.allSeen || thread.mine,
+            story: thread.ring,
           ),
           title: Text(
             thread.mine ? 'Mon statut' : last.name,

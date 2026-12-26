@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../services/language_service.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +47,11 @@ abstract final class Nuit {
     end: Alignment.bottomRight,
     colors: [Color(0xFF2B6BE6), Color(0xFF6C4DE6)],
   );
+  static const anneau = LinearGradient(
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+    colors: [aqua, Color(0xFF5B8CFF), Color(0xFFA06BFF)],
+  );
   static const carte = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -86,8 +93,8 @@ class _SkyPainter extends CustomPainter {
       );
     }
 
-    glow(.9, -.05, .8, const Color(0x3D5B4BE0));
-    glow(.05, -.05, .7, const Color(0x290E8FB0));
+    glow(.9, -.05, .8, const Color(0x1F5B4BE0));
+    glow(.05, -.05, .7, const Color(0x140E8FB0));
   }
 
   @override
@@ -558,7 +565,11 @@ class NuitDock extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     required this.onDove,
+    this.dot,
   });
+
+  /// Un point sur la deuxième place : il y a de nouveaux statuts.
+  final ValueListenable<bool>? dot;
   final List<NuitDestination> items;
   final int selected;
   final ValueChanged<int> onSelected;
@@ -602,6 +613,7 @@ class NuitDock extends StatelessWidget {
                 ),
               Expanded(
                 child: _DockItem(
+                  dot: i == 1 ? dot : null,
                   item: items[i],
                   selected: selected == i,
                   onTap: () => onSelected(i),
@@ -615,13 +627,17 @@ class NuitDock extends StatelessWidget {
   );
 }
 
+final _noDot = ValueNotifier(false);
+
 class _DockItem extends StatelessWidget {
   const _DockItem({
+    this.dot,
     required this.item,
     required this.selected,
     required this.onTap,
   });
   final NuitDestination item;
+  final ValueListenable<bool>? dot;
   final bool selected;
   final VoidCallback onTap;
 
@@ -648,10 +664,28 @@ class _DockItem extends StatelessWidget {
                     ? const Color(0x335C8DFF)
                     : const Color(0x005C8DFF),
               ),
-              child: Icon(
-                item.icon,
-                size: 24,
-                color: selected ? Colors.white : Nuit.soft,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: dot ?? _noDot,
+                builder: (_, fresh, icon) => Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    icon!,
+                    if (fresh)
+                      const Positioned(
+                        top: 2,
+                        right: 13,
+                        child: CircleAvatar(
+                          radius: 5,
+                          backgroundColor: Nuit.aqua,
+                        ),
+                      ),
+                  ],
+                ),
+                child: Icon(
+                  item.icon,
+                  size: 24,
+                  color: selected ? Colors.white : Nuit.soft,
+                ),
               ),
             ),
             const SizedBox(height: 4),

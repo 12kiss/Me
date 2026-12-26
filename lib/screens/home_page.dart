@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/colombe_avatar.dart';
+import '../widgets/colombe_brand.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_groups.dart';
 import '../services/avatar_design_service.dart';
@@ -11,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/account_service.dart';
 import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
 import '../services/contact_service.dart';
@@ -19,9 +21,13 @@ import '../services/notice_service.dart';
 import '../services/read_status_service.dart';
 import '../services/status_service.dart';
 import '../utils/ui_helpers.dart';
+import 'account_page.dart';
+import 'ai_assistant_page.dart';
+import 'call_pages.dart';
 import 'chat_page.dart';
 import 'contact_pages.dart';
 import 'group_pages.dart';
+import 'my_code_page.dart';
 import 'notices_page.dart';
 import 'people_listing.dart';
 import 'private_chat.dart';
@@ -85,6 +91,8 @@ class _HomePageState extends State<HomePage> {
   bool _expanded = false;
   bool _greetingOpen = false;
   List<StatusThread> _stories = const [];
+  Map<String, DateTime> _readAt = const {};
+  Map<String, DateTime> _deliveredAt = const {};
   Listing? _listing;
   List<Map<String, dynamic>> _people = const [];
   final _searchField = TextEditingController();
@@ -139,7 +147,7 @@ class _HomePageState extends State<HomePage> {
     final favorite = _favorites.contains(chat.id);
     final pinned = _prefs.isPinned(chat.id);
     final marked = _prefs.isUnread(chat.id);
-    const red = Color(0xFFFF8A8A);
+    final archived = _prefs.isHidden(chat.id, chat.lastAt);
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -170,11 +178,15 @@ class _HomePageState extends State<HomePage> {
                 Icons.notifications_off_outlined,
                 'Couper ou remettre les notifications',
               ),
-              ('hide', Icons.delete_outline_rounded, 'Retirer de ma liste'),
+              (
+                'hide',
+                archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+                archived ? 'Désarchiver' : 'Archiver',
+              ),
             ])
               ListTile(
-                iconColor: id == 'hide' ? red : const Color(0xFF8EE9F7),
-                textColor: id == 'hide' ? red : Colors.white,
+                iconColor: Nuit.soft,
+                textColor: Nuit.text,
                 leading: Icon(icon),
                 title: Text(label),
                 onTap: () => Navigator.pop(context, id),
@@ -213,6 +225,8 @@ class _HomePageState extends State<HomePage> {
             );
           }
         }
+      case 'hide' when archived:
+        await _prefs.unhide(chat.id);
       case 'hide':
         await _prefs.hide(chat.id, chat.lastAt);
         if (!mounted) return;
@@ -222,7 +236,7 @@ class _HomePageState extends State<HomePage> {
           ..showSnackBar(
             SnackBar(
               content: const Text(
-                'Discussion retirée. Elle revient au prochain message.',
+                'Discussion archivée. Elle revient au prochain message.',
               ),
               duration: const Duration(seconds: 5),
               persist: false,
@@ -458,6 +472,7 @@ class _HomePageState extends State<HomePage> {
           _loading = false;
         });
         unawaited(ChatService.markDelivered());
+        unawaited(_loadTicks());
       }
     } catch (_) {
       if (mounted) {
@@ -532,6 +547,38 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// Jusqu'où l'autre personne a reçu et lu, pour les coches de la liste.
+  Future<void> _loadTicks() async {
+    final ids = [for (final chat in _directChats) chat.id];
+    if (ids.isEmpty) return;
+    Future<Map<String, DateTime>> latest(String table, String column) async => {
+      for (final row
+          in await supabase
+              .from(table)
+              .select('conversation_id, user_id, $column')
+              .inFilter('conversation_id', ids)
+              .neq('user_id', _myId))
+        if (row['user_id'] != _myId)
+          row['conversation_id'].toString(): ?DateTime.tryParse(
+            '${row[column]}',
+          ),
+    };
+    try {
+      final found = await Future.wait([
+        latest('conversation_reads', 'last_read_at'),
+        latest('conversation_deliveries', 'last_delivered_at'),
+      ]);
+      if (mounted) {
+        setState(() {
+          _readAt = found[0];
+          _deliveredAt = found[1];
+        });
+      }
+    } catch (_) {
+      // Sans ces dates, une seule coche s'affiche.
+    }
+  }
+
   Future<void> _loadStories() async {
     if (widget.section == HomeSection.groups) return;
     try {
@@ -560,7 +607,7 @@ class _HomePageState extends State<HomePage> {
     required VoidCallback onTap,
     bool bold = false,
   }) => SizedBox(
-    width: 76,
+    width: 80,
     child: InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: onTap,
@@ -574,9 +621,9 @@ class _HomePageState extends State<HomePage> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               color: bold ? Nuit.text : Nuit.soft,
-              fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
@@ -586,7 +633,7 @@ class _HomePageState extends State<HomePage> {
 
   /// Les statuts des contacts, en haut des discussions.
   Widget _storyStrip() => SizedBox(
-    height: 98,
+    height: 104,
     child: ListView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -599,10 +646,12 @@ class _HomePageState extends State<HomePage> {
             children: [
               ColombeAvatar(
                 name: _profiles[_myId] ?? 'Moi',
-                radius: 30,
+                radius: 32,
                 photoUrl: _profileAvatars[_myId],
                 design: _avatarDesigns[_myId],
-                story: _stories.any((thread) => thread.mine),
+                story:
+                    _stories.where((thread) => thread.mine).firstOrNull?.ring ??
+                    const [],
               ),
               Positioned(
                 right: -2,
@@ -631,10 +680,10 @@ class _HomePageState extends State<HomePage> {
             onTap: () => _openStory(thread),
             avatar: ColombeAvatar(
               name: thread.last.name,
-              radius: 30,
+              radius: 32,
               photoUrl: thread.last.avatarUrl,
               design: thread.last.avatarDesign,
-              story: !thread.allSeen,
+              story: thread.ring,
             ),
           ),
       ],
@@ -784,7 +833,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _openChat(_ChatSummary chat) async {
-    unawaited(_prefs.unhide(chat.id));
+    if (_filter != 5) unawaited(_prefs.unhide(chat.id));
     if (_splitView && mounted) {
       setState(() => _selectedChat = chat);
       return;
@@ -893,11 +942,36 @@ class _HomePageState extends State<HomePage> {
         : (isGroup ? 'Ouvrir le groupe' : 'Ouvrir la conversation');
 
     const presence = Color(0xFF2FD37F);
+    final story = _stories
+        .where((t) => !t.mine && t.last.userId == chat.profileId)
+        .firstOrNull;
+    final mineLast =
+        draft.isEmpty && chat.lastBody != null && chat.lastSender == _myId;
+    bool reached(Map<String, DateTime> until) {
+      final at = until[chat.id];
+      return at != null && chat.lastAt != null && !chat.lastAt!.isAfter(at);
+    }
+
+    final read = mineLast && reached(_readAt);
+    const kinds = {
+      '📷': Icons.photo_camera_rounded,
+      '🎤': Icons.mic_rounded,
+      '📊': Icons.poll_rounded,
+      '📎': Icons.description_rounded,
+    };
+    final kind = draft.isNotEmpty
+        ? null
+        : kinds.entries
+              .where((entry) => subtitleText.startsWith(entry.key))
+              .firstOrNull;
+    final preview = kind == null
+        ? subtitleText
+        : subtitleText.substring(kind.key.length).trim();
     final sender = chat.lastSender;
     final author = draft.isNotEmpty || (chat.lastBody ?? '').trim().isEmpty
         ? ''
         : sender == _myId
-        ? 'Vous : '
+        ? (isGroup ? 'Vous : ' : '')
         : isGroup && _profiles[sender] != null
         ? '${_profiles[sender]!.split(' ').first} : '
         : '';
@@ -914,12 +988,16 @@ class _HomePageState extends State<HomePage> {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  ColombeAvatar(
-                    name: chat.title,
-                    radius: 27,
-                    group: isGroup,
-                    photoUrl: chat.avatarUrl,
-                    design: _avatarDesigns[chat.profileId],
+                  GestureDetector(
+                    onTap: story == null ? null : () => _openStory(story),
+                    child: ColombeAvatar(
+                      name: chat.title,
+                      radius: 28,
+                      group: isGroup,
+                      photoUrl: chat.avatarUrl,
+                      design: _avatarDesigns[chat.profileId],
+                      story: story?.ring ?? const [],
+                    ),
                   ),
                   if (!isGroup && chat.presenceStatus == 'available')
                     Positioned(
@@ -940,11 +1018,8 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(width: 13),
               Expanded(
                 child: Container(
-                  constraints: const BoxConstraints(minHeight: 76),
+                  constraints: const BoxConstraints(minHeight: 74),
                   padding: const EdgeInsets.fromLTRB(0, 10, 16, 10),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: Nuit.line)),
-                  ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -976,6 +1051,18 @@ class _HomePageState extends State<HomePage> {
                       const SizedBox(height: 4),
                       Row(
                         children: [
+                          if (mineLast)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 5),
+                              child: Icon(
+                                read || reached(_deliveredAt)
+                                    ? Icons.done_all_rounded
+                                    : Icons.done_rounded,
+                                size: 18,
+                                color: read ? Nuit.aqua : Nuit.soft,
+                                semanticLabel: read ? 'Lu' : 'Envoyé',
+                              ),
+                            ),
                           Expanded(
                             child: Text.rich(
                               TextSpan(
@@ -987,10 +1074,23 @@ class _HomePageState extends State<HomePage> {
                                         color: Color(0xFFFF9BC2),
                                       ),
                                     ),
+                                  if (author.isNotEmpty) TextSpan(text: author),
+                                  if (kind != null)
+                                    WidgetSpan(
+                                      alignment: PlaceholderAlignment.middle,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 4,
+                                        ),
+                                        child: Icon(
+                                          kind.value,
+                                          size: 17,
+                                          color: Nuit.soft,
+                                        ),
+                                      ),
+                                    ),
                                   TextSpan(
-                                    text: draft.isNotEmpty
-                                        ? draft
-                                        : '$author$subtitleText',
+                                    text: draft.isNotEmpty ? draft : preview,
                                   ),
                                 ],
                               ),
@@ -1145,6 +1245,14 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _push(Widget page) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+    if (mounted) await _loadChats(silent: true);
+  }
+
   Future<void> _newDiscussion() async {
     final choice = await showModalBottomSheet<int>(
       context: context,
@@ -1194,6 +1302,11 @@ class _HomePageState extends State<HomePage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('colombe_favorites_$_myId', _favorites.toList());
   }
+
+  static final _pill = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(30),
+    borderSide: BorderSide.none,
+  );
 
   bool get _splitView =>
       widget.section != HomeSection.all &&
@@ -1286,7 +1399,8 @@ class _HomePageState extends State<HomePage> {
     final found = source
         .where(
           (chat) =>
-              (query.isNotEmpty || !_prefs.isHidden(chat.id, chat.lastAt)) &&
+              (query.isNotEmpty ||
+                  _prefs.isHidden(chat.id, chat.lastAt) == (_filter == 5)) &&
               (query.isEmpty ||
                   ('${chat.title} ${chat.lastBody ?? ''}')
                       .toLowerCase()
@@ -1296,6 +1410,7 @@ class _HomePageState extends State<HomePage> {
                     1 => _isUnread(chat),
                     2 => _favorites.contains(chat.id),
                     4 => chat.kind != 'group',
+                    5 => true,
                     _ => chat.kind == 'group',
                   }),
         )
@@ -1307,17 +1422,48 @@ class _HomePageState extends State<HomePage> {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: GlowTitle(groups ? 'Groupes' : 'Messages'),
+        title: groups
+            ? const GlowTitle('Groupes')
+            : const Row(
+                children: [
+                  ColombeDove(size: 34),
+                  SizedBox(width: 8),
+                  GlowTitle('COLOMBE', size: 26),
+                ],
+              ),
         actions: [
           if (!groups)
             IconButton(
-              tooltip: 'Ma journée',
-              isSelected: _greetingOpen,
-              icon: const Icon(Icons.today_outlined),
-              selectedIcon: const Icon(Icons.today_rounded),
-              onPressed: () => setState(() => _greetingOpen = !_greetingOpen),
+              tooltip: 'Appels et réunions',
+              icon: const Icon(Icons.call_outlined),
+              onPressed: () => _push(const CallLauncherPage()),
             ),
           const NoticeBell(),
+          if (!groups)
+            PopupMenuButton<VoidCallback>(
+              tooltip: 'Plus',
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                for (final (label, action) in <(String, VoidCallback)>[
+                  (
+                    'Ma journée',
+                    () => setState(() => _greetingOpen = !_greetingOpen),
+                  ),
+                  ('Nouveau groupe', _createGroup),
+                  ('Mon code', () => _push(const MyCodePage())),
+                  (
+                    'Appareils connectés',
+                    () => _push(const DevicesPage(api: SupabaseAccountApi())),
+                  ),
+                  (
+                    'Mon compte',
+                    () =>
+                        _push(AccountPage(displayName: _profiles[_myId] ?? '')),
+                  ),
+                ])
+                  PopupMenuItem(value: action, child: Text(label)),
+              ],
+            ),
           if (all)
             IconButton(
               tooltip: 'Profil utilisateur',
@@ -1335,12 +1481,42 @@ class _HomePageState extends State<HomePage> {
             ),
         ],
       ),
-      floatingActionButton: GradientAction(
-        icon: groups ? Icons.group_add_rounded : Icons.edit_rounded,
-        size: 58,
-        radius: 20,
-        tooltip: groups ? 'Nouveau groupe' : 'Nouvelle discussion',
-        onPressed: groups ? _createGroup : _newDiscussion,
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (!groups) ...[
+            Tooltip(
+              message: 'COLOMBE IA',
+              child: Material(
+                color: Nuit.raised,
+                elevation: 4,
+                borderRadius: BorderRadius.circular(15),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(15),
+                  onTap: () => _push(const AiAssistantPage()),
+                  child: SizedBox.square(
+                    dimension: 46,
+                    child: Center(
+                      child: ShaderMask(
+                        shaderCallback: Nuit.anneau.createShader,
+                        child: const ColombeDove(size: 30),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          GradientAction(
+            icon: groups ? Icons.group_add_rounded : Icons.add_comment_rounded,
+            size: 58,
+            radius: 19,
+            tooltip: groups ? 'Nouveau groupe' : 'Nouvelle discussion',
+            onPressed: groups ? _createGroup : _newDiscussion,
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -1355,23 +1531,51 @@ class _HomePageState extends State<HomePage> {
                     },
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.only(bottom: 104),
+                      padding: const EdgeInsets.only(bottom: 160),
                       children: [
                         if (!groups && _greetingOpen && _loadError == null)
                           _greetingCard(),
+                        if (!groups && query.isEmpty) _storyStrip(),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+                          padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
                           child: TextField(
                             controller: _searchField,
                             onChanged: (value) =>
                                 setState(() => _search = value),
                             decoration: InputDecoration(
-                              hintText: translate(context, 'Rechercher'),
+                              hintText: groups
+                                  ? translate(context, 'Rechercher')
+                                  : translate(
+                                      context,
+                                      'Demander à COLOMBE IA ou rechercher',
+                                    ),
                               prefixIcon: const Icon(Icons.search_rounded),
+                              border: _pill,
+                              enabledBorder: _pill,
                             ),
                           ),
                         ),
-                        if (!groups && query.isEmpty) _storyStrip(),
+                        if (!groups && query.isNotEmpty)
+                          ListTile(
+                            leading: const CircleAvatar(
+                              radius: 28,
+                              backgroundColor: Nuit.raised,
+                              child: ColombeDove(size: 32),
+                            ),
+                            title: const Text(
+                              'Demander à COLOMBE IA',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              _search.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: const Icon(Icons.north_east_rounded),
+                            onTap: () => _push(
+                              AiAssistantPage(question: _search.trim()),
+                            ),
+                          ),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.symmetric(
@@ -1398,9 +1602,19 @@ class _HomePageState extends State<HomePage> {
                                     ),
                                   ),
                                   selected: _filter == i,
+                                  backgroundColor: Colors.transparent,
+                                  selectedColor: const Color(0x3D4B7BFF),
+                                  side: BorderSide(
+                                    color: _filter == i
+                                        ? const Color(0x665C8DFF)
+                                        : const Color(0x24FFFFFF),
+                                  ),
                                   labelStyle: TextStyle(
                                     fontFamily: 'Figtree',
-                                    color: _filter == i ? Nuit.ink : Nuit.text,
+                                    fontSize: 14.5,
+                                    color: _filter == i
+                                        ? const Color(0xFFD6E3FF)
+                                        : Nuit.soft,
                                     fontWeight: FontWeight.w600,
                                   ),
                                   onSelected: (_) =>
@@ -1408,6 +1622,22 @@ class _HomePageState extends State<HomePage> {
                                 ),
                                 const SizedBox(width: 8),
                               ],
+                              if (!groups)
+                                IconButton(
+                                  tooltip: 'Nouveau groupe',
+                                  style: IconButton.styleFrom(
+                                    side: const BorderSide(
+                                      color: Color(0x24FFFFFF),
+                                    ),
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: _createGroup,
+                                  icon: const Icon(
+                                    Icons.add_rounded,
+                                    size: 20,
+                                    color: Nuit.soft,
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -1420,6 +1650,37 @@ class _HomePageState extends State<HomePage> {
                               onPressed: () => _loadChats(),
                               icon: const Icon(Icons.refresh),
                             ),
+                          ),
+                        if (query.isEmpty &&
+                            (_filter == 5 ||
+                                (_filter == 0 &&
+                                    source.any(
+                                      (c) => _prefs.isHidden(c.id, c.lastAt),
+                                    ))))
+                          ListTile(
+                            contentPadding: const EdgeInsets.only(
+                              left: 30,
+                              right: 16,
+                            ),
+                            horizontalTitleGap: 29,
+                            leading: Icon(
+                              _filter == 5
+                                  ? Icons.arrow_back_rounded
+                                  : Icons.archive_outlined,
+                              color: Nuit.soft,
+                            ),
+                            title: Text(
+                              _filter == 5
+                                  ? 'Retour aux discussions'
+                                  : 'Archivées',
+                              style: const TextStyle(
+                                color: Nuit.soft,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            onTap: () =>
+                                setState(() => _filter = _filter == 5 ? 0 : 5),
                           ),
                         if (_requestCount > 0)
                           ListTile(
@@ -1491,15 +1752,6 @@ class _HomePageState extends State<HomePage> {
                           ..._peopleSection(),
                         if (groups && query.isEmpty && _filter == 0)
                           const SchoolGroups(),
-                        if (chats.isNotEmpty)
-                          const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Text(
-                              'Maintenez une discussion pour modifier ses favoris.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ),
                       ],
                     ),
                   ),

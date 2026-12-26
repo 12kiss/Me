@@ -206,3 +206,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Police Figtree, la même que le site, avec de vraies graisses.
 - Fond calme, surfaces sobres, une seule couleur d'action. Statuts en haut des messages.
 - Conversation refaite : bulles, fond dessiné, barre d'écriture.
+
+## Mise à jour 40 : liste des discussions repensée
+
+- Statuts en haut avec un trait par statut, recherche qui interroge aussi COLOMBE IA, discussions archivées, coches de lecture dans la liste.
+- Nom et colombe en haut, accès direct aux appels et à l'assistant.

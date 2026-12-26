@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../utils/ui_helpers.dart';
@@ -188,8 +191,8 @@ class ColombeAvatar extends StatelessWidget {
   final double radius;
   final bool group;
 
-  /// Un anneau de couleur : cette personne a un statut à regarder.
-  final bool story;
+  /// Un trait par statut autour de la photo : vrai s'il n'est pas encore vu.
+  final List<bool> story;
   const ColombeAvatar({
     super.key,
     required this.name,
@@ -197,7 +200,7 @@ class ColombeAvatar extends StatelessWidget {
     this.design,
     this.radius = 24,
     this.group = false,
-    this.story = false,
+    this.story = const [],
   });
 
   @override
@@ -208,51 +211,38 @@ class ColombeAvatar extends StatelessWidget {
         : null;
     final photo =
         !group && style == null && (photoUrl?.startsWith('https://') ?? false);
-    final ring = radius >= 32 ? 3.0 : 2.0;
     final tint = Nuit.of(name);
-    return Container(
-      width: radius * 2,
-      height: radius * 2,
-      padding: EdgeInsets.all(story ? ring + .5 : 0),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: !story
-            ? null
-            : const SweepGradient(
-                colors: [
-                  Nuit.aqua,
-                  Color(0xFFA78BFA),
-                  Color(0xFFF472B6),
-                  Color(0xFFFBBF24),
-                  Nuit.aqua,
-                ],
-              ),
-      ),
+    return CustomPaint(
+      painter: story.isEmpty ? null : StoryRingPainter(story),
       child: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: story ? Border.all(color: Nuit.ink, width: ring) : null,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(tint, Colors.white, .22)!,
-              Color.lerp(tint, Nuit.ink, .18)!,
-            ],
+        width: radius * 2,
+        height: radius * 2,
+        padding: EdgeInsets.all(story.isEmpty ? 0 : radius * .14),
+        child: Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Color.lerp(Nuit.ink, tint, .34),
           ),
+          clipBehavior: Clip.antiAlias,
+          child: photo
+              ? Image.network(
+                  photoUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => _initials(),
+                )
+              : group
+              ? Icon(
+                  Icons.groups_rounded,
+                  color: Color.lerp(tint, Colors.white, .5),
+                  size: radius,
+                )
+              : style != null
+              ? CustomPaint(
+                  painter: PortraitPainter(style),
+                  size: Size.infinite,
+                )
+              : _initials(),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: photo
-            ? Image.network(
-                photoUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _initials(),
-              )
-            : group
-            ? Icon(Icons.groups_rounded, color: Colors.white, size: radius)
-            : style != null
-            ? CustomPaint(painter: PortraitPainter(style), size: Size.infinite)
-            : _initials(),
       ),
     );
   }
@@ -261,10 +251,42 @@ class ColombeAvatar extends StatelessWidget {
     child: Text(
       initialsFor(name),
       style: TextStyle(
-        color: Colors.white,
+        color: Color.lerp(Nuit.of(name), Colors.white, .58),
         fontWeight: FontWeight.w700,
         fontSize: radius * .7,
       ),
     ),
   );
+}
+
+/// L'anneau des statuts, avec un trait pour chacun.
+class StoryRingPainter extends CustomPainter {
+  const StoryRingPainter(this.parts);
+  final List<bool> parts;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final area = (Offset.zero & size).deflate(1.2);
+    final fresh = Nuit.anneau.createShader(area);
+    const turn = 2 * math.pi;
+    final gap = parts.length == 1 ? 0.0 : math.min(.2, turn / parts.length / 3);
+    for (var i = 0; i < parts.length; i++) {
+      final line = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.4;
+      parts[i] ? line.shader = fresh : line.color = const Color(0xFF3A455C);
+      canvas.drawArc(
+        area,
+        -math.pi / 2 + turn * i / parts.length + gap / 2,
+        turn / parts.length - gap,
+        false,
+        line,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(StoryRingPainter oldDelegate) =>
+      !listEquals(oldDelegate.parts, parts);
 }
