@@ -615,11 +615,11 @@ class _ProfilePageState extends State<ProfilePage> {
                           const SizedBox(height: 8),
                           Text('Version installée : $_installedVersion'),
                           if (_updateInfo?.isUpdateAvailable ?? false)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
+                            const Padding(
+                              padding: EdgeInsets.only(top: 4),
                               child: Text(
                                 'Une mise à jour est prête.',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: Color(0xFF5CE1F2),
                                   fontWeight: FontWeight.w600,
                                 ),
