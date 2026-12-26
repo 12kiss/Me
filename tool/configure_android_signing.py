@@ -4,6 +4,7 @@ import base64
 import binascii
 import os
 import re
+import subprocess
 from pathlib import Path
 
 
@@ -16,7 +17,8 @@ SECRET_NAMES = (
 
 
 def main() -> None:
-    values = {name: os.environ.get(name, "") for name in SECRET_NAMES}
+    # Un copier-coller ajoute souvent un espace ou un retour à la ligne.
+    values = {name: os.environ.get(name, "").strip() for name in SECRET_NAMES}
     configured = [bool(value) for value in values.values()]
     if not any(configured):
         print(
@@ -33,12 +35,12 @@ def main() -> None:
         raise SystemExit("Android project not found; run flutter create first.")
 
     keystore = app_dir / "colombe-upload-keystore.jks"
-    try:
-        keystore.write_bytes(
-            base64.b64decode(values["COLOMBE_ANDROID_KEYSTORE_BASE64"], validate=True)
-        )
-    except (binascii.Error, ValueError) as error:
-        raise SystemExit("COLOMBE_ANDROID_KEYSTORE_BASE64 is not valid base64.") from error
+    problem = write_keystore(keystore, values)
+    if problem:
+        # La publication continue avec la signature habituelle ; aucune valeur n'est montrée.
+        keystore.unlink(missing_ok=True)
+        print("::warning::Android signing secrets are present but unusable: " + problem)
+        return
 
     properties = Path("android/key.properties")
     properties.write_text(
@@ -66,6 +68,26 @@ def main() -> None:
     else:
         gradle = configure_groovy_gradle(gradle)
     gradle_file.write_text(gradle, encoding="utf-8")
+
+
+def write_keystore(keystore: Path, values: dict[str, str]) -> str | None:
+    text = re.sub(r"\s+", "", values["COLOMBE_ANDROID_KEYSTORE_BASE64"])
+    strange = len(re.findall(r"[^A-Za-z0-9+/=]", text))
+    try:
+        keystore.write_bytes(base64.b64decode(text, validate=True))
+    except (binascii.Error, ValueError):
+        return f"KEYSTORE_BASE64 is not valid base64 ({len(text)} characters, {strange} unexpected)."
+    tested = subprocess.run(
+        ["keytool", "-list", "-keystore", str(keystore), "-alias", values["COLOMBE_ANDROID_KEY_ALIAS"],
+         "-storepass:env", "COLOMBE_STORE"],
+        env={**os.environ, "COLOMBE_STORE": values["COLOMBE_ANDROID_STORE_PASSWORD"]},
+        capture_output=True,
+        check=False,
+    )
+    if tested.returncode:
+        return "the key file, its password or its alias do not match."
+    print("Android signing key is valid.")
+    return None
 
 
 def configure_kotlin_gradle(gradle: str) -> str:
