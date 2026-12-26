@@ -25,6 +25,21 @@ for entry in permissions:
         if match is None:
             raise SystemExit("Android manifest has no application element.")
         text = text[: match.start()] + f"    {entry}\n" + text[match.start() :]
+# Retour dans l'application après la connexion Google.
+if "com.colombe.colombe" not in text or 'android:host="connexion"' not in text:
+    activity = re.search(r'<activity\b[^>]*android:name="\.MainActivity".*?</activity>', text, re.S)
+    if activity is None:
+        raise SystemExit("Android manifest has no MainActivity.")
+    login = """    <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.colombe.colombe" android:host="connexion" />
+            </intent-filter>
+        </activity>"""
+    end = activity.end()
+    text = text[: end - len("</activity>")] + login + text[end:]
 # Android 11 et plus : sans cette ligne, la reconnaissance vocale reste invisible.
 if "android.speech.RecognitionService" not in text:
     entry = '<intent><action android:name="android.speech.RecognitionService" /></intent>'

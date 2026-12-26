@@ -180,3 +180,7 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 ## Mise à jour 34
 
 - L'assistant répond plus vite, à l'écrit et à l'oral.
+
+## Mise à jour 35
+
+- Connexion par Google, sur le web et Android. Le bouton s'allume quand Google est activé dans Supabase.

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/language_service.dart';
+import '../services/social_login.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/nuit.dart';
 
@@ -61,6 +64,12 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(_findGoogle());
+  }
+
+  @override
   void dispose() {
     _displayNameController.dispose();
     _emailController.dispose();
@@ -88,6 +97,31 @@ class _LoginPageState extends State<LoginPage> {
       return 'Choisissez un mot de passe plus long.';
     }
     return e.message;
+  }
+
+  bool _google = false;
+
+  Future<void> _findGoogle() async {
+    final ready = await SocialLogin.googleReady();
+    if (mounted && ready) setState(() => _google = true);
+  }
+
+  Future<void> _withGoogle() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (!await SocialLogin.google()) throw StateError('ouverture');
+    } catch (_) {
+      if (mounted) {
+        showMsg(
+          context,
+          'Google ne s’ouvre pas. Réessaie, ou utilise ton adresse e-mail.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -344,17 +378,20 @@ class _LoginPageState extends State<LoginPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(name),
-                                  const Text(
-                                    'bientôt',
-                                    style: TextStyle(fontSize: 11),
-                                  ),
+                                  if (name != 'Google' || !_google)
+                                    const Text(
+                                      'bientôt',
+                                      style: TextStyle(fontSize: 11),
+                                    ),
                                 ],
                               ),
                             ),
-                            onPressed: () => showMsg(
-                              context,
-                              '$name arrive bientôt. Utilise ton adresse e-mail.',
-                            ),
+                            onPressed: name == 'Google' && _google
+                                ? (_busy ? null : _withGoogle)
+                                : () => showMsg(
+                                    context,
+                                    '$name arrive bientôt. Utilise ton adresse e-mail.',
+                                  ),
                           ),
                         ),
                     ],
