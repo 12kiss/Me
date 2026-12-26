@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/colombe_avatar.dart';
 import '../widgets/nuit.dart';
+import '../widgets/school_groups.dart';
 import '../services/avatar_design_service.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -1151,6 +1152,8 @@ class _HomePageState extends State<HomePage> {
                               isGroup: chat.kind == 'group',
                             ),
                           ),
+                        if (groups && query.isEmpty && _filter == 0)
+                          const SchoolGroups(),
                         if (chats.isNotEmpty)
                           const Padding(
                             padding: EdgeInsets.all(16),

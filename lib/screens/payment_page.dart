@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/fee_list.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_spaces.dart' show SpaceBody;
+import 'receipt_page.dart';
+import 'school_levels_page.dart' show SoonBadge;
 
 const _methods = <(String, String, IconData, Color, List<String>)>[
   (
@@ -150,6 +152,17 @@ class PaymentPage extends StatelessWidget {
                 ],
               ),
             ),
+            if (fee != null && fee.payments.isNotEmpty)
+              GlowRow(
+                icon: Icons.receipt_long_rounded,
+                color: Nuit.vert,
+                title: 'Mes reçus',
+                subtitle: 'Déjà payé : ${money(fee.paid, fee.fee['currency'])}',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => ReceiptPage(state: fee)),
+                ),
+              ),
             const SizedBox(height: 18),
             const GlowTitle('Choisis ton moyen de paiement', size: 19),
             const SizedBox(height: 6),
@@ -159,18 +172,7 @@ class PaymentPage extends StatelessWidget {
                 color: method.$4,
                 title: method.$1,
                 subtitle: method.$2,
-                trailing: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0x33FFD48A),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFFFD48A)),
-                  ),
-                  child: const Text('Bientôt', style: TextStyle(fontSize: 12)),
-                ),
+                trailing: const SoonBadge(),
                 onTap: () => _explain(context, method),
               ),
             const SizedBox(height: 10),

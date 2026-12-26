@@ -19,9 +19,11 @@ import 'contact_pages.dart';
 import 'fee_page.dart';
 import 'notices_page.dart';
 import 'school_chat_page.dart';
+import 'payment_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
 import 'school_directory_page.dart';
+import 'school_levels_page.dart';
 import 'school_plan_page.dart';
 import 'school_wizard_page.dart';
 
@@ -591,7 +593,18 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                   subtitle: 'Maternelle, primaire, secondaire, université',
                   onTap: _openDirectory,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
+                GlowRow(
+                  icon: Icons.stairs_rounded,
+                  color: Nuit.violet,
+                  title: 'Espaces par niveau',
+                  subtitle: 'De la maternelle à l’université',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SchoolLevelsPage()),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 if (_platform ||
                     _memberships.any((m) => m['role'] == 'admin')) ...[
                   _heading('Direction', Icons.workspace_premium_rounded),
@@ -2112,6 +2125,16 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                 title: 'Créer un frais',
                 onTap: _createFee,
               ),
+              GlowTile(
+                icon: Icons.account_balance_wallet_rounded,
+                color: Nuit.bleu,
+                title: 'Paiements',
+                subtitle: 'M-Pesa, Airtel, Orange, Visa',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PaymentPage()),
+                ),
+              ),
             ] else ...[
               GlowTile(
                 icon: Icons.event_available_rounded,
@@ -2304,6 +2327,17 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        GlowRow(
+          icon: Icons.stairs_rounded,
+          color: Nuit.violet,
+          title: 'Espaces par niveau',
+          subtitle: 'De la maternelle à l’université',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SchoolLevelsPage()),
+          ),
         ),
         const SizedBox(height: 18),
         const Text(

@@ -140,3 +140,5 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - M-Pesa, Airtel Money, Orange Money et carte Visa, comme dans la simulation. Marqués « Bientôt » : aucun débit possible sans compte marchand.
 - Le numéro de version se lit en bas de la page Profil, aussi sur le web.
+- Espaces par niveau : Maternelle, Primaire, Secondaire, Université et Outils de cours. Ce qui n'est pas ouvert porte « Bientôt ».
+- Tableau blanc personnel, reçus des frais payés, groupes de classe dans « Groupes ».

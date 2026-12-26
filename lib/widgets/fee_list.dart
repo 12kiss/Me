@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../screens/payment_page.dart';
+import '../screens/receipt_page.dart';
 import 'nuit.dart';
 
 typedef FeeRow = Map<String, dynamic>;
@@ -16,7 +17,13 @@ String money(num amount, Object? currency) {
   return '$text $currency';
 }
 
-typedef FeeState = ({FeeRow fee, double paid, double left, bool late});
+typedef FeeState = ({
+  FeeRow fee,
+  double paid,
+  double left,
+  bool late,
+  List<FeeRow> payments,
+});
 
 /// Ce qu'un élève doit encore, du plus urgent au plus lointain.
 List<FeeState> feesOf(
@@ -36,11 +43,13 @@ List<FeeState> feesOf(
     if (fee['cancelled_at'] != null || classes.isEmpty) continue;
     if (fee['class_id'] != null && !classes.contains(fee['class_id'])) continue;
     var cents = 0;
+    final mine = <FeeRow>[];
     for (final p in payments) {
       if (p['fee_id'] == fee['id'] &&
           p['student_id'] == student &&
           p['cancelled_at'] == null) {
         cents += (_number(p['amount']) * 100).round();
+        mine.add(p);
       }
     }
     final left = (_number(fee['amount']) * 100).round() - cents;
@@ -50,6 +59,7 @@ List<FeeState> feesOf(
       paid: cents / 100,
       left: left / 100,
       late: left > 0 && due.isBefore(today),
+      payments: mine,
     ));
   }
   return result..sort((a, b) {
@@ -88,12 +98,13 @@ class FeeList extends StatelessWidget {
           subtitle: s.left <= 0
               ? 'Payé · ${money(s.paid, s.fee['currency'])}'
               : '${s.late ? 'En retard' : 'À payer'} · reste ${money(s.left, s.fee['currency'])} · avant le ${feeDay(s.fee['due_on'])}',
-          onTap: s.left <= 0
-              ? null
-              : () => Navigator.push<void>(
-                  context,
-                  MaterialPageRoute(builder: (_) => PaymentPage(fee: s)),
-                ),
+          onTap: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  s.left <= 0 ? ReceiptPage(state: s) : PaymentPage(fee: s),
+            ),
+          ),
         ),
     ],
   );
