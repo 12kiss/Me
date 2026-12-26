@@ -184,3 +184,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 ## Mise à jour 35
 
 - Connexion par Google, sur le web et Android. Le bouton s'allume quand Google est activé dans Supabase.
+
+## Mise à jour 36 : vérification générale
+
+- Site : demande de démonstration, donner un avis, gérer mon compte. Un retour de connexion arrive toujours dans l'application.
+- Message clair quand trop de comptes sont créés par e-mail.

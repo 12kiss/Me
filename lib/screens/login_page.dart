@@ -84,7 +84,12 @@ class _LoginPageState extends State<LoginPage> {
       return 'Adresse e-mail ou mot de passe incorrect.';
     }
     if (msg.contains('email not confirmed')) {
-      return 'Veuillez confirmer votre adresse e-mail avant de vous connecter.';
+      return 'Ouvre d’abord l’e-mail reçu de COLOMBE et touche le lien. Regarde aussi dans les indésirables.';
+    }
+    if (msg.contains('rate limit') || msg.contains('security purposes')) {
+      return _google
+          ? 'Trop de demandes par e-mail en ce moment. Continue avec Google, ou réessaie dans une heure.'
+          : 'Trop de demandes par e-mail en ce moment. Réessaie dans une heure.';
     }
     if (msg.contains('signups not allowed')) {
       return 'Les inscriptions ne sont pas encore activées. Réessayez plus tard.';
