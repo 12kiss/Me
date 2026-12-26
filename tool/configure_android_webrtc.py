@@ -17,6 +17,8 @@ permissions = [
     '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
     '<uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />',
     '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+    # Lire le répertoire, seulement si la personne accepte.
+    '<uses-permission android:name="android.permission.READ_CONTACTS" />',
 ]
 for entry in permissions:
     permission_name = re.search(r'android:name="([^"]+)"', entry).group(1)
@@ -47,15 +49,6 @@ if "android.speech.RecognitionService" not in text:
         text = text.replace("</queries>", f"    {entry}\n    </queries>", 1)
     else:
         text = text.replace("</manifest>", f"    <queries>{entry}</queries>\n</manifest>", 1)
-# Lire le répertoire, seulement si la personne accepte.
-if "android.permission.READ_CONTACTS" not in text:
-    text = text.replace(
-        "    <application",
-        '    <uses-permission android:name="android.permission.READ_CONTACTS" />\n    <application',
-        1,
-    )
-    if "android.permission.READ_CONTACTS" not in text:
-        raise SystemExit("Could not add the contacts permission.")
 manifest.write_text(text, encoding="utf-8")
 
 activity_file = next(Path("android/app/src/main").rglob("MainActivity.kt"), None)

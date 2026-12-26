@@ -21,6 +21,9 @@ jobs:
       - run: python tool/configure_android_webrtc.py
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
+      - run: |
+          flutter build apk --release --target-platform android-x64 -t tool/apercu/essai_contacts.dart
+          cp build/app/outputs/flutter-apk/app-release.apk essai-contacts.apk
       - run: flutter build apk --release --target-platform android-x64
       - name: Autoriser KVM
         run: |

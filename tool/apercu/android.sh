@@ -16,3 +16,27 @@ image = Image.open('ecran.png').convert('RGB'); image.thumbnail((430, 960))
 out = io.BytesIO(); image.save(out, 'JPEG', quality=60); data = base64.b64encode(out.getvalue()).decode()
 for i in range(0, len(data), 6000): print('IMG android', i // 6000, data[i:i + 6000])
 P
+
+# Le répertoire : un contact ajouté, l'accord donné, puis la vraie lecture par COLOMBE.
+adb install -r essai-contacts.apk >/dev/null && echo "ESSAI CONTACTS INSTALLE"
+C=content://com.android.contacts
+adb shell content insert --uri $C/raw_contacts --bind account_type:n: --bind account_name:n:
+id=$(adb shell content query --uri $C/raw_contacts --projection _id | grep -o '_id=[0-9]*' | tail -1 | cut -d= -f2)
+adb shell content insert --uri $C/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Rose
+adb shell content insert --uri $C/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:0812345678 --bind data2:i:2
+adb shell pm revoke com.colombe.colombe android.permission.READ_CONTACTS
+adb logcat -c
+adb shell monkey -p com.colombe.colombe -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 20
+adb shell uiautomator dump /sdcard/vue.xml >/dev/null; adb shell cat /sdcard/vue.xml > vue.xml
+python3 - <<'P'
+import re, subprocess
+text = open('vue.xml', encoding='utf-8', errors='ignore').read()
+found = re.search(r'resource-id="[^"]*permission_allow_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text)
+print('DEMANDE DE PERMISSION', 'affichee' if found else 'ABSENTE')
+if found:
+    a, b, c, d = map(int, found.groups())
+    subprocess.run(['adb', 'shell', 'input', 'tap', str((a + c) // 2), str((b + d) // 2)])
+P
+sleep 8
+adb logcat -d | grep -E "CONTACTS LUS|FATAL" | head -5 | sed 's/^/JOURNAL /'
