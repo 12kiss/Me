@@ -450,7 +450,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                               label: Text(
                                 on
                                     ? 'Dis « Colombe », j’arrive'
-                                    : 'M’appeler par mon nom',
+                                    : 'M’appeler en disant « Colombe »',
                               ),
                             ),
                           ),
