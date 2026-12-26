@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../widgets/colombe_avatar.dart';
 import '../services/avatar_design_service.dart';
 
@@ -8,6 +9,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -51,6 +53,11 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _loadProfile();
+    unawaited(
+      PackageInfo.fromPlatform().then((info) {
+        if (mounted) setState(() => _installedVersion = info.version);
+      }, onError: (Object _) {}),
+    );
     if (!kIsWeb) _checkForUpdates();
   }
 
@@ -672,6 +679,12 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                   icon: const Icon(Icons.logout),
                   label: const Text('Se déconnecter'),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'COLOMBE · version $_installedVersion',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: Nuit.soft),
                 ),
               ],
             ),

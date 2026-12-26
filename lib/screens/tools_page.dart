@@ -7,6 +7,7 @@ import 'call_pages.dart';
 import 'content_pages.dart';
 import 'help_page.dart';
 import 'home_page.dart';
+import 'payment_page.dart';
 import 'school_workspace_page.dart';
 
 /// « Outils » du profil : tout ce qui n'est pas dans la barre du bas.
@@ -68,6 +69,12 @@ class ToolsPage extends StatelessWidget {
                   Nuit.bleu,
                   'Assistant IA',
                   const AiAssistantPage(),
+                ),
+                (
+                  Icons.account_balance_wallet_rounded,
+                  Nuit.vert,
+                  'Paiement',
+                  const PaymentPage(),
                 ),
                 (Icons.help_rounded, Nuit.orange, 'Aide', const HelpPage()),
               ])

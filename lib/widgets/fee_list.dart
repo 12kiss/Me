@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../screens/payment_page.dart';
+import 'nuit.dart';
+
 typedef FeeRow = Map<String, dynamic>;
 
 double _number(Object? value) => double.tryParse(value?.toString() ?? '') ?? 0;
@@ -68,24 +71,29 @@ class FeeList extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       if (states.isEmpty)
-        const Card(child: ListTile(title: Text('Aucun frais demandé'))),
+        const GlowRow(
+          icon: Icons.verified_rounded,
+          color: Nuit.vert,
+          title: 'Aucun frais demandé',
+        ),
       for (final s in states)
-        Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            leading: Icon(
-              s.left <= 0
-                  ? Icons.check_circle_outline
-                  : Icons.payments_outlined,
-              color: s.late ? Theme.of(context).colorScheme.error : null,
-            ),
-            title: Text(s.fee['title'].toString()),
-            subtitle: Text(
-              s.left <= 0
-                  ? 'Payé · ${money(s.paid, s.fee['currency'])}'
-                  : '${s.late ? 'En retard' : 'À payer'} · reste ${money(s.left, s.fee['currency'])} · avant le ${feeDay(s.fee['due_on'])}',
-            ),
-          ),
+        GlowRow(
+          icon: s.left <= 0 ? Icons.verified_rounded : Icons.payments_rounded,
+          color: s.left <= 0
+              ? Nuit.vert
+              : s.late
+              ? Nuit.rouge
+              : Nuit.orange,
+          title: s.fee['title'].toString(),
+          subtitle: s.left <= 0
+              ? 'Payé · ${money(s.paid, s.fee['currency'])}'
+              : '${s.late ? 'En retard' : 'À payer'} · reste ${money(s.left, s.fee['currency'])} · avant le ${feeDay(s.fee['due_on'])}',
+          onTap: s.left <= 0
+              ? null
+              : () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(builder: (_) => PaymentPage(fee: s)),
+                ),
         ),
     ],
   );

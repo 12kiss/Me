@@ -135,3 +135,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 ## Version 0.3.4 : direction redessinée
 
 - Créer un établissement, créer un tarif et Console COLOMBE redessinés. Le prix s’écrit normalement, sans unités mineures.
+
+## Version 0.3.5 : page Paiement
+
+- M-Pesa, Airtel Money, Orange Money et carte Visa, comme dans la simulation. Marqués « Bientôt » : aucun débit possible sans compte marchand.
+- Le numéro de version se lit en bas de la page Profil, aussi sur le web.
