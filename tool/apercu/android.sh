@@ -18,6 +18,7 @@ for i in range(0, len(data), 6000): print('IMG android', i // 6000, data[i:i + 6
 P
 
 # Le répertoire : un contact ajouté, l'accord donné, puis la vraie lecture par COLOMBE.
+adb uninstall com.colombe.colombe >/dev/null
 adb install -r essai-contacts.apk >/dev/null && echo "ESSAI CONTACTS INSTALLE"
 C=content://com.android.contacts
 adb shell content insert --uri $C/raw_contacts --bind account_type:n: --bind account_name:n:
