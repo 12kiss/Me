@@ -62,6 +62,7 @@ const answer = route => {
     if (url.searchParams.get('order')?.includes('desc')) data.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
     if (url.searchParams.get('limit')) data = data.slice(0, +url.searchParams.get('limit'));
   }
+  if (url.pathname.endsWith('/colombe-ai')) data = { answer: 'Regarde les deux chiffres du bas : 2 et 4. Comment écrire 1/2 avec 4 en bas ?' };
   if (url.pathname.endsWith('/colombe-transcrire')) data = { text: 'Bonjour ! N’oublie pas ton cahier de maths demain matin.' };
   if (q.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'access-control-expose-headers': 'content-range', 'content-range': `0-1/2` } });
   if (q.headers().accept?.includes('object+json') && Array.isArray(data)) data = data[0] ?? null;
@@ -79,8 +80,8 @@ const open = async (w, h, signedIn) => {
   await page.goto(`http://localhost:8099${base}`); await page.waitForTimeout(9000);
   return page;
 };
-const shot = async (page, name) => {
-  await page.waitForTimeout(1800);
+const shot = async (page, name, wait = 1800) => {
+  await page.waitForTimeout(wait);
   const data = (await page.screenshot({ type: 'jpeg', quality: 55 })).toString('base64');
   for (let i = 0; i * 6000 < data.length; i++) console.log(`IMG ${name} ${i} ${data.slice(i * 6000, (i + 1) * 6000)}`);
 };
@@ -100,6 +101,12 @@ await appui(130, 640); await shot(p6, 'tel_menu'); await p6.mouse.click(215, 60)
 await p6.mouse.click(82, 868); await shot(p6, 'tel_emojis'); await p6.mouse.click(82, 668); await p6.waitForTimeout(800); await p6.keyboard.type('Je finis mon exer'); await p6.waitForTimeout(900);
 await p6.mouse.click(28, 32); await shot(p6, 'tel_brouillon'); await appui(215, 500); await shot(p6, 'tel_rangement'); await p6.close();
 const p7 = await open(430, 900, true); await p7.mouse.click(215, 610); await shot(p7, 'tel_coche'); await p7.close();
+const p8 = await open(430, 900, true);
+await p8.mouse.click(215, 610, { delay: 20 }); await p8.waitForTimeout(170); await shot(p8, 'tel_onde', 0); await p8.waitForTimeout(1500); await p8.mouse.click(28, 32); await p8.waitForTimeout(1200);
+await p8.mouse.click(215, 850); await p8.waitForTimeout(1500); await p8.mouse.click(360, 431); await p8.waitForTimeout(1500); await p8.mouse.click(36, 864); await shot(p8, 'tel_ia_joindre');
+const choix = p8.waitForEvent('filechooser', { timeout: 6000 }).catch(() => null); await p8.mouse.click(342, 765); const fichier = await choix;
+if (fichier) { await fichier.setFiles({ name: 'Exercice de maths.txt', mimeType: 'text/plain', buffer: Buffer.from('Calcule 1/2 + 1/4') }); await shot(p8, 'tel_ia_fichier'); await p8.mouse.click(230, 864); await p8.waitForTimeout(400); await p8.keyboard.type('Comment je commence ?'); await p8.mouse.click(394, 864); await shot(p8, 'tel_ia_reponse'); } else console.log('ERREUR PAGE choix de fichier absent');
+await p8.close();
 const pc = await open(1360, 820, true); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 560); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
 // Un téléphone Android 10 avec un réseau lent (1,6 Mb/s).
 const phone = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36' });
