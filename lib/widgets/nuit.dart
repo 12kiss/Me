@@ -48,7 +48,7 @@ abstract final class Nuit {
   static const carte = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF7C3AED), Color(0xFFC0267E), Color(0xFFD9513C)],
+    colors: [Color(0xFF2257D0), Color(0xFF5A41D6), Color(0xFF8A3DC0)],
   );
 }
 
@@ -401,8 +401,8 @@ class EnvolButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      gradient: Nuit.envol,
-      borderRadius: BorderRadius.circular(30),
+      gradient: Nuit.bulle,
+      borderRadius: BorderRadius.circular(26),
       boxShadow: const [
         BoxShadow(
           color: Color(0x558B5CF6),
@@ -415,10 +415,10 @@ class EnvolButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         backgroundColor: Colors.transparent,
         disabledBackgroundColor: Colors.transparent,
-        foregroundColor: Nuit.ink,
+        foregroundColor: Colors.white,
         shadowColor: Colors.transparent,
         minimumSize: const Size.fromHeight(52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
       ),
       onPressed: busy ? null : onPressed,
       child: busy
@@ -426,12 +426,16 @@ class EnvolButton extends StatelessWidget {
               dimension: 20,
               child: CircularProgressIndicator(
                 strokeWidth: 2.4,
-                color: Nuit.ink,
+                color: Colors.white,
               ),
             )
           : Text(
               translate(context, label),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                fontFamily: 'Figtree',
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
             ),
     ),
   );
@@ -456,28 +460,35 @@ class RoundAction extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    onPressed: busy ? null : onPressed,
-    style: IconButton.styleFrom(
-      backgroundColor: color,
-      disabledBackgroundColor: color.withValues(alpha: .5),
-      foregroundColor: Colors.white,
-      disabledForegroundColor: Colors.white70,
-      fixedSize: Size.square(size),
-      minimumSize: Size.square(size),
-      padding: EdgeInsets.zero,
-    ),
-    icon: busy
-        ? const SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Colors.white,
-            ),
-          )
-        : Icon(icon, size: 21),
-  );
+  Widget build(BuildContext context) {
+    // Le rouge reste plein : raccrocher ou arrêter doit se voir tout de suite.
+    final solid = color == Nuit.rouge || color == Nuit.raised;
+    final ink = solid ? Colors.white : Color.lerp(color, Colors.white, .4)!;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: busy ? null : onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: solid
+            ? color
+            : Color.alphaBlend(color.withValues(alpha: .22), Nuit.raised),
+        disabledBackgroundColor: Nuit.raised,
+        foregroundColor: ink,
+        disabledForegroundColor: ink.withValues(alpha: .5),
+        fixedSize: Size.square(size),
+        minimumSize: Size.square(size),
+        padding: EdgeInsets.zero,
+      ),
+      icon: busy
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Icon(icon, size: 21),
+    );
+  }
 }
 
 /// Bouton principal en dégradé, rond ou légèrement carré.

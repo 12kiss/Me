@@ -206,9 +206,9 @@ class _LoginPageState extends State<LoginPage> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: const Color(0x1FFFFFFF),
+                      color: Nuit.panel,
                       borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: const Color(0x33FFFFFF)),
+                      border: Border.all(color: Nuit.line),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

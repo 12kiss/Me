@@ -92,7 +92,11 @@ final ThemeData colombeTheme = () {
         backgroundColor: Nuit.aqua,
         foregroundColor: Nuit.ink,
         minimumSize: const Size(64, 46),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        textStyle: const TextStyle(
+          fontFamily: 'Figtree',
+          fontWeight: FontWeight.w700,
+          fontSize: 15,
+        ),
         shape: round(26),
       ),
     ),
@@ -102,6 +106,11 @@ final ThemeData colombeTheme = () {
         backgroundColor: Nuit.raised,
         minimumSize: const Size(64, 46),
         side: const BorderSide(color: Color(0x1FFFFFFF)),
+        textStyle: const TextStyle(
+          fontFamily: 'Figtree',
+          fontWeight: FontWeight.w600,
+          fontSize: 15,
+        ),
         shape: round(26),
       ),
     ),
@@ -110,6 +119,8 @@ final ThemeData colombeTheme = () {
       selectedColor: Nuit.text,
       showCheckmark: false,
       labelStyle: TextStyle(
+        fontFamily: 'Figtree',
+        fontWeight: FontWeight.w600,
         color: WidgetStateColor.resolveWith(
           (states) =>
               states.contains(WidgetState.selected) ? Nuit.ink : Colors.white,

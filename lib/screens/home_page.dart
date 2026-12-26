@@ -903,7 +903,7 @@ class _HomePageState extends State<HomePage> {
         : '';
     final selected = _splitView && _selectedChat?.id == chat.id;
     return Material(
-      color: selected ? const Color(0x33FFFFFF) : Colors.transparent,
+      color: selected ? const Color(0x265C8DFF) : Colors.transparent,
       child: InkWell(
         onLongPress: () => _chatMenu(chat),
         onTap: () => _openChat(chat),
@@ -1355,7 +1355,7 @@ class _HomePageState extends State<HomePage> {
                     },
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.only(bottom: 84),
+                      padding: const EdgeInsets.only(bottom: 104),
                       children: [
                         if (!groups && _greetingOpen && _loadError == null)
                           _greetingCard(),
@@ -1399,6 +1399,7 @@ class _HomePageState extends State<HomePage> {
                                   ),
                                   selected: _filter == i,
                                   labelStyle: TextStyle(
+                                    fontFamily: 'Figtree',
                                     color: _filter == i ? Nuit.ink : Nuit.text,
                                     fontWeight: FontWeight.w600,
                                   ),

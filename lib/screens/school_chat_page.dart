@@ -100,13 +100,13 @@ class _SchoolChatPageState extends State<SchoolChatPage> {
                       margin: const EdgeInsets.all(5),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        gradient: mine ? Nuit.mine : null,
-                        color: mine ? null : const Color(0xFF202A5C),
+                        gradient: mine ? Nuit.bulle : null,
+                        color: mine ? null : Nuit.raised,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         row['body'].toString(),
-                        style: TextStyle(color: mine ? Nuit.ink : Colors.white),
+                        style: const TextStyle(color: Colors.white),
                       ),
                     ),
                   );

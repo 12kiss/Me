@@ -508,10 +508,8 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                         margin: const EdgeInsets.symmetric(vertical: 5),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          gradient: message.isUser ? Nuit.mine : null,
-                          color: message.isUser
-                              ? null
-                              : const Color(0xFF202A5C),
+                          gradient: message.isUser ? Nuit.bulle : null,
+                          color: message.isUser ? null : Nuit.raised,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Column(
@@ -520,7 +518,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                             if (message.file case final file?)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
-                                child: _FilePreview(file, ink: Nuit.ink),
+                                child: _FilePreview(file, ink: Colors.white),
                               ),
                             if (message.spoken)
                               const Padding(
@@ -531,13 +529,13 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                                     Icon(
                                       Icons.mic_rounded,
                                       size: 17,
-                                      color: Nuit.ink,
+                                      color: Colors.white,
                                     ),
                                     SizedBox(width: 5),
                                     Text(
                                       'Message audio',
                                       style: TextStyle(
-                                        color: Nuit.ink,
+                                        color: Colors.white,
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -550,11 +548,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                             else if (message.text.isNotEmpty)
                               SelectableText(
                                 message.text,
-                                style: TextStyle(
-                                  color: message.isUser
-                                      ? Nuit.ink
-                                      : Colors.white,
-                                ),
+                                style: const TextStyle(color: Colors.white),
                               ),
                           ],
                         ),

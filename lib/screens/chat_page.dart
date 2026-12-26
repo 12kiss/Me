@@ -1984,7 +1984,9 @@ class _ChatPageState extends State<ChatPage> {
                       Text(
                         widget.isGroup ? '$_typingName écrit…' : 'écrit…',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
+                          letterSpacing: 0,
+                          fontWeight: FontWeight.w500,
                           color: Color(0xFF8EE9F7),
                         ),
                       )
@@ -1994,8 +1996,10 @@ class _ChatPageState extends State<ChatPage> {
                             ? 'Groupe'
                             : '$_memberCount membre${_memberCount! > 1 ? 's' : ''}',
                         style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.white70,
+                          fontSize: 13,
+                          letterSpacing: 0,
+                          fontWeight: FontWeight.w500,
+                          color: Nuit.soft,
                         ),
                       )
                     else if (widget.counterpartId != null)
@@ -2005,8 +2009,10 @@ class _ChatPageState extends State<ChatPage> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.white70,
+                          fontSize: 13,
+                          letterSpacing: 0,
+                          fontWeight: FontWeight.w500,
+                          color: Nuit.soft,
                         ),
                       ),
                   ],
