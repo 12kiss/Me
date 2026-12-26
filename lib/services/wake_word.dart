@@ -109,9 +109,11 @@ class WakeWord {
               unawaited(_called());
             }
           },
-          localeId: kIsWeb ? 'fr-FR' : 'fr_FR',
-          listenFor: const Duration(seconds: 50),
-          pauseFor: const Duration(seconds: 50),
+          listenOptions: SpeechListenOptions(
+            localeId: kIsWeb ? 'fr-FR' : 'fr_FR',
+            listenFor: const Duration(seconds: 50),
+            pauseFor: const Duration(seconds: 50),
+          ),
         );
       }
     } catch (_) {
