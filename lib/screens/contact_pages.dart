@@ -17,7 +17,9 @@ class FindPeoplePage extends StatefulWidget {
     this.find = ContactService.find,
     this.request = ContactService.request,
     this.myUsername = ContactService.myUsername,
+    this.near = ContactService.near,
   });
+  final Future<List<Map<String, dynamic>>> Function(String query) near;
   final Future<String?> Function() myUsername;
   final Future<List<Map<String, dynamic>>> Function(String query) find;
   final Future<String> Function(String userId, String message) request;
@@ -50,8 +52,21 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
   Future<void> _load() async {
     final search = ++_search;
     try {
-      final people = await widget.find(_query);
+      final query = _query;
+      final known = await widget.find(query);
+      var near = const <Map<String, dynamic>>[];
+      try {
+        near = await widget.near(query);
+      } catch (_) {
+        // Les contacts et l'école s'affichent quand même.
+      }
       if (!mounted || search != _search) return;
+      final ids = {for (final person in known) person['id']};
+      final people = [
+        ...known,
+        for (final person in near)
+          if (!ids.contains(person['id'])) person,
+      ];
       setState(() {
         _people = people;
         _failed = false;
@@ -227,7 +242,9 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
                             switch (relation) {
                               Relation.contact => 'Déjà en discussion',
                               Relation.school => 'Même école',
-                              Relation.stranger => 'Demande nécessaire',
+                              Relation.stranger =>
+                                person['city']?.toString() ??
+                                    'Demande nécessaire',
                             },
                           ].join(' · '),
                         ),

@@ -3,7 +3,7 @@ description: Plateforme COLOMBE de communication et d’apprentissage pour 1000 
 publish_to: 'none'
 # La version (avant le +) ne change qu'avec l'accord de David.
 # Une simple mise à jour augmente seulement le nombre après le +.
-version: 0.1.0+37
+version: 0.1.0+38
 
 environment:
   sdk: '>=3.14.0 <4.0.0'

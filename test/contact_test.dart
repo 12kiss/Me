@@ -1,4 +1,5 @@
 import 'package:colombe/screens/contact_pages.dart';
+import 'package:colombe/screens/people_listing.dart';
 import 'package:colombe/services/contact_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,12 +25,16 @@ void main() {
             return 'sent';
           },
           myUsername: () async => 'lea48213',
+          near: (_) async => [
+            {'id': 'g', 'display_name': 'Grâce', 'city': 'Bunia'},
+          ],
         ),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Même école'), findsOneWidget);
     expect(find.text('@lea48213'), findsOneWidget);
+    expect(find.text('Bunia'), findsOneWidget);
     expect(ContactService.invitation('lea48213'), contains('@lea48213'));
     expect(find.text('Fox'), findsNothing);
     await tester.enterText(find.byType(TextField), '@fox.inconnu');
@@ -49,6 +54,43 @@ void main() {
     await tester.tap(find.text('Envoyer la demande'));
     await tester.pumpAndSettle();
     expect(sent, ['f:Bonjour, je suis Léa']);
+  });
+
+  testWidgets('la liste Personnes demande 18 ans', (tester) async {
+    final saved = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListingSheet(
+            current: const Listing(),
+            countries: () async => [
+              {'code': 'CD', 'name': 'RD Congo'},
+            ],
+            save: ({
+              required visible,
+              city = '',
+              country = '',
+              adult = false,
+            }) async => saved.add('$visible $city $country $adult'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bunia'));
+    await tester.pump();
+    final join = find.text('Apparaître dans la liste');
+    await tester.ensureVisible(join);
+    await tester.tap(join);
+    await tester.pump();
+    expect(saved, isEmpty);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+    await tester.ensureVisible(join);
+    await tester.tap(join);
+    await tester.pump();
+    expect(saved, ['true Bunia CD true']);
   });
 
   testWidgets('refuser et signaler une demande', (tester) async {

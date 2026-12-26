@@ -22,6 +22,8 @@ import 'chat_page.dart';
 import 'contact_pages.dart';
 import 'group_pages.dart';
 import 'notices_page.dart';
+import 'people_listing.dart';
+import 'private_chat.dart';
 import 'profile_page.dart';
 
 class _ChatSummary {
@@ -80,6 +82,8 @@ class _HomePageState extends State<HomePage> {
   List<String> _allToday = const [];
   bool _expanded = false;
   bool _greetingOpen = false;
+  Listing? _listing;
+  List<Map<String, dynamic>> _people = const [];
   final _searchField = TextEditingController();
   _ChatSummary? _selectedChat;
   final Set<String> _favorites = {};
@@ -102,6 +106,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _loadChats();
     unawaited(_loadToday());
+    unawaited(_loadPeople(first: true));
     unawaited(_loadFavorites());
     _prefs.addListener(_prefsChanged);
     _subscribeRealtime();
@@ -521,6 +526,121 @@ class _HomePageState extends State<HomePage> {
     } catch (_) {
       // Sans école, la carte montre seulement les messages.
     }
+  }
+
+  /// La liste « Personnes ». La première fois, propose de choisir sa ville.
+  Future<void> _loadPeople({bool first = false}) async {
+    if (widget.section == HomeSection.groups) return;
+    try {
+      final listing = await ContactService.myListing();
+      final people = listing.visible
+          ? await ContactService.near()
+          : const <Map<String, dynamic>>[];
+      if (!mounted) return;
+      setState(() {
+        _listing = listing;
+        _people = people;
+      });
+      if (!first || listing.decided || listing.pupil) return;
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'colombe_people_asked_$_myId';
+      if (prefs.getBool(key) == true || !mounted) return;
+      await prefs.setBool(key, true);
+      await _chooseListing();
+    } catch (_) {
+      // Les discussions s'affichent sans cette liste.
+    }
+  }
+
+  Future<void> _chooseListing() async {
+    final listing = _listing;
+    if (listing == null || !mounted) return;
+    if (await showListingSheet(context, listing)) await _loadPeople();
+  }
+
+  Widget _personTile(Map<String, dynamic> person) {
+    final name = person['display_name']?.toString() ?? 'Membre';
+    void write() =>
+        openPrivateChat(context, userId: person['id'].toString(), name: name);
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 14, right: 10),
+      minVerticalPadding: 10,
+      leading: ColombeAvatar(
+        name: name,
+        radius: 27,
+        photoUrl: person['avatar_url']?.toString(),
+        design: person['avatar_design'] as int?,
+      ),
+      title: Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+      ),
+      subtitle: Text(
+        '📍 ${person['city']}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Nuit.soft, fontSize: 15),
+      ),
+      trailing: OutlinedButton(onPressed: write, child: const Text('Écrire')),
+      onTap: write,
+    );
+  }
+
+  List<Widget> _peopleSection() {
+    final listing = _listing;
+    if (listing == null || listing.pupil) return const [];
+    if (!listing.visible) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: GlowRow(
+            icon: Icons.location_city_rounded,
+            color: Nuit.orange,
+            title: 'Trouver des gens de votre ville',
+            subtitle: 'Choisissez votre ville pour voir et être vu',
+            onTap: _chooseListing,
+          ),
+        ),
+      ];
+    }
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 6, 2),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Personnes · ${listing.city}',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _chooseListing,
+              child: const Text('Modifier'),
+            ),
+          ],
+        ),
+      ),
+      if (_people.isEmpty)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Text(
+            'Vous êtes dans la liste. Les nouveaux inscrits apparaîtront ici.',
+            style: TextStyle(color: Nuit.soft),
+          ),
+        ),
+      for (final person in _people.take(10)) _personTile(person),
+      if (_people.length > 10)
+        TextButton(
+          onPressed: _createPrivateChat,
+          child: const Text('Voir tout le monde'),
+        ),
+    ];
   }
 
   Future<void> _loadRequests() async {
@@ -1142,7 +1262,10 @@ class _HomePageState extends State<HomePage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : RefreshIndicator(
-                    onRefresh: () => _loadChats(silent: true),
+                    onRefresh: () async {
+                      unawaited(_loadPeople());
+                      await _loadChats(silent: true);
+                    },
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 84),
@@ -1277,6 +1400,10 @@ class _HomePageState extends State<HomePage> {
                           ),
                         for (final chat in chats)
                           _buildChatTile(chat, isGroup: chat.kind == 'group'),
+                        if (!groups &&
+                            query.isEmpty &&
+                            (_filter == 0 || _filter == 4))
+                          ..._peopleSection(),
                         if (groups && query.isEmpty && _filter == 0)
                           const SchoolGroups(),
                         if (chats.isNotEmpty)

@@ -40,6 +40,8 @@ tables.poll_votes = [[me, 0], [uid(11), 0], [uid(13), 0], [uid(12), 1]].map(([us
 tables.conversation_deliveries = [{ conversation_id: uid(23), user_id: uid(13), last_delivered_at: ago(1) }];
 tables.conversation_reads = [{ conversation_id: uid(21), user_id: me, last_read_at: ago(42) }];
 const rpc = {
+  colombe_my_listing: { decided: true, visible: true, pupil: false, city: 'Bunia', country: 'CD' },
+  colombe_people_near: [{ id: uid(14), display_name: 'Grâce Exemple', username: 'grace11223', city: 'Bunia', relation: 'near' }, { id: uid(15), display_name: 'Patrick Exemple', username: 'patrick33445', city: 'Bunia', relation: 'near' }, { id: uid(16), display_name: 'Esther Exemple', username: 'esther55667', city: 'Goma', relation: 'near' }],
   colombe_find_people: [{ id: uid(11), display_name: 'Amina', username: 'amina48213', relation: 'contact' }, { id: uid(12), display_name: 'Samuel', username: 'samuel70552', relation: 'school' }],
   colombe_dashboard: { online: 3, today: 8, accounts: 12, countries: [{ name: 'RD Congo', online: 2, accounts: 9 }, { name: 'Rwanda', online: 1, accounts: 3 }], teachers: [{ rank: 1, name: 'Prof. Exemple', school: 'Institut Exemple', published: 6, graded: 9, points: 21 }] },
   colombe_platform_console: { counts: { schools: 1, pending_reports: 0 }, schools: [{ name: 'Institut Exemple', country_code: 'CD', status: 'trial' }], reports: [], audit: [] },
@@ -106,6 +108,7 @@ await p6.mouse.click(32, 864); await shot(p6, 'tel_emojis'); await p6.mouse.clic
 await p6.mouse.click(28, 32); await shot(p6, 'tel_brouillon'); await appui(215, 320); await shot(p6, 'tel_rangement'); await p6.close();
 const pp = await open(430, 900, true); await pp.mouse.click(215, 78); await shot(pp, 'tel_journee'); await pp.close();
 const pq = await open(430, 900, true); await pq.mouse.click(386, 768); await shot(pq, 'tel_nouveau'); await pq.mouse.click(215, 780); await shot(pq, 'tel_prive'); await pq.close();
+rpc.colombe_my_listing = { decided: false, visible: false, pupil: false }; const pv0 = await open(430, 900, true); await shot(pv0, 'tel_ville'); await pv0.close(); rpc.colombe_my_listing = { decided: true, visible: true, pupil: false, city: 'Bunia', country: 'CD' };
 const p7 = await open(430, 900, true); await p7.mouse.click(215, 396); await shot(p7, 'tel_coche'); await p7.close();
 const p8 = await open(430, 900, true);
 const film = await p8.context().newCDPSession(p8), vues = []; film.on('Page.screencastFrame', f => { vues.push(f.data); film.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });

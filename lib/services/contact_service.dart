@@ -32,6 +32,26 @@ class ContactRequest {
   );
 }
 
+/// Mon choix pour la liste « Personnes ».
+class Listing {
+  const Listing({
+    this.decided = false,
+    this.visible = false,
+    this.pupil = false,
+    this.city,
+    this.country,
+  });
+  factory Listing.fromMap(Map<String, dynamic> row) => Listing(
+    decided: row['decided'] == true,
+    visible: row['visible'] == true,
+    pupil: row['pupil'] == true,
+    city: row['city']?.toString(),
+    country: row['country']?.toString(),
+  );
+  final bool decided, visible, pupil;
+  final String? city, country;
+}
+
 enum RequestAnswer { accept, decline, report }
 
 class ContactService {
@@ -39,6 +59,34 @@ class ContactService {
   static Future<List<Map<String, dynamic>>> find(String query) async => [
     for (final row in await supabase.rpc(
       'colombe_find_people',
+      params: {'p_query': query},
+    ) as List)
+      Map<String, dynamic>.from(row as Map),
+  ];
+
+  static Future<Listing> myListing() async => Listing.fromMap(
+    Map<String, dynamic>.from(await supabase.rpc('colombe_my_listing') as Map),
+  );
+
+  static Future<void> setListing({
+    required bool visible,
+    String city = '',
+    String country = '',
+    bool adult = false,
+  }) => supabase.rpc(
+    'colombe_set_listing',
+    params: {
+      'p_visible': visible,
+      'p_city': city,
+      'p_country': country,
+      'p_adult': adult,
+    },
+  );
+
+  /// Les inscrits de la liste « Personnes », ceux de ma ville d'abord.
+  static Future<List<Map<String, dynamic>>> near([String query = '']) async => [
+    for (final row in await supabase.rpc(
+      'colombe_people_near',
       params: {'p_query': query},
     ) as List)
       Map<String, dynamic>.from(row as Map),
@@ -118,6 +166,12 @@ class ContactService {
     }
     if (text.contains('request_closed')) {
       return 'Cette demande n’est plus disponible.';
+    }
+    if (text.contains('adults_only')) {
+      return 'Cette liste est réservée aux personnes de 18 ans ou plus.';
+    }
+    if (text.contains('city_invalid')) {
+      return 'Écrivez seulement le nom de votre ville.';
     }
     if (text.contains('recipient_unavailable')) {
       return 'Cette personne n’est pas disponible.';

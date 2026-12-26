@@ -195,3 +195,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Chacun reçoit un nom d'utilisateur, avec un bouton pour inviter un ami. Un inconnu envoie d'abord une demande.
 - Toucher un membre d'un groupe ouvre une discussion privée.
 - Liste des messages plus claire, filtre « Privés », conversation avec plus de place et un seul bouton micro ou envoyer.
+
+## Mise à jour 38 : la liste Personnes
+
+- Après l'inscription, chacun peut choisir sa ville et apparaître dans la liste, ceux de la même ville d'abord.
+- Réservée aux 18 ans et plus, dans les deux sens. Une demande reste nécessaire avant d'écrire.
