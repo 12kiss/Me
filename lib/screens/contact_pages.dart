@@ -306,7 +306,7 @@ class _RequestDialogState extends State<_RequestDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Vous n’êtes pas dans la même école. La personne choisit d’accepter ou non.',
+          'C’est votre première discussion. La personne choisit d’accepter ou non.',
         ),
         const SizedBox(height: 14),
         TextField(

@@ -25,7 +25,7 @@ const feed = [[41, uid(11), 'Amina', 'text', 'Sortie au jardin botanique 🌿', 
 feed.push({ ...feed[0], id: uid(44), body: 'Mon dessin', seen: true, created_at: ago(300) }, { ...feed[0], id: uid(45), body: 'Bonne journée', created_at: ago(20) });
 const school = uid(51);
 const tables = {
-  profiles: people, messages, schools: [{ id: school, name: 'Institut Exemple', country_code: 'CD', city: 'Goma', levels: ['primary', 'secondary'] }], countries: [{ code: 'CD', name: 'RD Congo' }, { code: 'RW', name: 'Rwanda' }, { code: 'FR', name: 'France' }, { code: 'KE', name: 'Kenya' }],
+  profiles: people, messages, schools: [{ id: school, name: 'Institut Exemple', country_code: 'CD', city: 'Goma', levels: ['primary', 'secondary'] }], countries: [{ code: 'CD', name: 'RD Congo', dial_code: '+243' }, { code: 'RW', name: 'Rwanda' }, { code: 'FR', name: 'France' }, { code: 'KE', name: 'Kenya' }],
   school_memberships: [{ school_id: school, user_id: me, role: 'student' }],
   school_classes: [{ id: uid(52), school_id: school, name: '6e A' }],
   school_items: [{ id: uid(53), school_id: school, class_id: uid(52), kind: 'assignment', title: 'Fractions', published: true, created_at: ago(100), due_at: ago(-2000), subject_id: uid(61), max_points: 20 }, { id: uid(55), school_id: school, class_id: uid(52), subject_id: uid(62), kind: 'assignment', title: 'Rédaction', published: true, created_at: ago(9000), due_at: ago(3000), max_points: 20 }, { id: uid(56), school_id: school, class_id: uid(52), subject_id: uid(61), kind: 'assignment', title: 'Page 12', published: true, created_at: ago(9000), due_at: ago(5000), max_points: 20 }, { id: uid(54), school_id: school, class_id: uid(52), kind: 'timetable', title: 'Les fractions', subject_id: uid(61), published: true, starts_at: ago(-300), created_at: ago(100) }],
@@ -41,6 +41,7 @@ tables.poll_votes = [[me, 0], [uid(11), 0], [uid(13), 0], [uid(12), 1]].map(([us
 tables.conversation_deliveries = [{ conversation_id: uid(23), user_id: uid(13), last_delivered_at: ago(1) }];
 tables.conversation_reads = [{ conversation_id: uid(21), user_id: me, last_read_at: ago(42) }];
 const rpc = {
+  colombe_my_phone: '+243810000000', colombe_phone_contacts: [{ name: 'Tante Rose', phone: '+243810000001', people: [{ id: uid(17), display_name: 'Rose Exemple', username: 'rose77889', relation: 'stranger' }] }, { name: 'Oncle Jean', phone: '+243810000002', people: [] }],
   colombe_my_listing: { decided: true, visible: true, pupil: false, city: 'Bunia', country: 'CD' },
   colombe_people_near: [{ id: uid(14), display_name: 'Grâce Exemple', username: 'grace11223', city: 'Bunia', relation: 'near' }, { id: uid(15), display_name: 'Patrick Exemple', username: 'patrick33445', city: 'Bunia', relation: 'near' }, { id: uid(16), display_name: 'Esther Exemple', username: 'esther55667', city: 'Goma', relation: 'near' }],
   colombe_find_people: [{ id: uid(11), display_name: 'Amina', username: 'amina48213', relation: 'contact' }, { id: uid(12), display_name: 'Samuel', username: 'samuel70552', relation: 'school' }],
@@ -112,6 +113,7 @@ const pq = await open(430, 900, true); await pq.mouse.click(386, 768); await sho
 rpc.colombe_my_listing = { decided: false, visible: false, pupil: false }; const pv0 = await open(430, 900, true); await shot(pv0, 'tel_ville'); await pv0.close(); rpc.colombe_my_listing = { decided: true, visible: true, pupil: false, city: 'Bunia', country: 'CD' };
 const pr = await open(430, 900, true); await pr.mouse.click(215, 188); await pr.waitForTimeout(600); await pr.keyboard.type('fractions'); await shot(pr, 'tel_recherche'); await pr.close();
 const pa = await open(430, 900, true); await pa.mouse.move(215, 449); await pa.mouse.down(); await pa.waitForTimeout(800); await pa.mouse.up(); await pa.waitForTimeout(900); await pa.mouse.click(215, 868); await shot(pa, 'tel_archive'); await pa.close();
+const pn = await open(430, 900, true); await pn.mouse.click(386, 768); await pn.waitForTimeout(900); await pn.mouse.click(215, 710); await shot(pn, 'tel_nouveau_contact'); await pn.mouse.click(215, 60); await pn.waitForTimeout(900); await pn.mouse.click(408, 28); await pn.waitForTimeout(900); await pn.mouse.click(330, 136); await shot(pn, 'tel_contacts'); await pn.close();
 const p7 = await open(430, 900, true); await p7.mouse.click(215, 448); await shot(p7, 'tel_coche'); await p7.close();
 const p8 = await open(430, 900, true);
 const film = await p8.context().newCDPSession(p8), vues = []; film.on('Page.screencastFrame', f => { vues.push(f.data); film.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });

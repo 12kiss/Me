@@ -18,6 +18,7 @@ import '../services/chat_service.dart';
 import '../services/contact_service.dart';
 import '../services/language_service.dart';
 import '../services/notice_service.dart';
+import '../services/phone_service.dart';
 import '../services/read_status_service.dart';
 import '../services/status_service.dart';
 import '../utils/ui_helpers.dart';
@@ -30,6 +31,7 @@ import 'group_pages.dart';
 import 'my_code_page.dart';
 import 'notices_page.dart';
 import 'people_listing.dart';
+import 'phone_contacts.dart';
 import 'private_chat.dart';
 import 'profile_page.dart';
 import 'status_page.dart';
@@ -94,6 +96,8 @@ class _HomePageState extends State<HomePage> {
   Map<String, DateTime> _readAt = const {};
   Map<String, DateTime> _deliveredAt = const {};
   Listing? _listing;
+  List<PhoneContact> _contacts = const [];
+  bool _askPhone = false;
   List<Map<String, dynamic>> _people = const [];
   final _searchField = TextEditingController();
   _ChatSummary? _selectedChat;
@@ -119,6 +123,7 @@ class _HomePageState extends State<HomePage> {
     unawaited(_loadToday());
     unawaited(_loadPeople(first: true));
     unawaited(_loadStories());
+    unawaited(_loadContacts());
     unawaited(_loadFavorites());
     _prefs.addListener(_prefsChanged);
     _subscribeRealtime();
@@ -759,6 +764,65 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// Les contacts trouvés par leur numéro.
+  Future<void> _loadContacts() async {
+    if (widget.section == HomeSection.groups) return;
+    try {
+      final mine = await PhoneService.mine();
+      final contacts = await PhoneService.contacts();
+      if (mounted) {
+        setState(() {
+          _askPhone = mine == null;
+          _contacts = contacts;
+        });
+      }
+    } catch (_) {
+      // Les discussions s'affichent sans les contacts.
+    }
+  }
+
+  Future<void> _addMyPhone() async {
+    if (await showPhoneSheet(context, mine: true) != null) {
+      await _loadContacts();
+    }
+  }
+
+  Future<void> _addContact() async {
+    if (await addPhoneContact(context) != null) await _loadContacts();
+  }
+
+  List<Widget> _contactSection() {
+    // Ceux à qui j'écris déjà sont dans les discussions.
+    final found = [
+      for (final contact in _contacts)
+        for (final person in contact.people)
+          if (person['relation'] != 'contact') (contact, person),
+    ];
+    return [
+      if (_askPhone)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: GlowRow(
+            icon: Icons.phone_rounded,
+            color: Nuit.bleu,
+            title: 'Ajouter mon numéro',
+            subtitle: 'Pour que vos proches vous trouvent',
+            onTap: _addMyPhone,
+          ),
+        ),
+      if (found.isNotEmpty)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 2),
+          child: Text(
+            'Contacts sur COLOMBE',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+        ),
+      for (final (contact, person) in found.take(10))
+        PhonePersonTile(contact: contact, person: person),
+    ];
+  }
+
   List<Widget> _peopleSection() {
     final listing = _listing;
     if (listing == null || listing.pupil) return const [];
@@ -1261,6 +1325,16 @@ class _HomePageState extends State<HomePage> {
           children: [
             ListTile(
               leading: const GlowIcon(
+                Icons.person_add_alt_1_rounded,
+                color: Nuit.bleu,
+                size: 40,
+              ),
+              title: const Text('Nouveau contact'),
+              subtitle: const Text('Avec son numéro de téléphone'),
+              onTap: () => Navigator.pop(context, 2),
+            ),
+            ListTile(
+              leading: const GlowIcon(
                 Icons.chat_bubble_rounded,
                 color: Nuit.vert,
                 size: 40,
@@ -1284,7 +1358,11 @@ class _HomePageState extends State<HomePage> {
       ),
     );
     if (choice == null || !mounted) return;
-    await (choice == 0 ? _createPrivateChat() : _createGroup());
+    await switch (choice) {
+      0 => _createPrivateChat(),
+      1 => _createGroup(),
+      _ => _addContact(),
+    };
   }
 
   Future<void> _loadFavorites() async {
@@ -1448,6 +1526,13 @@ class _HomePageState extends State<HomePage> {
                     () => setState(() => _greetingOpen = !_greetingOpen),
                   ),
                   ('Nouveau groupe', _createGroup),
+                  (
+                    'Contacts',
+                    () async {
+                      await _push(const PhoneContactsPage());
+                      await _loadContacts();
+                    },
+                  ),
                   ('Mon code', () => _push(const MyCodePage())),
                   (
                     'Appareils connectés',
@@ -1524,6 +1609,7 @@ class _HomePageState extends State<HomePage> {
                 : RefreshIndicator(
                     onRefresh: () async {
                       unawaited(_loadPeople());
+                      unawaited(_loadContacts());
                       unawaited(_loadStories());
                       await _loadChats(silent: true);
                     },
@@ -1754,8 +1840,10 @@ class _HomePageState extends State<HomePage> {
                           _buildChatTile(chat, isGroup: chat.kind == 'group'),
                         if (!groups &&
                             query.isEmpty &&
-                            (_filter == 0 || _filter == 4))
+                            (_filter == 0 || _filter == 4)) ...[
+                          ..._contactSection(),
                           ..._peopleSection(),
+                        ],
                         if (groups && query.isEmpty && _filter == 0)
                           const SchoolGroups(),
                       ],

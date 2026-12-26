@@ -9,6 +9,7 @@ import '../services/account_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/nuit.dart';
 import 'add_device_page.dart';
+import 'phone_contacts.dart';
 import 'security_page.dart';
 import 'notices_page.dart';
 
@@ -366,6 +367,17 @@ class _AccountPageState extends State<AccountPage> {
                     if (_busy) const LinearProgressIndicator(),
                     _section('Mes informations', [
                       _row(Icons.person_outline, 'Nom', _name, _editName),
+                      _row(
+                        Icons.phone_outlined,
+                        'Numéro et contacts',
+                        'Pour être trouvé par vos proches',
+                        () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PhoneContactsPage(),
+                          ),
+                        ),
+                      ),
                       _row(
                         Icons.alternate_email,
                         'Nom d’utilisateur',

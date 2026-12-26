@@ -211,3 +211,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Statuts en haut avec un trait par statut, recherche qui interroge aussi COLOMBE IA, discussions archivées, coches de lecture dans la liste.
 - Nom et colombe en haut, accès direct aux appels et à l'assistant.
+
+## Mise à jour 41 : numéros de téléphone
+
+- Ajouter son numéro et ceux de ses proches ; un contact inscrit apparaît tout seul.
+- Numéro jamais montré, pas encore vérifié par SMS : la première discussion reste une demande.
