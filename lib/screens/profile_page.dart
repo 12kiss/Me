@@ -50,6 +50,7 @@ class _ProfilePageState extends State<ProfilePage> {
   double? _updateProgress;
   AppUpdateInfo? _updateInfo;
   String _installedVersion = '—';
+  String _installedBuild = '';
   String? _updateMessage;
 
   @override
@@ -58,7 +59,12 @@ class _ProfilePageState extends State<ProfilePage> {
     _loadProfile();
     unawaited(
       PackageInfo.fromPlatform().then((info) {
-        if (mounted) setState(() => _installedVersion = info.version);
+        if (mounted) {
+          setState(() {
+            _installedVersion = info.version;
+            _installedBuild = info.buildNumber;
+          });
+        }
       }, onError: (Object _) {}),
     );
     if (!kIsWeb) _checkForUpdates();
@@ -242,7 +248,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _updateInfo = info;
         _installedVersion = info.currentVersion;
         _updateMessage = info.isUpdateAvailable
-            ? 'La version ${info.latestVersion} est disponible.'
+            ? 'Une mise à jour est disponible.'
             : 'Votre application est à jour.';
       });
     } catch (_) {
@@ -612,7 +618,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
-                                'Nouvelle version ${_updateInfo!.latestVersion} disponible.',
+                                'Une mise à jour est prête.',
                                 style: const TextStyle(
                                   color: Color(0xFF5CE1F2),
                                   fontWeight: FontWeight.w600,
@@ -706,7 +712,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'COLOMBE · version $_installedVersion',
+                  'COLOMBE · version $_installedVersion${_installedBuild.isEmpty ? '' : ' · mise à jour $_installedBuild'}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 12, color: Nuit.soft),
                 ),

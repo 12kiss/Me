@@ -92,10 +92,10 @@ class _UpdateSheetState extends State<UpdateSheet> {
             size: 74,
           ),
           const SizedBox(height: 14),
-          GlowTitle('COLOMBE ${widget.info.latestVersion}', size: 24),
+          const GlowTitle('Mise à jour de COLOMBE', size: 24),
           const SizedBox(height: 6),
           Text(
-            'Une nouvelle version est prête (${(widget.info.sizeBytes / 1048576).ceil()} Mo).',
+            'Elle est prête (${(widget.info.sizeBytes / 1048576).ceil()} Mo).',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),

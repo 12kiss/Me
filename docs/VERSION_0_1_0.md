@@ -171,3 +171,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Message audio à l'assistant : il l'écrit, puis il répond.
 - Les réponses arrivent mot après mot, et un bouton les arrête.
 - La conversation vocale commence dès l'ouverture et répond plus vite.
+
+## Mise à jour 33 : retour à la version 0.1.0
+
+- Le numéro de version reste 0.1.0 tant que David n'en demande pas un autre. Les numéros 0.2 à 0.4 plus haut étaient de simples mises à jour.
+- Une mise à jour augmente seulement le compteur, visible en bas de Profil.
