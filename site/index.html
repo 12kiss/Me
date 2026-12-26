@@ -30,11 +30,11 @@ a{color:inherit}button,input,textarea,select{font:inherit;color:inherit}button{c
 #nav{margin-left:auto;display:flex;align-items:center;gap:clamp(18px,1.9vw,30px)}#nav a:not(.bt){position:relative;text-decoration:none;font-weight:500;padding:12px 0;white-space:nowrap}
 #nav a:not(.bt)::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:2.5px;border-radius:2px;background:var(--cyan);transform:scaleX(0);transform-origin:left;transition:transform .22s var(--e)}#nav a:hover::after,#nav a[aria-current]::after{transform:scaleX(1)}
 #nav .bt{min-height:46px;padding:8px 24px;background:var(--cyan2);box-shadow:inset 0 0 0 1.5px #16a3b0}#menu{display:none;margin-left:auto;width:48px;height:48px;border:0;border-radius:12px;background:none;place-items:center}
-@media(max-width:1180px){#tete .w{height:62px}.logo{font-size:22px}.logo svg{width:36px;height:31px}#menu{display:grid}#nav{position:absolute;top:calc(100% + 8px);left:10px;right:10px;display:grid;gap:0;padding:8px 22px 22px;background:#0a1630;border:1px solid var(--trait);border-radius:22px;box-shadow:0 24px 40px #0008;visibility:hidden;opacity:0;transform:translateY(-10px);transition:opacity .18s,transform .22s var(--e),visibility .18s}#nav.ouvert{visibility:visible;opacity:1;transform:none}#nav a:not(.bt){padding:15px 2px;font-size:19px;border-bottom:1px solid var(--trait)}#nav a:not(.bt)::after{display:none}#nav .bt{margin-top:16px}}
+@media(max-width:1340px){#tete .w{height:62px}.logo{font-size:22px}.logo svg{width:36px;height:31px}#menu{display:grid}#nav{position:absolute;top:calc(100% + 8px);left:10px;right:10px;display:grid;gap:0;padding:8px 22px 22px;background:#0a1630;border:1px solid var(--trait);border-radius:22px;box-shadow:0 24px 40px #0008;visibility:hidden;opacity:0;transform:translateY(-10px);transition:opacity .18s,transform .22s var(--e),visibility .18s}#nav.ouvert{visibility:visible;opacity:1;transform:none}#nav a:not(.bt){padding:15px 2px;font-size:19px;border-bottom:1px solid var(--trait)}#nav a:not(.bt)::after{display:none}#nav .bt{margin-top:16px}}
 </style>
 <header id="tete"><div class="w"><a class="logo" href="#accueil" aria-label="COLOMBE, accueil"><svg aria-hidden="true"><use href="#dove"/></svg>COLOMBE</a>
 <button id="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
-<nav id="nav" aria-label="Principal"><a href="#decouvrir">Découvrir</a><a href="#accueil" data-vers="ia">COLOMBE IA</a><a href="#ecoles">Pour les écoles</a><a href="#telechargements">Téléchargements</a><a href="#aide">Aide</a><a class="bt" href="app/">Ouvrir l’application</a></nav></div></header>
+<nav id="nav" aria-label="Principal"><a href="#decouvrir">Découvrir</a><a href="#accueil" data-vers="ia">COLOMBE IA</a><a href="#ecoles">Pour les écoles</a><a href="#telechargements">Téléchargements</a><a href="#aide">Aide</a><a href="#apropos">À propos</a><a href="#contact">Contact</a><a class="bt" href="app/">Ouvrir l’application</a></nav></div></header>
 
 <main>
 <section class="vue la" id="v-accueil" tabindex="-1">
@@ -208,7 +208,29 @@ a{color:inherit}button,input,textarea,select{font:inherit;color:inherit}button{c
 
 
 
-<section class="vue" id="v-confidentialite" tabindex="-1"><style>#v-confidentialite .bande{max-width:860px}#v-confidentialite h2{font-size:26px;margin:36px 0 8px}#v-confidentialite p{color:var(--doux)}</style><div class="w bande"><h1>Confidentialité et sécurité</h1><h2>Protection des mineurs</h2><p>Pas de publicité ciblée. Un inconnu doit envoyer une demande avant d’écrire. Un message ou un statut peut être signalé.</p><h2>Ce que voit l’école</h2><p>Présences, devoirs et notes de ses propres classes. Les conversations personnelles restent privées.</p><h2>Ce que voit un parent</h2><p>Uniquement les informations de son enfant, après vérification du lien par l’école.</p><h2>Assistant IA</h2><p>Il explique les leçons et ne fait pas les devoirs. Les questions sont envoyées à un service extérieur pour obtenir la réponse. N’y écrivez rien de personnel.</p><h2>Messages</h2><p>L’accès est réservé aux membres de la discussion. Les messages ne sont pas chiffrés de bout en bout.</p><h2>Supprimer son compte</h2><p>Dans l’application, ouvrez Profil, puis Mon compte. Votre compte est caché tout de suite. Vous avez 30 jours pour annuler.</p></div></section>
+<section class="vue" id="v-apropos" tabindex="-1">
+<style>
+#v-apropos .bande{max-width:980px;display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:clamp(26px,5vw,64px);align-items:center}
+.createur{padding:36px 24px;border-radius:44px;text-align:center;background:linear-gradient(135deg,#6d28d9,#be185d 60%,#c2410c);border:1px solid #ffffff59}
+.createur i{display:grid;place-items:center;width:128px;height:128px;margin:0 auto 18px;border-radius:50%;border:4px solid #7df4fa;background:#1d4ed8;font:800 44px/1 Figtree,sans-serif;font-style:normal}
+.createur b{display:block;font-size:24px;line-height:1.2}.mot{font-size:clamp(19px,2vw,23px);line-height:1.55;margin:18px 0 28px}
+@media(max-width:760px){#v-apropos .bande{grid-template-columns:1fr}}
+</style>
+<div class="w bande"><div class="createur"><i aria-hidden="true">ND</i><b>Ngbadhego David</b><span>Créateur de COLOMBE<br>Ingénieur informaticien<br>Bunia, RD Congo</span></div>
+<div><h1>Qui a créé COLOMBE ?</h1><p class="mot">« J’ai créé COLOMBE pour réunir en un seul endroit les messages et l’école. L’élève, le parent, le professeur et la direction se parlent, partagent les leçons et suivent les progrès ensemble. Je la veux simple, belle et sûre, pensée chez nous, à Bunia, et ouverte à tous. »</p><a class="bt" href="#contact">Nous contacter</a></div></div>
+</section>
+
+<section class="vue" id="v-contact" tabindex="-1">
+<style>
+#v-contact .bande{max-width:760px}#fcontact{display:grid;gap:18px;margin-top:28px}#fcontact label{display:grid;gap:7px;font-weight:600}
+#fcontact :is(input,textarea){width:100%;padding:14px 18px;border:1.5px solid #6d7fa3;border-radius:18px;background:#0b1836;color:#fff}#fcontact textarea{min-height:150px;resize:vertical}
+#fcontact .piege{position:absolute;left:-9999px}#retour{min-height:26px;font-weight:600}
+</style>
+<div class="w bande"><h1>Nous contacter</h1><p class="sous" style="margin-top:14px">Une question simple ? <a href="#aide">L’aide</a> répond tout de suite, et COLOMBE IA aussi, dans l’application. Sinon, écrivez-nous.</p>
+<form id="fcontact"><label>Votre nom<input name="name" autocomplete="name" minlength="2" maxlength="80" required></label><label>Votre adresse e-mail<input name="email" type="email" autocomplete="email" maxlength="160" required></label><label>Votre message<textarea name="message" minlength="5" maxlength="2000" required></textarea></label><label class="piege" aria-hidden="true">Site<input name="site" tabindex="-1" autocomplete="off"></label><button class="bt">Envoyer</button><p id="retour" role="status"></p></form></div>
+</section>
+
+<section class="vue" id="v-confidentialite" tabindex="-1"><style>#v-confidentialite .bande{max-width:860px}#v-confidentialite h2{font-size:26px;margin:36px 0 8px}#v-confidentialite p{color:var(--doux)}</style><div class="w bande"><h1>Confidentialité et sécurité</h1><h2>Protection des mineurs</h2><p>Pas de publicité ciblée. Un inconnu doit envoyer une demande avant d’écrire. Un message ou un statut peut être signalé.</p><h2>Ce que voit l’école</h2><p>Présences, devoirs et notes de ses propres classes. Les conversations personnelles restent privées.</p><h2>Ce que voit un parent</h2><p>Uniquement les informations de son enfant, après vérification du lien par l’école.</p><h2>Nous contacter</h2><p>Votre nom, votre adresse e-mail et votre message servent seulement à vous répondre. Seule l’équipe COLOMBE les lit.</p><h2>Assistant IA</h2><p>Il explique les leçons et ne fait pas les devoirs. Les questions sont envoyées à un service extérieur pour obtenir la réponse. N’y écrivez rien de personnel.</p><h2>Messages</h2><p>L’accès est réservé aux membres de la discussion. Les messages ne sont pas chiffrés de bout en bout.</p><h2>Supprimer son compte</h2><p>Dans l’application, ouvrez Profil, puis Mon compte. Votre compte est caché tout de suite. Vous avez 30 jours pour annuler.</p></div></section>
 
 
 
@@ -243,13 +265,17 @@ a{color:inherit}button,input,textarea,select{font:inherit;color:inherit}button{c
 #ce{border-radius:26px;overflow:hidden}#ce svg{display:block;width:100%;height:auto}#eh .w{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}@media(max-width:860px){#eh .w{grid-template-columns:minmax(0,1fr)}}
 #ce figure{margin:0}#ce figcaption{display:none}
 </style>
-<footer id="pied"><div class="w"><a class="logo" href="#accueil"><svg aria-hidden="true"><use href="#dove"/></svg>COLOMBE</a><nav aria-label="Pied de page"><a href="#telechargements">Téléchargements</a><a href="app/">COLOMBE Web</a><a href="#guide">Guide</a><a href="#aide">Aide</a><a href="#confidentialite">Confidentialité</a></nav><small>Noms, notes et messages d’exemple.</small></div></footer>
+<footer id="pied"><div class="w"><a class="logo" href="#accueil"><svg aria-hidden="true"><use href="#dove"/></svg>COLOMBE</a><nav aria-label="Pied de page"><a href="#telechargements">Téléchargements</a><a href="app/">COLOMBE Web</a><a href="#guide">Guide</a><a href="#aide">Aide</a><a href="#apropos">À propos</a><a href="#contact">Nous contacter</a><a href="#confidentialite">Confidentialité</a></nav><small>Créé par Ngbadhego David. Noms, notes et messages d’exemple.</small></div></footer>
 
 <script>
 {
 const $=i=>document.getElementById(i),q=(s,r=document)=>r.querySelector(s),qa=(s,r=document)=>[...r.querySelectorAll(s)],doux=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ic=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
+/* contact */
+$('fcontact').onsubmit=async e=>{e.preventDefault();const f=e.target,b=q('button',f),m=$('retour');if(b.disabled)return;b.disabled=true;m.textContent='Envoi…';
+try{const x=await fetch('https://tcwztbxkuuogwjhtykyl.supabase.co/functions/v1/colombe-contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))});
+if(x.ok){f.reset();m.textContent='Message envoyé. La réponse arrivera par e-mail.'}else m.textContent=x.status===429?'Trop de messages. Réessayez dans une heure.':'Vérifiez votre adresse et votre message.'}catch{m.textContent='Message non envoyé. Vérifiez votre connexion.'}b.disabled=false};
 /* contenus */
 const ECRANS=[['liste','Messages','Toutes vos conversations, les non lus et les groupes.'],['chat','Conversation','Textes, vocaux, photos et documents. Un message se modifie d’un geste.'],['ecole','Espace élève','Devoirs, cours, présences et bulletin sur un seul écran.'],['cours','Cours en direct','Vidéo et partage d’écran, jusqu’à quatre personnes.'],['devoirs','Devoirs','À rendre, rendu, corrigé : tout est clair.'],['bulletin','Bulletin','Les résultats publiés par l’école. Le parent signe depuis son téléphone.'],['ia','COLOMBE IA','Un tuteur qui explique la leçon, sans faire le devoir à la place de l’élève.'],['appel','Faire l’appel','L’enseignant note les présences, les parents des absents sont prévenus.']];
 $('ecrans').innerHTML=ECRANS.map(([k,t,d])=>`<figure id="e-${k}"><div class="ap"><img src="img/e-${k}.webp" alt="Écran ${t} de l’application" width="520" height="960" decoding="async"></div><figcaption><h3>${t}</h3><p>${d}</p></figcaption></figure>`).join('');
@@ -269,7 +295,7 @@ $('pas').innerHTML=[['Créez votre compte','Donnez votre nom, votre adresse e-ma
 fetch('downloads/manifest.json',{cache:'no-store'}).then(r=>r.json()).then(m=>{const mo=x=>x?.size_bytes?' · '+Math.round(x.size_bytes/1048576)+' Mo':'';qa('[data-info=android]').forEach(e=>e.textContent='Téléphones et tablettes'+mo(m.downloads.android));qa('[data-info=windows]').forEach(e=>e.textContent='Ordinateurs'+mo(m.downloads.windows));$('version').textContent='Version '+m.version+', publiée le '+new Date(m.generated_at).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})+'.'}).catch(()=>{});
 
 /* navigation : une seule page, transitions courtes, retour du navigateur respecté */
-const TITRES={accueil:'',decouvrir:'Découvrir',ecoles:'Pour les écoles',telechargements:'Téléchargements',aide:'Aide',guide:'Guide',confidentialite:'Confidentialité'},hauts={};let ici='accueil',cible=null;addEventListener('pointerdown',e=>{const R=document.documentElement.style,x=e.clientX,y=e.clientY;R.setProperty('--ix',x+'px');R.setProperty('--iy',y+'px');R.setProperty('--ir',Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+'px')},true);
+const TITRES={accueil:'',decouvrir:'Découvrir',ecoles:'Pour les écoles',telechargements:'Téléchargements',aide:'Aide',guide:'Guide',confidentialite:'Confidentialité',apropos:'À propos',contact:'Nous contacter'},hauts={};let ici='accueil',cible=null;addEventListener('pointerdown',e=>{const R=document.documentElement.style,x=e.clientX,y=e.clientY;R.setProperty('--ix',x+'px');R.setProperty('--iy',y+'px');R.setProperty('--ir',Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+'px')},true);
 const lisse=()=>doux?'instant':'smooth';
 const viser=()=>{if(!cible)return;const c=cible;cible=null;if(c.vers)$(c.vers)?.scrollIntoView({behavior:lisse(),block:'start'});if(c.ecran)aller(c.ecran,'instant')};
 const voir=(n,retour)=>{const pose=()=>{qa('.vue').forEach(v=>v.classList.toggle('la',v.id==='v-'+n));qa('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+n&&!a.dataset.vers));document.title=TITRES[n]?TITRES[n]+' · COLOMBE':'COLOMBE · Messagerie et école';scrollTo({top:retour?hauts[n]||0:0,behavior:'instant'});if(n==='decouvrir')etat();viser()};

@@ -33,6 +33,9 @@ Widget Function(BuildContext) _school(SchoolView view) =>
       ),
     );
 
+/// Chaque enfant a sa fiche dans l'espace de son école.
+Widget _open(BuildContext context) => const SchoolWorkspacePage();
+
 typedef SchoolLevelSpace = ({
   String title,
   String subtitle,
@@ -48,36 +51,41 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
     subtitle: 'Journée de l’enfant',
     icon: Icons.wb_sunny_rounded,
     color: Nuit.rose,
-    features: const [
+    features: [
       LevelFeature(
         Icons.schedule_rounded,
         Nuit.vert,
         'Arrivée et départ',
         'Heure notée chaque jour',
+        _open,
       ),
       LevelFeature(
         Icons.verified_user_rounded,
         Nuit.violet,
         'Qui peut venir chercher',
         'Personnes autorisées par les parents',
+        _open,
       ),
       LevelFeature(
         Icons.restaurant_rounded,
         Nuit.orange,
         'Repas et sieste',
         'Résumé de la journée',
+        _open,
       ),
       LevelFeature(
         Icons.health_and_safety_rounded,
         Nuit.rouge,
         'Santé et allergies',
         'Accès limité au personnel concerné',
+        _open,
       ),
       LevelFeature(
         Icons.photo_library_rounded,
         Nuit.bleu,
         'Photos',
         'Seulement avec l’accord des parents',
+        _open,
       ),
     ],
   ),
@@ -94,11 +102,12 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
         'Visible par le parent',
         _school(SchoolView.homework),
       ),
-      const LevelFeature(
+      LevelFeature(
         Icons.emoji_events_rounded,
         Nuit.rose,
         'Félicitations',
         'Encourager les progrès',
+        _open,
       ),
       const LevelFeature(
         Icons.headphones_rounded,
@@ -156,11 +165,12 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
         'En parler avec l’Assistant IA',
         (_) => const AiAssistantPage(),
       ),
-      const LevelFeature(
+      LevelFeature(
         Icons.gavel_rounded,
         Nuit.orange,
         'Discipline',
         'Visible par la direction et le parent',
+        _open,
       ),
     ],
   ),

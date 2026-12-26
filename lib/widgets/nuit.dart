@@ -158,7 +158,7 @@ class GlowCard extends StatelessWidget {
     this.onLongPress,
     this.selected = false,
     this.edge = true,
-    this.radius = 22,
+    this.radius = 28,
     this.margin = const EdgeInsets.symmetric(vertical: 5),
     this.padding = EdgeInsets.zero,
   });

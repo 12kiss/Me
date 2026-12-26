@@ -124,11 +124,14 @@ final ThemeData colombeTheme = () {
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: Nuit.panel,
       surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+      ),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: const Color(0xFF1C2358),
       surfaceTintColor: Colors.transparent,
-      shape: round(18),
+      shape: round(26),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: const Color(0xFF26307A),

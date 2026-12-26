@@ -312,35 +312,49 @@ class _LoginPageState extends State<LoginPage> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final (name, letter, color) in const [
-                        ('Google', 'G', Color(0xFF4285F4)),
-                        ('Microsoft', 'M', Color(0xFF0F6CBD)),
-                        ('Apple', 'A', Colors.black),
-                        ('Facebook', 'f', Color(0xFF1877F2)),
+                      for (final (name, letter, color, ink) in const [
+                        ('Google', 'G', Color(0xFFD93025), Colors.white),
+                        ('Facebook', 'f', Color(0xFF0B63D6), Colors.white),
+                        ('Microsoft', 'M', Color(0xFF107C41), Colors.white),
+                        ('Apple', 'A', Colors.white, Colors.black),
                       ])
-                        ActionChip(
-                          backgroundColor: Colors.white,
-                          avatar: CircleAvatar(
-                            backgroundColor: color,
-                            child: Text(
+                        SizedBox(
+                          width: 158,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: color,
+                              foregroundColor: ink,
+                              minimumSize: const Size(0, 50),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              shape: const StadiumBorder(),
+                            ),
+                            icon: Text(
                               letter,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
+                              style: TextStyle(
+                                color: ink,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
-                          ),
-                          label: Text(
-                            '$name · bientôt',
-                            style: const TextStyle(
-                              color: Nuit.ink,
-                              fontWeight: FontWeight.w700,
+                            label: FittedBox(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(name),
+                                  const Text(
+                                    'bientôt',
+                                    style: TextStyle(fontSize: 11),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          onPressed: () => showMsg(
-                            context,
-                            '$name arrive bientôt. Utilise ton adresse e-mail.',
+                            onPressed: () => showMsg(
+                              context,
+                              '$name arrive bientôt. Utilise ton adresse e-mail.',
+                            ),
                           ),
                         ),
                     ],

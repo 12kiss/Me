@@ -1924,7 +1924,7 @@ class _ChatPageState extends State<ChatPage> {
         flexibleSpace: Container(
           decoration: BoxDecoration(
             borderRadius: const BorderRadius.vertical(
-              bottom: Radius.circular(26),
+              bottom: Radius.circular(34),
             ),
             border: Border.all(color: _tint.withValues(alpha: .8)),
             gradient: LinearGradient(

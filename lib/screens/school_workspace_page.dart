@@ -11,6 +11,7 @@ import '../widgets/fee_list.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_orbit.dart';
 import '../widgets/school_spaces.dart';
+import '../widgets/student_life.dart';
 import 'ai_assistant_page.dart';
 import '../widgets/parent_overview.dart';
 import '../widgets/school_overview.dart';
@@ -2023,17 +2024,27 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     final attendance = _of('school_attendance', id);
     _show(
       'Fiche élève · ${_name(id)}',
-      StudentSheet(
-        items: _published
-            .where((i) => i['class_id'] == enrollment['class_id'])
-            .toList(),
-        submissions: _of('school_submissions', id),
-        attendance: attendance,
-        now: DateTime.now(),
-        onAttendance: () => _show(
-          'Présences · ${_name(id)}',
-          AttendanceView(attendance: attendance, now: DateTime.now()),
-        ),
+      Column(
+        children: [
+          StudentSheet(
+            items: _published
+                .where((i) => i['class_id'] == enrollment['class_id'])
+                .toList(),
+            submissions: _of('school_submissions', id),
+            attendance: attendance,
+            now: DateTime.now(),
+            onAttendance: () => _show(
+              'Présences · ${_name(id)}',
+              AttendanceView(attendance: attendance, now: DateTime.now()),
+            ),
+          ),
+          StudentLife(
+            school: _school,
+            student: id,
+            name: _name(id),
+            staff: true,
+          ),
+        ],
       ),
     );
   }
@@ -2329,6 +2340,11 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           ],
         ),
         const SizedBox(height: 10),
+        StudentLife(
+          school: _school,
+          student: supabase.auth.currentUser?.id ?? '',
+          name: 'Félicitations',
+        ),
         GlowRow(
           icon: Icons.stairs_rounded,
           color: Nuit.violet,
@@ -2458,6 +2474,12 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                   onDownload: _exportReport,
                   onContact: _contact,
                   onRemove: _removeChild,
+                  life: (child, name) => StudentLife(
+                    school: _school,
+                    student: child,
+                    name: name,
+                    parent: true,
+                  ),
                 ),
               if (_admin)
                 SchoolOverview(

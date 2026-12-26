@@ -63,7 +63,7 @@ class ContactProfilePage extends StatelessWidget {
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               color: const Color(0x4D6D28D9),
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(44),
               border: Border.all(color: const Color(0x33FFFFFF)),
             ),
             child: Column(

@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/media_service.dart';
 import '../services/status_service.dart';
 import '../services/voice_player.dart';
+import '../widgets/status_video.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/colombe_avatar.dart';
 import '../widgets/media_content.dart';
@@ -121,6 +122,36 @@ class _StatusPageState extends State<StatusPage> {
     }
   }
 
+  Future<void> _publishVideo() async {
+    try {
+      final picked = await ImagePicker().pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(minutes: 1),
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      final type = videoType(bytes);
+      if (type == null) {
+        showMsg(context, 'Choisis une vidéo MP4, MOV ou WebM.', isError: true);
+        return;
+      }
+      if (bytes.lengthInBytes > 20 * 1024 * 1024) {
+        showMsg(context, 'La vidéo doit faire 20 Mo maximum.', isError: true);
+        return;
+      }
+      await _publish(
+        () => StatusService.publish(
+          kind: 'video',
+          bytes: bytes,
+          contentType: type,
+        ),
+      );
+    } catch (_) {
+      if (mounted) showMsg(context, 'Vidéo illisible.', isError: true);
+    }
+  }
+
   Future<void> _publishMusic() async {
     try {
       final files = await FilePicker.pickFiles(
@@ -229,6 +260,12 @@ class _StatusPageState extends State<StatusPage> {
                     Nuit.rose,
                     'Photo',
                     _publishPhoto,
+                  ),
+                  _add(
+                    Icons.movie_rounded,
+                    Nuit.violet,
+                    'Vidéo',
+                    _publishVideo,
                   ),
                   _add(
                     Icons.music_note_rounded,
@@ -441,6 +478,7 @@ class _StatusViewerPageState extends State<StatusViewerPage>
         if (!mounted || _item.id != item.id) return;
         setState(() => _url = url);
         if (_sound) return await _play(url);
+        if (item.kind == 'video') return;
       }
       if (mounted && _item.id == item.id) _progress.forward();
     } catch (_) {
@@ -577,6 +615,22 @@ class _StatusViewerPageState extends State<StatusViewerPage>
         fontWeight: FontWeight.w700,
       ),
     );
+    if (item.kind == 'video') {
+      return _url == null
+          ? const Center(child: CircularProgressIndicator())
+          : StatusVideo(
+              key: ValueKey(item.id),
+              url: _url!,
+              onProgress: (value) {
+                if (mounted && _item.id == item.id) {
+                  _progress.value = value.clamp(0, .99);
+                }
+              },
+              onDone: () {
+                if (mounted && _item.id == item.id) _move(1);
+              },
+            );
+    }
     if (item.kind == 'photo') {
       return Column(
         children: [

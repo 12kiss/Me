@@ -63,6 +63,7 @@ class StatusItem {
       'photo' => '📷 Photo',
       'voice' => '🎤 Voix',
       'music' => '🎵 Musique',
+      'video' => '🎬 Vidéo',
       _ => '',
     };
     if (label.isEmpty) return body;
@@ -113,6 +114,21 @@ String statusAge(DateTime from, DateTime now) {
   return 'Il y a ${age.inHours} h';
 }
 
+/// Le vrai format, lu dans le fichier : le nom peut tromper.
+String? videoType(Uint8List bytes) {
+  if (bytes.length < 12) return null;
+  if (bytes[0] == 0x1A &&
+      bytes[1] == 0x45 &&
+      bytes[2] == 0xDF &&
+      bytes[3] == 0xA3) {
+    return 'video/webm';
+  }
+  if (String.fromCharCodes(bytes, 4, 8) != 'ftyp') return null;
+  return String.fromCharCodes(bytes, 8, 10) == 'qt'
+      ? 'video/quicktime'
+      : 'video/mp4';
+}
+
 abstract final class StatusService {
   static const _bucket = 'colombe-statuts';
 
@@ -137,9 +153,11 @@ abstract final class StatusService {
       final extension = switch (contentType) {
         'image/jpeg' => 'jpg',
         'audio/mpeg' => 'mp3',
-        'audio/webm' => 'webm',
+        'audio/webm' || 'video/webm' => 'webm',
         'audio/wav' => 'wav',
         'audio/aac' => 'aac',
+        'video/mp4' => 'mp4',
+        'video/quicktime' => 'mov',
         _ => 'm4a',
       };
       path = '${supabase.auth.currentUser!.id}/$id.$extension';
@@ -222,7 +240,7 @@ abstract final class StatusService {
       return 'Limite de 30 statuts par jour atteinte.';
     }
     if (text.contains('status_file') || text.contains('mime')) {
-      return 'Ce fichier n’est pas accepté. 10 Mo maximum.';
+      return 'Ce fichier n’est pas accepté, ou il est trop lourd.';
     }
     if (text.contains('status_not_available')) {
       return 'Ce statut n’est plus disponible.';

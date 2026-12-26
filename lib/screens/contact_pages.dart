@@ -170,6 +170,13 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
   }
 }
 
+/// Demande un petit mot de présentation avant d'écrire à une personne.
+Future<String?> askContactMessage(BuildContext context, String name) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _RequestDialog(name: name),
+    );
+
 class _RequestDialog extends StatefulWidget {
   const _RequestDialog({required this.name});
   final String name;

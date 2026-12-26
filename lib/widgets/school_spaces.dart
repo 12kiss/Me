@@ -124,7 +124,7 @@ class SpacePanel extends StatelessWidget {
     child: Material(
       color: const Color(0xD9141A44),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(28),
         side: const BorderSide(color: Color(0x33FFFFFF)),
       ),
       clipBehavior: Clip.antiAlias,

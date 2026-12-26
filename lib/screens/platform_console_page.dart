@@ -17,6 +17,8 @@ class PlatformConsolePage extends StatefulWidget {
 class _PlatformConsolePageState extends State<PlatformConsolePage> {
   Map<String, dynamic>? _data;
   Map<String, dynamic>? _live;
+  List<Map<String, dynamic>> _mail = const [];
+  List<Map<String, dynamic>> _pros = const [];
   Timer? _timer;
   String? _error;
   bool _busy = true;
@@ -49,7 +51,35 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
     }
   }
 
+  Future<void> _loadInbox() async {
+    try {
+      final mail = await supabase
+          .from('contact_messages')
+          .select()
+          .order('created_at', ascending: false)
+          .limit(100);
+      final pros = await supabase.rpc('colombe_pro_requests') as List;
+      if (!mounted) return;
+      setState(() {
+        _mail = mail;
+        _pros = List<Map<String, dynamic>>.from(pros);
+      });
+    } catch (_) {
+      // Le reste de la console reste utilisable.
+    }
+  }
+
+  Future<void> _act(String rpc, Map<String, dynamic> params) async {
+    try {
+      await supabase.rpc(rpc, params: params);
+      await _loadInbox();
+    } catch (_) {
+      if (mounted) showMsg(context, 'Action impossible.', isError: true);
+    }
+  }
+
   Future<void> _load() async {
+    unawaited(_loadInbox());
     if (mounted) {
       setState(() {
         _busy = true;
@@ -155,6 +185,67 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
                         ),
                         subtitle: Text(
                           _states[school['status']] ?? 'Sans abonnement',
+                        ),
+                      ),
+                  ],
+                ),
+                _section(
+                  Icons.mail_rounded,
+                  Nuit.bleu,
+                  'Messages reçus',
+                  '${_mail.where((m) => m['handled_at'] == null).length} à lire',
+                  [
+                    for (final mail in _mail)
+                      ListTile(
+                        title: SelectableText(
+                          '${mail['name']} · ${mail['email']}',
+                        ),
+                        subtitle: SelectableText(
+                          '${mail['body']}\n${_day(mail['created_at'])}',
+                        ),
+                        trailing: mail['handled_at'] == null
+                            ? TextButton(
+                                onPressed: () => _act('colombe_contact_done', {
+                                  'p_id': mail['id'],
+                                }),
+                                child: const Text('Traité'),
+                              )
+                            : const Icon(Icons.done_rounded),
+                      ),
+                  ],
+                ),
+                _section(
+                  Icons.star_rounded,
+                  Nuit.orange,
+                  'Profils Pro à vérifier',
+                  '${_pros.length} en attente',
+                  [
+                    for (final pro in _pros)
+                      ListTile(
+                        title: Text('${pro['name']} · ${pro['title']}'),
+                        subtitle: Text(
+                          '${(pro['subjects'] as List).join(', ')}${pro['city'].toString().isEmpty ? '' : ' · ${pro['city']}'}\n${pro['bio']}',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Refuser',
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => _act('colombe_review_pro', {
+                                'p_user': pro['user_id'],
+                                'p_accept': false,
+                              }),
+                            ),
+                            IconButton(
+                              tooltip: 'Identité vérifiée, accepter',
+                              icon: const Icon(Icons.verified_rounded),
+                              onPressed: () => _act('colombe_review_pro', {
+                                'p_user': pro['user_id'],
+                                'p_accept': true,
+                              }),
+                            ),
+                          ],
                         ),
                       ),
                   ],

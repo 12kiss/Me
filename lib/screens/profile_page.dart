@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import '../widgets/colombe_avatar.dart';
 import '../services/avatar_design_service.dart';
 
@@ -19,10 +20,12 @@ import '../services/language_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/nuit.dart';
 import '../widgets/lock_gate.dart';
+import 'about_page.dart';
 import 'account_page.dart';
 import 'ai_assistant_page.dart';
 import 'ai_voice_page.dart';
 import 'notices_page.dart';
+import 'pro_page.dart';
 import 'tools_page.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -393,7 +396,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     gradient: Nuit.carte,
-                    borderRadius: BorderRadius.circular(30),
+                    borderRadius: BorderRadius.circular(44),
                     border: Border.all(color: const Color(0x59FFFFFF)),
                   ),
                   child: Column(
@@ -533,6 +536,27 @@ class _ProfilePageState extends State<ProfilePage> {
                   title: 'Voix de l’assistant',
                   subtitle: 'Trois voix au choix',
                   onTap: () => pickAiVoice(context),
+                ),
+                GlowRow(
+                  icon: Icons.star_rounded,
+                  color: Nuit.orange,
+                  title: 'Profil Pro',
+                  subtitle: 'Enseignants vérifiés par COLOMBE',
+                  onTap: () => _go(const ProPage()),
+                ),
+                GlowRow(
+                  icon: Icons.mail_rounded,
+                  color: Nuit.bleu,
+                  title: 'Nous contacter',
+                  subtitle: 'Une question, une idée',
+                  onTap: () => _go(const ContactPage()),
+                ),
+                GlowRow(
+                  icon: Icons.auto_awesome_rounded,
+                  color: Nuit.violet,
+                  title: 'À propos',
+                  subtitle: 'Le créateur de COLOMBE',
+                  onTap: () => _go(const AboutPage()),
                 ),
                 const SizedBox(height: 8),
                 ValueListenableBuilder<String>(

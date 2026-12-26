@@ -8,6 +8,8 @@ import '../services/notice_service.dart';
 import 'chat_page.dart';
 import 'contact_pages.dart';
 import 'content_pages.dart';
+import 'platform_console_page.dart';
+import 'pro_page.dart';
 import 'school_chat_page.dart';
 import 'school_workspace_page.dart';
 
@@ -71,6 +73,10 @@ Future<void> openNotice(
       await push(const LearningResourcesPage());
     case 'requests':
       await push(const ContactRequestsPage());
+    case 'console':
+      await push(const PlatformConsolePage());
+    case 'profile':
+      await push(const ProPage());
   }
 }
 

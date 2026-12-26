@@ -156,3 +156,11 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Appel audio et appel vidéo en haut de chaque groupe ; les membres sont dans les trois points.
 - Dans un appel à 3 ou 4, les invités sont maintenant reliés entre eux, pas seulement à celui qui appelle.
 - Page Appels et réunions : groupes en haut, appels privés en dessous.
+
+## Version 0.3.9 : vie de l'école, Profil Pro, contact
+
+- Félicitations et discipline, journée de l'enfant, fiche santé et personnes autorisées.
+- Profil Pro des enseignants, visible seulement après vérification.
+- Statuts vidéo (une minute, 20 Mo).
+- « À propos » et « Nous contacter » dans l'application et sur le site.
+- Boutons de connexion en couleur, profils et cartes plus arrondis.

@@ -78,6 +78,7 @@ class ParentOverview extends StatefulWidget {
     this.fees = const [],
     this.feePayments = const [],
     this.now,
+    this.life,
   });
 
   final List<ParentRow> links, classes, enrollments, items, submissions;
@@ -87,6 +88,9 @@ class ParentOverview extends StatefulWidget {
   final ValueChanged<ParentRow> onRemove;
   final VoidCallback onContact;
   final DateTime? now;
+
+  /// La vie de l'enfant : félicitations, journée et fiche santé.
+  final Widget Function(String child, String name)? life;
 
   @override
   State<ParentOverview> createState() => _ParentOverviewState();
@@ -281,6 +285,7 @@ class _ParentOverviewState extends State<ParentOverview> {
               onTap: () => widget.onOpenItem(upcoming.first),
             ),
           ),
+        if (widget.life != null) widget.life!(child, childName(link)),
         _title('Absences et retards'),
         if (missed.isEmpty)
           _card(
