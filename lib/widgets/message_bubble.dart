@@ -7,6 +7,7 @@ import '../services/language_service.dart';
 import '../services/media_service.dart';
 import 'media_content.dart';
 import 'message_extras.dart';
+import 'nuit.dart';
 
 const messageReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -170,12 +171,13 @@ class MessageContent extends StatelessWidget {
     final failed = message['failed'] == true;
     final time = DateTime.tryParse(message['created_at']?.toString() ?? '')
         ?.toLocal();
-    final ink = mine ? const Color(0xFF06102A) : Colors.white;
-    final soft = mine ? const Color(0xFF1B2A5E) : Colors.white70;
+    const ink = Colors.white;
+    final soft = mine ? const Color(0xD9FFFFFF) : Nuit.soft;
     final text = Text(
       deleted ? 'Message supprimé' : (message['body'] ?? '').toString(),
       style: TextStyle(
-        fontSize: 15,
+        fontSize: 16,
+        height: 1.32,
         fontWeight: media?['kind'] == 'poll' ? FontWeight.w800 : null,
         color: deleted ? soft : ink,
         fontStyle: deleted ? FontStyle.italic : null,
@@ -229,7 +231,7 @@ class MessageContent extends StatelessWidget {
                       ? Icons.done_all_rounded
                       : Icons.check_rounded,
                   size: 14,
-                  color: read && !pending ? const Color(0xFF0B4FA8) : soft,
+                  color: read && !pending ? const Color(0xFF8FF3FF) : soft,
                   semanticLabel: failed
                       ? 'Échec'
                       : pending

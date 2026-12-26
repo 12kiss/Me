@@ -187,6 +187,9 @@ class ColombeAvatar extends StatelessWidget {
   final int? design;
   final double radius;
   final bool group;
+
+  /// Un anneau de couleur : cette personne a un statut à regarder.
+  final bool story;
   const ColombeAvatar({
     super.key,
     required this.name,
@@ -194,6 +197,7 @@ class ColombeAvatar extends StatelessWidget {
     this.design,
     this.radius = 24,
     this.group = false,
+    this.story = false,
   });
 
   @override
@@ -209,27 +213,32 @@ class ColombeAvatar extends StatelessWidget {
     return Container(
       width: radius * 2,
       height: radius * 2,
-      padding: EdgeInsets.all(ring),
-      decoration: const BoxDecoration(
+      padding: EdgeInsets.all(story ? ring + .5 : 0),
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: SweepGradient(
-          colors: [
-            Nuit.aqua,
-            Color(0xFFA78BFA),
-            Color(0xFFF472B6),
-            Color(0xFFFBBF24),
-            Nuit.aqua,
-          ],
-        ),
+        gradient: !story
+            ? null
+            : const SweepGradient(
+                colors: [
+                  Nuit.aqua,
+                  Color(0xFFA78BFA),
+                  Color(0xFFF472B6),
+                  Color(0xFFFBBF24),
+                  Nuit.aqua,
+                ],
+              ),
       ),
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF0B0F2C), width: ring),
+          border: story ? Border.all(color: Nuit.ink, width: ring) : null,
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color.lerp(tint, Colors.white, .15)!, tint],
+            colors: [
+              Color.lerp(tint, Colors.white, .22)!,
+              Color.lerp(tint, Nuit.ink, .18)!,
+            ],
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -254,7 +263,7 @@ class ColombeAvatar extends StatelessWidget {
       style: TextStyle(
         color: Colors.white,
         fontWeight: FontWeight.w700,
-        fontSize: radius * .72,
+        fontSize: radius * .7,
       ),
     ),
   );

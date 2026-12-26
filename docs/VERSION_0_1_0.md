@@ -200,3 +200,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Après l'inscription, chacun peut choisir sa ville et apparaître dans la liste, ceux de la même ville d'abord.
 - Réservée aux 18 ans et plus, dans les deux sens. Une demande reste nécessaire avant d'écrire.
+
+## Mise à jour 39 : nouveau design
+
+- Police Figtree, la même que le site, avec de vraies graisses.
+- Fond calme, surfaces sobres, une seule couleur d'action. Statuts en haut des messages.
+- Conversation refaite : bulles, fond dessiné, barre d'écriture.

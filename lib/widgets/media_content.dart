@@ -288,7 +288,7 @@ class _VoiceContentState extends State<VoiceContent> {
 
   @override
   Widget build(BuildContext context) {
-    final ink = widget.mine ? const Color(0xFF06102A) : Colors.white;
+    const ink = Colors.white;
     final bars = [
       for (final value in _media['wave'] as List? ?? const [])
         (value as num).toDouble(),

@@ -17,6 +17,7 @@ import '../services/contact_service.dart';
 import '../services/language_service.dart';
 import '../services/notice_service.dart';
 import '../services/read_status_service.dart';
+import '../services/status_service.dart';
 import '../utils/ui_helpers.dart';
 import 'chat_page.dart';
 import 'contact_pages.dart';
@@ -25,6 +26,7 @@ import 'notices_page.dart';
 import 'people_listing.dart';
 import 'private_chat.dart';
 import 'profile_page.dart';
+import 'status_page.dart';
 
 class _ChatSummary {
   final String id;
@@ -82,6 +84,7 @@ class _HomePageState extends State<HomePage> {
   List<String> _allToday = const [];
   bool _expanded = false;
   bool _greetingOpen = false;
+  List<StatusThread> _stories = const [];
   Listing? _listing;
   List<Map<String, dynamic>> _people = const [];
   final _searchField = TextEditingController();
@@ -107,6 +110,7 @@ class _HomePageState extends State<HomePage> {
     _loadChats();
     unawaited(_loadToday());
     unawaited(_loadPeople(first: true));
+    unawaited(_loadStories());
     unawaited(_loadFavorites());
     _prefs.addListener(_prefsChanged);
     _subscribeRealtime();
@@ -528,6 +532,115 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _loadStories() async {
+    if (widget.section == HomeSection.groups) return;
+    try {
+      final stories = await StatusService.load();
+      if (mounted) setState(() => _stories = stories);
+    } catch (_) {
+      // Les discussions s'affichent sans les statuts.
+    }
+  }
+
+  Future<void> _openStory(StatusThread? thread) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => thread == null
+            ? const StatusPage()
+            : StatusViewerPage(thread: thread),
+      ),
+    );
+    await _loadStories();
+  }
+
+  Widget _storyPlace({
+    required String label,
+    required Widget avatar,
+    required VoidCallback onTap,
+    bool bold = false,
+  }) => SizedBox(
+    width: 76,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Column(
+        children: [
+          const SizedBox(height: 4),
+          avatar,
+          const SizedBox(height: 6),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: bold ? Nuit.text : Nuit.soft,
+              fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// Les statuts des contacts, en haut des discussions.
+  Widget _storyStrip() => SizedBox(
+    height: 98,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      children: [
+        _storyPlace(
+          label: 'Mon statut',
+          onTap: () => _openStory(null),
+          avatar: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ColombeAvatar(
+                name: _profiles[_myId] ?? 'Moi',
+                radius: 30,
+                photoUrl: _profileAvatars[_myId],
+                design: _avatarDesigns[_myId],
+                story: _stories.any((thread) => thread.mine),
+              ),
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: Nuit.aqua,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Nuit.ink, width: 2.5),
+                  ),
+                  child: const Icon(
+                    Icons.add_rounded,
+                    size: 14,
+                    color: Nuit.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        for (final thread in _stories.where((thread) => !thread.mine))
+          _storyPlace(
+            label: thread.last.name.split(' ').first,
+            bold: !thread.allSeen,
+            onTap: () => _openStory(thread),
+            avatar: ColombeAvatar(
+              name: thread.last.name,
+              radius: 30,
+              photoUrl: thread.last.avatarUrl,
+              design: thread.last.avatarDesign,
+              story: !thread.allSeen,
+            ),
+          ),
+      ],
+    ),
+  );
+
   /// La liste « Personnes ». La première fois, propose de choisir sa ville.
   Future<void> _loadPeople({bool first = false}) async {
     if (widget.section == HomeSection.groups) return;
@@ -578,12 +691,21 @@ class _HomePageState extends State<HomePage> {
         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
       ),
       subtitle: Text(
-        '📍 ${person['city']}',
+        '${person['city']}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(color: Nuit.soft, fontSize: 15),
       ),
-      trailing: OutlinedButton(onPressed: write, child: const Text('Écrire')),
+      trailing: TextButton(
+        style: TextButton.styleFrom(
+          backgroundColor: Nuit.raised,
+          foregroundColor: Nuit.text,
+          minimumSize: const Size(64, 38),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+        ),
+        onPressed: write,
+        child: const Text('Écrire'),
+      ),
       onTap: write,
     );
   }
@@ -770,11 +892,7 @@ class _HomePageState extends State<HomePage> {
         ? profileStatus
         : (isGroup ? 'Ouvrir le groupe' : 'Ouvrir la conversation');
 
-    final presence = switch (chat.presenceStatus) {
-      'busy' => Nuit.rouge,
-      'away' => Colors.grey,
-      _ => const Color(0xFF34E58A),
-    };
+    const presence = Color(0xFF2FD37F);
     final sender = chat.lastSender;
     final author = draft.isNotEmpty || (chat.lastBody ?? '').trim().isEmpty
         ? ''
@@ -803,7 +921,7 @@ class _HomePageState extends State<HomePage> {
                     photoUrl: chat.avatarUrl,
                     design: _avatarDesigns[chat.profileId],
                   ),
-                  if (!isGroup)
+                  if (!isGroup && chat.presenceStatus == 'available')
                     Positioned(
                       right: 0,
                       bottom: 0,
@@ -825,9 +943,7 @@ class _HomePageState extends State<HomePage> {
                   constraints: const BoxConstraints(minHeight: 76),
                   padding: const EdgeInsets.fromLTRB(0, 10, 16, 10),
                   decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: Color(0x1FFFFFFF)),
-                    ),
+                    border: Border(bottom: BorderSide(color: Nuit.line)),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -919,7 +1035,7 @@ class _HomePageState extends State<HomePage> {
                                 horizontal: 6,
                               ),
                               decoration: BoxDecoration(
-                                gradient: Nuit.mine,
+                                color: Nuit.aqua,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -958,52 +1074,14 @@ class _HomePageState extends State<HomePage> {
           (chat) => _isUnread(chat) && !_prefs.isHidden(chat.id, chat.lastAt),
         )
         .length;
-    final hello = '${hour < 18 ? '🌅 Bonjour' : '🌙 Bonsoir'} $name'.trim();
-    if (!_greetingOpen) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
-        child: Material(
-          color: const Color(0xFF55307F),
-          borderRadius: BorderRadius.circular(22),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => setState(() => _greetingOpen = true),
-            child: SizedBox(
-              height: 44,
-              child: Row(
-                children: [
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      unread > 0
-                          ? '$hello · $unread non lue${unread > 1 ? 's' : ''}'
-                          : hello,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  const Text('Ma journée', style: TextStyle(color: Nuit.soft)),
-                  const Icon(Icons.expand_more_rounded, color: Nuit.soft),
-                  const SizedBox(width: 10),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    final hello = '${hour < 18 ? 'Bonjour' : 'Bonsoir'} $name'.trim();
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0x4DFFFFFF)),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF7A4A22), Color(0xFF7B2F6B), Color(0xFF4C2A9A)],
-        ),
+        borderRadius: BorderRadius.circular(20),
+        color: const Color(0xFF141B2B),
+        border: Border.all(color: Nuit.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1043,17 +1121,17 @@ class _HomePageState extends State<HomePage> {
             children: [
               if (_allToday.isNotEmpty)
                 ActionChip(
-                  label: Text(_expanded ? '▴ Réduire' : '▾ Tout voir'),
+                  label: Text(_expanded ? 'Réduire' : 'Tout voir'),
                   onPressed: () => setState(() => _expanded = !_expanded),
                 ),
               if (widget.onDashboard != null)
                 ActionChip(
-                  label: const Text('📊 Mon tableau de bord'),
+                  label: const Text('Mon tableau de bord'),
                   onPressed: widget.onDashboard,
                 ),
               if (widget.onSchool != null)
                 ActionChip(
-                  label: const Text('🎓 Voir mon école'),
+                  label: const Text('Voir mon école'),
                   onPressed: widget.onSchool,
                 ),
               ActionChip(
@@ -1231,6 +1309,14 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: GlowTitle(groups ? 'Groupes' : 'Messages'),
         actions: [
+          if (!groups)
+            IconButton(
+              tooltip: 'Ma journée',
+              isSelected: _greetingOpen,
+              icon: const Icon(Icons.today_outlined),
+              selectedIcon: const Icon(Icons.today_rounded),
+              onPressed: () => setState(() => _greetingOpen = !_greetingOpen),
+            ),
           const NoticeBell(),
           if (all)
             IconButton(
@@ -1249,10 +1335,10 @@ class _HomePageState extends State<HomePage> {
             ),
         ],
       ),
-      floatingActionButton: RoundAction(
-        icon: groups ? Icons.group_add_rounded : Icons.add_rounded,
-        color: Nuit.violet,
-        size: 56,
+      floatingActionButton: GradientAction(
+        icon: groups ? Icons.group_add_rounded : Icons.edit_rounded,
+        size: 58,
+        radius: 20,
         tooltip: groups ? 'Nouveau groupe' : 'Nouvelle discussion',
         onPressed: groups ? _createGroup : _newDiscussion,
       ),
@@ -1264,13 +1350,15 @@ class _HomePageState extends State<HomePage> {
                 : RefreshIndicator(
                     onRefresh: () async {
                       unawaited(_loadPeople());
+                      unawaited(_loadStories());
                       await _loadChats(silent: true);
                     },
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 84),
                       children: [
-                        if (!groups && _loadError == null) _greetingCard(),
+                        if (!groups && _greetingOpen && _loadError == null)
+                          _greetingCard(),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
                           child: TextField(
@@ -1283,6 +1371,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                         ),
+                        if (!groups && query.isEmpty) _storyStrip(),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.symmetric(
@@ -1309,14 +1398,9 @@ class _HomePageState extends State<HomePage> {
                                     ),
                                   ),
                                   selected: _filter == i,
-                                  backgroundColor: Nuit.at(i)
-                                      .withValues(alpha: .3),
-                                  side: BorderSide(color: Nuit.at(i)),
                                   labelStyle: TextStyle(
-                                    color: _filter == i
-                                        ? Nuit.ink
-                                        : Colors.white,
-                                    fontWeight: FontWeight.w700,
+                                    color: _filter == i ? Nuit.ink : Nuit.text,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                   onSelected: (_) =>
                                       setState(() => _filter = i),

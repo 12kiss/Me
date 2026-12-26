@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../services/language_service.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,10 +6,14 @@ import 'colombe_brand.dart';
 
 /// Couleurs de la simulation COLOMBE.
 abstract final class Nuit {
-  static const ink = Color(0xFF080B22);
-  static const panel = Color(0xFF141A44);
-  static const text = Color(0xFFF2F5FF);
-  static const soft = Color(0xFFB7C2EA);
+  static const ink = Color(0xFF090D18);
+  static const panel = Color(0xFF121827);
+
+  /// Une surface posée sur le fond : champ, bulle reçue, carte.
+  static const raised = Color(0xFF1B2336);
+  static const line = Color(0x14FFFFFF);
+  static const text = Color(0xFFF3F6FC);
+  static const soft = Color(0xFF9AA6C0);
   static const aqua = Color(0xFF5CE1F2);
   static const cyan = Color(0xFF0FA3B8);
   static const rose = Color(0xFFE0528C);
@@ -36,6 +38,13 @@ abstract final class Nuit {
     end: Alignment.bottomRight,
     colors: [aqua, Color(0xFF8F9BFF)],
   );
+
+  /// Mes messages et l'action principale.
+  static const bulle = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF2B6BE6), Color(0xFF6C4DE6)],
+  );
   static const carte = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -43,7 +52,7 @@ abstract final class Nuit {
   );
 }
 
-/// Fond bleu nuit avec aurores, vagues et étoiles.
+/// Fond bleu nuit très calme, avec une lueur en haut.
 class NuitBackground extends StatelessWidget {
   const NuitBackground({super.key, required this.child});
   final Widget child;
@@ -77,46 +86,8 @@ class _SkyPainter extends CustomPainter {
       );
     }
 
-    glow(.95, 0, 1.1, const Color(0x777C3AED));
-    glow(0, .6, 1, const Color(0x660891B2));
-    glow(.85, 1, .9, const Color(0x55DB2777));
-
-    void wave(double top, double swing, Color color) {
-      final path = Path()
-        ..moveTo(0, size.height * top)
-        ..cubicTo(
-          size.width * .3,
-          size.height * (top - swing),
-          size.width * .55,
-          size.height * (top + swing),
-          size.width,
-          size.height * (top - swing * .4),
-        )
-        ..lineTo(size.width, size.height)
-        ..lineTo(0, size.height)
-        ..close();
-      canvas.drawPath(path, Paint()..color = color);
-    }
-
-    wave(.3, .07, const Color(0x141D4ED8));
-    wave(.62, .08, const Color(0x1AA21CAF));
-    wave(.84, .05, const Color(0x1A0E7490));
-
-    final random = math.Random(7);
-    final star = Paint();
-    for (var i = 0; i < 46; i++) {
-      star.color = Colors.white.withValues(
-        alpha: .18 + random.nextDouble() * .5,
-      );
-      canvas.drawCircle(
-        Offset(
-          random.nextDouble() * size.width,
-          random.nextDouble() * size.height,
-        ),
-        .5 + random.nextDouble() * 1.1,
-        star,
-      );
-    }
+    glow(.9, -.05, .8, const Color(0x3D5B4BE0));
+    glow(.05, -.05, .7, const Color(0x290E8FB0));
   }
 
   @override
@@ -148,7 +119,7 @@ class NuitTransitions extends PageTransitionsBuilder {
   );
 }
 
-/// Carte de verre teintée, avec le trait lumineux à gauche.
+/// Carte sobre posée sur le fond. La couleur ne sert qu'à la sélection.
 class GlowCard extends StatelessWidget {
   const GlowCard({
     super.key,
@@ -174,49 +145,31 @@ class GlowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = BorderRadius.circular(radius);
-    return Container(
-      margin: margin,
-      decoration: BoxDecoration(
-        borderRadius: shape,
-        color: color.withValues(alpha: .9),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x40000000),
-            blurRadius: 16,
-            offset: Offset(0, 7),
+    final corner = radius > 22 ? 20.0 : radius;
+    return Padding(
+      padding: margin,
+      child: Material(
+        color: selected
+            ? Color.alphaBlend(color.withValues(alpha: .28), Nuit.raised)
+            : const Color(0xFF141B2B),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(corner),
+          side: BorderSide(
+            color: selected ? color.withValues(alpha: .7) : Nuit.line,
           ),
-        ],
-      ),
-      padding: EdgeInsets.fromLTRB(edge ? 4 : 1, 1, 1, 1),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius - 1),
-        child: Material(
-          color: Nuit.ink,
-          child: Ink(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  color.withValues(alpha: selected ? .75 : .42),
-                  color.withValues(alpha: selected ? .5 : .12),
-                ],
-              ),
-            ),
-            child: InkWell(
-              onTap: onTap,
-              onLongPress: onLongPress,
-              child: Padding(padding: padding, child: child),
-            ),
-          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );
   }
 }
 
-/// Icône carrée arrondie et brillante.
+/// Icône colorée sur un fond doux de la même couleur.
 class GlowIcon extends StatelessWidget {
   const GlowIcon(this.icon, {super.key, required this.color, this.size = 46});
   final IconData icon;
@@ -228,26 +181,14 @@ class GlowIcon extends StatelessWidget {
     width: size,
     height: size,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(size * .36),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color.lerp(color, Colors.white, .3)!,
-          color,
-          Color.lerp(color, Colors.black, .22)!,
-        ],
-        stops: const [0, .5, 1],
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: color.withValues(alpha: .45),
-          blurRadius: 12,
-          offset: const Offset(0, 4),
-        ),
-      ],
+      borderRadius: BorderRadius.circular(size * .32),
+      color: color.withValues(alpha: .18),
     ),
-    child: Icon(icon, color: Colors.white, size: size * .52),
+    child: Icon(
+      icon,
+      color: Color.lerp(color, Colors.white, .32),
+      size: size * .52,
+    ),
   );
 }
 
@@ -370,27 +311,22 @@ class GlowGrid extends StatelessWidget {
   );
 }
 
-/// Titre en dégradé blanc, bleu et violet.
+/// Grand titre d'une page.
 class GlowTitle extends StatelessWidget {
-  const GlowTitle(this.text, {super.key, this.size = 25});
+  const GlowTitle(this.text, {super.key, this.size = 28});
   final String text;
   final double size;
 
   @override
-  Widget build(BuildContext context) => ShaderMask(
-    shaderCallback: (bounds) => const LinearGradient(
-      colors: [Colors.white, Color(0xFF8EE9F7), Color(0xFFC4B5FD)],
-    ).createShader(bounds),
-    child: Text(
-      translate(context, text),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: size,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -.4,
-      ),
+  Widget build(BuildContext context) => Text(
+    translate(context, text),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      color: Nuit.text,
+      fontSize: size,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -.8,
     ),
   );
 }
@@ -544,6 +480,63 @@ class RoundAction extends StatelessWidget {
   );
 }
 
+/// Bouton principal en dégradé, rond ou légèrement carré.
+class GradientAction extends StatelessWidget {
+  const GradientAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.size = 48,
+    this.radius,
+    this.busy = false,
+  });
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final double size;
+  final double? radius;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: Nuit.bulle,
+      borderRadius: BorderRadius.circular(radius ?? size / 2),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x59402FB8),
+          blurRadius: 18,
+          offset: Offset(0, 6),
+        ),
+      ],
+    ),
+    child: IconButton(
+      tooltip: tooltip,
+      onPressed: busy ? null : onPressed,
+      style: IconButton.styleFrom(
+        foregroundColor: Colors.white,
+        disabledForegroundColor: Colors.white70,
+        fixedSize: Size.square(size),
+        minimumSize: Size.square(size),
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius ?? size / 2),
+        ),
+      ),
+      icon: busy
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Icon(icon, size: size * .47),
+    ),
+  );
+}
+
 typedef NuitDestination = ({IconData icon, Color color, String label});
 
 /// Barre du téléphone : deux espaces, la colombe, deux espaces.
@@ -561,62 +554,51 @@ class NuitDock extends StatelessWidget {
   final VoidCallback onDove;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    child: Container(
-      margin: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xF0262B55),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0x33FFFFFF)),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i == items.length ~/ 2)
-              Expanded(
-                child: Align(
-                  heightFactor: 1,
-                  child: Tooltip(
-                    message: 'Ta constellation',
-                    child: InkResponse(
-                      onTap: onDove,
-                      radius: 34,
-                      child: Container(
-                        width: 54,
-                        height: 54,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Nuit.aqua,
-                              Color(0xFF8B8CFF),
-                              Color(0xFFF472B6),
-                            ],
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: Nuit.panel,
+      border: Border(top: BorderSide(color: Nuit.line)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 9, 8, 9),
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i == items.length ~/ 2)
+                Expanded(
+                  child: Align(
+                    heightFactor: 1,
+                    child: Tooltip(
+                      message: 'Ta constellation',
+                      child: InkResponse(
+                        onTap: onDove,
+                        radius: 34,
+                        child: Container(
+                          width: 54,
+                          height: 54,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: Nuit.bulle,
                           ),
-                          boxShadow: [
-                            BoxShadow(color: Color(0x885CE1F2), blurRadius: 16),
-                          ],
+                          child: const ColombeDove(size: 33),
                         ),
-                        child: const ColombeDove(size: 33),
                       ),
                     ),
                   ),
                 ),
+              Expanded(
+                child: _DockItem(
+                  item: items[i],
+                  selected: selected == i,
+                  onTap: () => onSelected(i),
+                ),
               ),
-            Expanded(
-              child: _DockItem(
-                item: items[i],
-                selected: selected == i,
-                onTap: () => onSelected(i),
-              ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     ),
   );
@@ -639,25 +621,37 @@ class _DockItem extends StatelessWidget {
     child: InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          color: selected ? const Color(0x24FFFFFF) : null,
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            GlowIcon(item.icon, color: item.color, size: 34),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              width: 58,
+              height: 32,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                color: selected
+                    ? const Color(0x335C8DFF)
+                    : const Color(0x005C8DFF),
+              ),
+              child: Icon(
+                item.icon,
+                size: 24,
+                color: selected ? Colors.white : Nuit.soft,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
               translate(context, item.label),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 11,
-                color: Colors.white,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                fontSize: 12,
+                color: selected ? Colors.white : Nuit.soft,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
           ],
@@ -683,11 +677,9 @@ class NuitRail extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     child: Container(
       width: 92,
-      margin: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color(0xD90B0F2C),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0x26FFFFFF)),
+      decoration: const BoxDecoration(
+        color: Nuit.panel,
+        border: Border(right: BorderSide(color: Nuit.line)),
       ),
       child: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
@@ -699,9 +691,7 @@ class NuitRail extends StatelessWidget {
               alignment: Alignment.center,
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [Nuit.aqua, Color(0xFFA78BFA)],
-                ),
+                gradient: Nuit.bulle,
               ),
               child: const ColombeDove(size: 33),
             ),
@@ -720,4 +710,87 @@ class NuitRail extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Fond d'une conversation : de petits dessins très légers.
+class ChatWallpaper extends StatelessWidget {
+  const ChatWallpaper({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const RepaintBoundary(
+        child: ClipRect(child: CustomPaint(painter: _WallpaperPainter())),
+      ),
+      child,
+    ],
+  );
+}
+
+class _WallpaperPainter extends CustomPainter {
+  const _WallpaperPainter();
+  static const _icons = [
+    Icons.menu_book_outlined,
+    Icons.chat_bubble_outline_rounded,
+    Icons.school_outlined,
+    Icons.favorite_border_rounded,
+    Icons.edit_outlined,
+    Icons.star_border_rounded,
+    Icons.send_outlined,
+    Icons.lightbulb_outline_rounded,
+    Icons.music_note_outlined,
+    Icons.public_outlined,
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = Nuit.ink);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0x2E4F46E5), Color(0x000B1020), Color(0x1F0E8FB0)],
+        ).createShader(Offset.zero & size),
+    );
+    final drawings = [
+      for (final icon in _icons)
+        TextPainter(
+          textDirection: TextDirection.ltr,
+          text: TextSpan(
+            text: String.fromCharCode(icon.codePoint),
+            style: TextStyle(
+              fontFamily: icon.fontFamily,
+              package: icon.fontPackage,
+              fontSize: 23,
+              color: const Color(0x12C9D6FF),
+            ),
+          ),
+        )..layout(),
+    ];
+    const step = 62.0;
+    for (var row = 0; row * step < size.height; row++) {
+      for (var column = 0; column * step < size.width + step; column++) {
+        final drawing = drawings[(row * 3 + column * 7) % drawings.length];
+        canvas
+          ..save()
+          ..translate(
+            column * step + (row.isOdd ? 0 : step / 2),
+            row * step + 20 + ((column * 5 + row) % 3) * 6,
+          )
+          ..rotate((((row * 5 + column * 3) % 7) - 3) * .12);
+        drawing.paint(canvas, const Offset(-11, -11));
+        canvas.restore();
+      }
+    }
+    for (final drawing in drawings) {
+      drawing.dispose();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WallpaperPainter oldDelegate) => false;
 }

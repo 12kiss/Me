@@ -546,9 +546,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                                 ),
                               ),
                             if (message.text.isEmpty && !message.failed)
-                              TypingDots(
-                                color: message.isUser ? Nuit.ink : Nuit.aqua,
-                              )
+                              const TypingDots()
                             else if (message.text.isNotEmpty)
                               SelectableText(
                                 message.text,

@@ -3,7 +3,7 @@ description: Plateforme COLOMBE de communication et d’apprentissage pour 1000 
 publish_to: 'none'
 # La version (avant le +) ne change qu'avec l'accord de David.
 # Une simple mise à jour augmente seulement le nombre après le +.
-version: 0.1.0+38
+version: 0.1.0+39
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -52,6 +52,20 @@ flutter:
   uses-material-design: true
   assets:
     - assets/colombe_icon.png
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree-400.ttf
+          weight: 400
+        - asset: assets/fonts/Figtree-500.ttf
+          weight: 500
+        - asset: assets/fonts/Figtree-600.ttf
+          weight: 600
+        - asset: assets/fonts/Figtree-700.ttf
+          weight: 700
+        - asset: assets/fonts/Figtree-800.ttf
+          weight: 800
 
 flutter_launcher_icons:
   android: true

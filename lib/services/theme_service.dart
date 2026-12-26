@@ -23,6 +23,7 @@ final ThemeData colombeTheme = () {
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'Figtree',
     colorScheme: scheme,
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Nuit.panel,
@@ -42,18 +43,19 @@ final ThemeData colombeTheme = () {
       centerTitle: false,
       titleTextStyle: TextStyle(
         color: Colors.white,
-        fontSize: 23,
-        fontWeight: FontWeight.w800,
+        fontFamily: 'Figtree',
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
         letterSpacing: -.4,
       ),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: const Color(0x1FFFFFFF),
+      color: const Color(0xFF141B2B),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: Color(0x26FFFFFF)),
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Nuit.line),
       ),
     ),
     listTileTheme: const ListTileThemeData(
@@ -70,7 +72,7 @@ final ThemeData colombeTheme = () {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0x1FFFFFFF),
+      fillColor: Nuit.raised,
       hintStyle: const TextStyle(color: Nuit.soft),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(22),
@@ -78,7 +80,7 @@ final ThemeData colombeTheme = () {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(22),
-        borderSide: const BorderSide(color: Color(0x26FFFFFF)),
+        borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(22),
@@ -97,15 +99,15 @@ final ThemeData colombeTheme = () {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: Colors.white,
-        backgroundColor: const Color(0x14FFFFFF),
+        backgroundColor: Nuit.raised,
         minimumSize: const Size(64, 46),
-        side: const BorderSide(color: Color(0x4DFFFFFF)),
+        side: const BorderSide(color: Color(0x1FFFFFFF)),
         shape: round(26),
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: const Color(0x1FFFFFFF),
-      selectedColor: Nuit.aqua,
+      backgroundColor: Nuit.raised,
+      selectedColor: Nuit.text,
       showCheckmark: false,
       labelStyle: TextStyle(
         color: WidgetStateColor.resolveWith(
@@ -113,7 +115,7 @@ final ThemeData colombeTheme = () {
               states.contains(WidgetState.selected) ? Nuit.ink : Colors.white,
         ),
       ),
-      side: const BorderSide(color: Color(0x33FFFFFF)),
+      side: const BorderSide(color: Colors.transparent),
       shape: round(20),
     ),
     dialogTheme: DialogThemeData(
@@ -125,16 +127,16 @@ final ThemeData colombeTheme = () {
       backgroundColor: Nuit.panel,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: const Color(0xFF1C2358),
+      color: Nuit.raised,
       surfaceTintColor: Colors.transparent,
-      shape: round(26),
+      shape: round(18),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: const Color(0xFF26307A),
+      backgroundColor: const Color(0xFF27314B),
       contentTextStyle: const TextStyle(color: Colors.white),
       behavior: SnackBarBehavior.floating,
       shape: round(16),

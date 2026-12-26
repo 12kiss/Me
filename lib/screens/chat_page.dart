@@ -1721,8 +1721,6 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  Color get _tint => Nuit.of(widget.title);
-
   Widget _messageRow(
     List<Map<String, dynamic>> rows,
     int index,
@@ -1789,7 +1787,7 @@ class _ChatPageState extends State<ChatPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0x26FFFFFF),
+                color: const Color(0xE61B2336),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
@@ -1825,7 +1823,7 @@ class _ChatPageState extends State<ChatPage> {
                   if (!mine && widget.isGroup) avatar,
                   Flexible(
                     child: Container(
-                      margin: EdgeInsets.only(top: follows ? 1 : 5, bottom: 2),
+                      margin: EdgeInsets.only(top: follows ? 1 : 8, bottom: 1),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 13,
                         vertical: 8,
@@ -1836,32 +1834,18 @@ class _ChatPageState extends State<ChatPage> {
                             : MediaQuery.sizeOf(context).width * .82,
                       ),
                       decoration: BoxDecoration(
-                        gradient: mine
-                            ? Nuit.mine
-                            : LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Color.lerp(Nuit.panel, _tint, .55)!,
-                                  Color.lerp(Nuit.panel, _tint, .25)!,
-                                ],
-                              ),
-                        border: mine
-                            ? null
-                            : Border.all(color: _tint.withValues(alpha: .7)),
+                        gradient: mine ? Nuit.bulle : null,
+                        color: mine ? null : Nuit.raised,
                         borderRadius: BorderRadius.only(
                           topLeft: const Radius.circular(20),
                           topRight: const Radius.circular(20),
-                          bottomLeft: Radius.circular(mine ? 20 : 6),
-                          bottomRight: Radius.circular(mine ? 6 : 20),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: .25),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+                          bottomLeft: Radius.circular(
+                            mine || !endsRun ? 20 : 5,
                           ),
-                        ],
+                          bottomRight: Radius.circular(
+                            mine && endsRun ? 5 : 20,
+                          ),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1871,10 +1855,14 @@ class _ChatPageState extends State<ChatPage> {
                               padding: const EdgeInsets.only(bottom: 4),
                               child: Text(
                                 senderName,
-                                style: const TextStyle(
-                                  fontSize: 13,
+                                style: TextStyle(
+                                  fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF8EE9F7),
+                                  color: Color.lerp(
+                                    Nuit.of(senderName),
+                                    Colors.white,
+                                    .4,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1927,36 +1915,19 @@ class _ChatPageState extends State<ChatPage> {
         automaticallyImplyLeading: !widget.embedded,
         toolbarHeight: 66,
         titleSpacing: widget.embedded ? 16 : 0,
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            borderRadius: const BorderRadius.vertical(
-              bottom: Radius.circular(34),
-            ),
-            border: Border.all(color: _tint.withValues(alpha: .8)),
-            gradient: LinearGradient(
-              colors: [
-                _tint.withValues(alpha: .55),
-                Nuit.violet.withValues(alpha: .28),
-              ],
-            ),
-          ),
-        ),
+        backgroundColor: Nuit.panel,
+        shape: const Border(bottom: BorderSide(color: Nuit.line)),
         actions: [
           if (widget.isGroup || widget.counterpartId != null)
-            RoundAction(
+            IconButton(
               tooltip: 'Appel vidéo',
-              icon: Icons.videocam_rounded,
-              color: Nuit.violet,
-              size: 40,
+              icon: const Icon(Icons.videocam_rounded, size: 25),
               onPressed: () => _call(audio: false),
             ),
-          const SizedBox(width: 8),
           if (widget.isGroup || widget.counterpartId != null)
-            RoundAction(
+            IconButton(
               tooltip: 'Appel audio',
-              icon: Icons.call_rounded,
-              color: Nuit.vert,
-              size: 40,
+              icon: const Icon(Icons.call_rounded, size: 25),
               onPressed: () => _call(audio: true),
             ),
           PopupMenuButton<String>(
@@ -2045,280 +2016,285 @@ class _ChatPageState extends State<ChatPage> {
           ),
         ),
       ),
-      body: Column(
-        children: [
-          if (_messagesError != null)
-            Container(
-              width: double.infinity,
-              color: const Color(0xFF7A4A08),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Text(
-                _messagesError!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ),
-          Expanded(
-            child: Builder(
-              builder: (context) {
-                if (_messagesLoading) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                final rows = _visibleMessages;
-                final byId = {for (final row in rows) row['id']: row};
-                if (rows.isEmpty) {
-                  return Center(
-                    child: Text(
-                      _messagesError == null
-                          ? 'Démarrez la conversation $appEmoji'
-                          : 'Aucun historique hors connexion disponible.',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 15,
-                      ),
-                    ),
-                  );
-                }
-
-                var shown = rows;
-                var waiting = 0;
-                if (_away && _heldAt != null) {
-                  final at = rows.lastIndexWhere((m) => _keyOf(m) == _heldAt);
-                  if (at >= 0) {
-                    shown = rows.sublist(0, at + 1);
-                    waiting = rows.length - shown.length;
-                  }
-                }
-                final typing = _typingName != null && !_away;
-                final extra = typing ? 1 : 0;
-                final places = {
-                  for (var i = 0; i < shown.length; i++)
-                    _keyOf(shown[i]): shown.length - 1 - i + extra,
-                };
-                return Stack(
-                  children: [
-                    ListView.builder(
-                      controller: _scrollController,
-                      reverse: true,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      findChildIndexCallback: (key) =>
-                          key is ValueKey<String> ? places[key.value] : null,
-                      itemCount: shown.length + extra + (_hasOlder ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        if (typing && index == 0) {
-                          return Padding(
-                            key: const ValueKey('typing'),
-                            padding: EdgeInsets.only(
-                              left: widget.isGroup ? 39 : 0,
-                              top: 4,
-                            ),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: TypingDots(color: _tint),
-                            ),
-                          );
-                        }
-                        final row = shown.length - 1 - (index - extra);
-                        if (row < 0) {
-                          return TextButton(
-                            onPressed: _loadingOlder ? null : _loadOlder,
-                            child: Text(
-                              _loadingOlder
-                                  ? 'Chargement…'
-                                  : 'Charger les messages précédents',
-                            ),
-                          );
-                        }
-                        final key = _keyOf(shown[row]);
-                        return KeyedSubtree(
-                          key: ValueKey(key),
-                          child: BubbleEntrance(
-                            animate: _settled.add(key),
-                            child: _messageRow(shown, row, byId),
-                          ),
-                        );
-                      },
-                    ),
-                    if (_away)
-                      Positioned(
-                        right: 14,
-                        bottom: 10,
-                        child: Badge(
-                          isLabelVisible: waiting > 0,
-                          label: Text('$waiting'),
-                          child: RoundAction(
-                            tooltip: waiting > 0
-                                ? '$waiting nouveaux messages'
-                                : 'Aller en bas',
-                            icon: Icons.arrow_downward_rounded,
-                            color: const Color(0xFF26307A),
-                            size: 42,
-                            onPressed: _toBottom,
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
-          if (_editing != null || _replyingTo != null)
-            Container(
-              color: const Color(0xFF1C2358),
-              padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
-              child: Row(
-                children: [
-                  Icon(
-                    _editing != null
-                        ? Icons.edit_outlined
-                        : Icons.reply_rounded,
-                    color: const Color(0xFF8EE9F7),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _editing != null
-                              ? 'Modifier le message'
-                              : 'Réponse à ${_authorOf(_replyingTo) ?? 'Membre'}',
-                          style: const TextStyle(
-                            color: Color(0xFF8EE9F7),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          (_editing ?? _replyingTo)!['body'].toString(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white70),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Annuler',
-                    onPressed: _cancelCompose,
-                    icon: const Icon(Icons.close, color: Colors.white),
-                  ),
-                ],
-              ),
-            ),
-          if (!_canPost)
-            const SafeArea(
-              child: Padding(
-                padding: EdgeInsets.all(16),
+      body: ChatWallpaper(
+        child: Column(
+          children: [
+            if (_messagesError != null)
+              Container(
+                width: double.infinity,
+                color: const Color(0xFF7A4A08),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 child: Text(
-                  'Seule la direction de COLOMBE publie des annonces ici.',
+                  _messagesError!,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70),
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
                 ),
               ),
-            )
-          else if (_recording)
-            VoiceRecorderBar(
-              path: _voicePath,
-              onDone: _queueMedia,
-              onCancel: _stopRecording,
-            )
-          else
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Focus(
-                        onKeyEvent: _onKey,
-                        canRequestFocus: false,
-                        skipTraversal: true,
-                        child: TextField(
-                          controller: _inputController,
-                          focusNode: _inputFocus,
-                          onChanged: _onTyping,
-                          style: const TextStyle(color: Colors.white),
-                          minLines: 1,
-                          maxLines: 5,
-                          textCapitalization: TextCapitalization.sentences,
-                          textInputAction: TextInputAction.send,
-                          // Le clavier reste ouvert après l'envoi.
-                          onEditingComplete: () {},
-                          onTap: () {
-                            if (_emojiOpen) setState(() => _emojiOpen = false);
-                          },
-                          onSubmitted: (_) => _send(),
-                          decoration: InputDecoration(
-                            hintText: 'Message',
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 13,
-                            ),
-                            prefixIcon: IconButton(
-                              tooltip: _emojiOpen
-                                  ? 'Clavier'
-                                  : 'Choisir un emoji',
-                              icon: Icon(
-                                _emojiOpen
-                                    ? Icons.keyboard_rounded
-                                    : Icons.emoji_emotions_outlined,
-                                color: Nuit.soft,
+            Expanded(
+              child: Builder(
+                builder: (context) {
+                  if (_messagesLoading) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  final rows = _visibleMessages;
+                  final byId = {for (final row in rows) row['id']: row};
+                  if (rows.isEmpty) {
+                    return Center(
+                      child: Text(
+                        _messagesError == null
+                            ? 'Démarrez la conversation $appEmoji'
+                            : 'Aucun historique hors connexion disponible.',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 15,
+                        ),
+                      ),
+                    );
+                  }
+
+                  var shown = rows;
+                  var waiting = 0;
+                  if (_away && _heldAt != null) {
+                    final at = rows.lastIndexWhere((m) => _keyOf(m) == _heldAt);
+                    if (at >= 0) {
+                      shown = rows.sublist(0, at + 1);
+                      waiting = rows.length - shown.length;
+                    }
+                  }
+                  final typing = _typingName != null && !_away;
+                  final extra = typing ? 1 : 0;
+                  final places = {
+                    for (var i = 0; i < shown.length; i++)
+                      _keyOf(shown[i]): shown.length - 1 - i + extra,
+                  };
+                  return Stack(
+                    children: [
+                      ListView.builder(
+                        controller: _scrollController,
+                        reverse: true,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        findChildIndexCallback: (key) =>
+                            key is ValueKey<String> ? places[key.value] : null,
+                        itemCount: shown.length + extra + (_hasOlder ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (typing && index == 0) {
+                            return Padding(
+                              key: const ValueKey('typing'),
+                              padding: EdgeInsets.only(
+                                left: widget.isGroup ? 39 : 0,
+                                top: 4,
                               ),
-                              onPressed: () {
-                                setState(() => _emojiOpen = !_emojiOpen);
-                                _emojiOpen
-                                    ? _inputFocus.unfocus()
-                                    : _inputFocus.requestFocus();
-                              },
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: const TypingDots(),
+                              ),
+                            );
+                          }
+                          final row = shown.length - 1 - (index - extra);
+                          if (row < 0) {
+                            return TextButton(
+                              onPressed: _loadingOlder ? null : _loadOlder,
+                              child: Text(
+                                _loadingOlder
+                                    ? 'Chargement…'
+                                    : 'Charger les messages précédents',
+                              ),
+                            );
+                          }
+                          final key = _keyOf(shown[row]);
+                          return KeyedSubtree(
+                            key: ValueKey(key),
+                            child: BubbleEntrance(
+                              animate: _settled.add(key),
+                              child: _messageRow(shown, row, byId),
                             ),
-                            suffixIcon: IconButton(
-                              tooltip: 'Joindre',
-                              onPressed: _uploadingAttachment ? null : _attach,
-                              icon: _uploadingAttachment
-                                  ? const SizedBox.square(
-                                      dimension: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                          );
+                        },
+                      ),
+                      if (_away)
+                        Positioned(
+                          right: 14,
+                          bottom: 10,
+                          child: Badge(
+                            isLabelVisible: waiting > 0,
+                            label: Text('$waiting'),
+                            child: RoundAction(
+                              tooltip: waiting > 0
+                                  ? '$waiting nouveaux messages'
+                                  : 'Aller en bas',
+                              icon: Icons.arrow_downward_rounded,
+                              color: Nuit.raised,
+                              size: 42,
+                              onPressed: _toBottom,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            if (_editing != null || _replyingTo != null)
+              Container(
+                color: Nuit.panel,
+                padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      _editing != null
+                          ? Icons.edit_outlined
+                          : Icons.reply_rounded,
+                      color: const Color(0xFF8EE9F7),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _editing != null
+                                ? 'Modifier le message'
+                                : 'Réponse à ${_authorOf(_replyingTo) ?? 'Membre'}',
+                            style: const TextStyle(
+                              color: Color(0xFF8EE9F7),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            (_editing ?? _replyingTo)!['body'].toString(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Annuler',
+                      onPressed: _cancelCompose,
+                      icon: const Icon(Icons.close, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            if (!_canPost)
+              const SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'Seule la direction de COLOMBE publie des annonces ici.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                ),
+              )
+            else if (_recording)
+              VoiceRecorderBar(
+                path: _voicePath,
+                onDone: _queueMedia,
+                onCancel: _stopRecording,
+              )
+            else
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Focus(
+                          onKeyEvent: _onKey,
+                          canRequestFocus: false,
+                          skipTraversal: true,
+                          child: TextField(
+                            controller: _inputController,
+                            focusNode: _inputFocus,
+                            onChanged: _onTyping,
+                            style: const TextStyle(color: Colors.white),
+                            minLines: 1,
+                            maxLines: 5,
+                            textCapitalization: TextCapitalization.sentences,
+                            textInputAction: TextInputAction.send,
+                            // Le clavier reste ouvert après l'envoi.
+                            onEditingComplete: () {},
+                            onTap: () {
+                              if (_emojiOpen) {
+                                setState(() => _emojiOpen = false);
+                              }
+                            },
+                            onSubmitted: (_) => _send(),
+                            decoration: InputDecoration(
+                              hintText: 'Message',
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 13,
+                              ),
+                              prefixIcon: IconButton(
+                                tooltip: _emojiOpen
+                                    ? 'Clavier'
+                                    : 'Choisir un emoji',
+                                icon: Icon(
+                                  _emojiOpen
+                                      ? Icons.keyboard_rounded
+                                      : Icons.emoji_emotions_outlined,
+                                  color: Nuit.soft,
+                                ),
+                                onPressed: () {
+                                  setState(() => _emojiOpen = !_emojiOpen);
+                                  _emojiOpen
+                                      ? _inputFocus.unfocus()
+                                      : _inputFocus.requestFocus();
+                                },
+                              ),
+                              suffixIcon: IconButton(
+                                tooltip: 'Joindre',
+                                onPressed: _uploadingAttachment
+                                    ? null
+                                    : _attach,
+                                icon: _uploadingAttachment
+                                    ? const SizedBox.square(
+                                        dimension: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.attach_file_rounded,
+                                        color: Nuit.soft,
                                       ),
-                                    )
-                                  : const Icon(
-                                      Icons.attach_file_rounded,
-                                      color: Nuit.soft,
-                                    ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (!_hasText && _editing == null && !_sending)
-                      RoundAction(
-                        tooltip: 'Enregistrer un vocal',
-                        icon: Icons.mic_rounded,
-                        color: Nuit.vert,
-                        size: 48,
-                        onPressed: () => setState(() => _recording = true),
-                      )
-                    else
-                      RoundAction(
-                        tooltip: 'Envoyer',
-                        icon: Icons.send_rounded,
-                        color: Nuit.cyan,
-                        size: 48,
-                        busy: _sending,
-                        onPressed: _send,
-                      ),
-                  ],
+                      const SizedBox(width: 8),
+                      if (!_hasText && _editing == null && !_sending)
+                        GradientAction(
+                          tooltip: 'Enregistrer un vocal',
+                          icon: Icons.mic_rounded,
+                          onPressed: () => setState(() => _recording = true),
+                        )
+                      else
+                        GradientAction(
+                          tooltip: 'Envoyer',
+                          icon: Icons.send_rounded,
+                          busy: _sending,
+                          onPressed: _send,
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          if (_emojiOpen && _canPost && !_recording)
-            SafeArea(top: false, child: EmojiTray(onPick: _addEmoji)),
-        ],
+            if (_emojiOpen && _canPost && !_recording)
+              SafeArea(top: false, child: EmojiTray(onPick: _addEmoji)),
+          ],
+        ),
       ),
     );
   }

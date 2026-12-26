@@ -89,8 +89,7 @@ class BubbleEntrance extends StatelessWidget {
 
 /// Les trois points pendant que l'autre personne écrit.
 class TypingDots extends StatefulWidget {
-  const TypingDots({super.key, required this.color});
-  final Color color;
+  const TypingDots({super.key});
 
   @override
   State<TypingDots> createState() => _TypingDotsState();
@@ -115,8 +114,7 @@ class _TypingDotsState extends State<TypingDots>
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: Color.lerp(Nuit.panel, widget.color, .4),
-        border: Border.all(color: widget.color.withValues(alpha: .7)),
+        color: Nuit.raised,
         borderRadius: BorderRadius.circular(18),
       ),
       child: AnimatedBuilder(
