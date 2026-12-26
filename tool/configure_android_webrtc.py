@@ -47,7 +47,27 @@ if "android.speech.RecognitionService" not in text:
         text = text.replace("</queries>", f"    {entry}\n    </queries>", 1)
     else:
         text = text.replace("</manifest>", f"    <queries>{entry}</queries>\n</manifest>", 1)
+# Lire le répertoire, seulement si la personne accepte.
+if "android.permission.READ_CONTACTS" not in text:
+    text = text.replace(
+        "    <application",
+        '    <uses-permission android:name="android.permission.READ_CONTACTS" />\n    <application',
+        1,
+    )
+    if "android.permission.READ_CONTACTS" not in text:
+        raise SystemExit("Could not add the contacts permission.")
 manifest.write_text(text, encoding="utf-8")
+
+activity_file = next(Path("android/app/src/main").rglob("MainActivity.kt"), None)
+if activity_file is None:
+    raise SystemExit("MainActivity.kt not found.")
+package = re.search(r"(?m)^package\s+\S+", activity_file.read_text(encoding="utf-8"))
+if package is None:
+    raise SystemExit("MainActivity.kt has no package.")
+activity_file.write_text(
+    package.group(0) + "\n\n" + Path("tool/android/MainActivity.kt").read_text(encoding="utf-8"),
+    encoding="utf-8",
+)
 
 build_files = [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]
 build_file = next((path for path in build_files if path.exists()), None)

@@ -16,6 +16,7 @@ import '../services/account_service.dart';
 import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
 import '../services/contact_service.dart';
+import '../services/contacts_reader.dart';
 import '../services/language_service.dart';
 import '../services/notice_service.dart';
 import '../services/phone_service.dart';
@@ -98,6 +99,7 @@ class _HomePageState extends State<HomePage> {
   Listing? _listing;
   List<PhoneContact> _contacts = const [];
   bool _askPhone = false;
+  List<Map<String, dynamic>> _suggestions = const [];
   List<Map<String, dynamic>> _people = const [];
   final _searchField = TextEditingController();
   _ChatSummary? _selectedChat;
@@ -767,6 +769,7 @@ class _HomePageState extends State<HomePage> {
   /// Les contacts trouvés par leur numéro.
   Future<void> _loadContacts() async {
     if (widget.section == HomeSection.groups) return;
+    unawaited(_loadSuggestions());
     try {
       final mine = await PhoneService.mine();
       final contacts = await PhoneService.contacts();
@@ -782,10 +785,65 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _addMyPhone() async {
-    if (await showPhoneSheet(context, mine: true) != null) {
-      await _loadContacts();
+    if (await showPhoneSheet(context, mine: true) == null || !mounted) return;
+    if (canReadContacts) await importPhoneContacts(context);
+    await _loadContacts();
+  }
+
+  Future<void> _loadSuggestions() async {
+    try {
+      final found = await ContactService.suggestions();
+      if (mounted) setState(() => _suggestions = found);
+    } catch (_) {
+      // Les discussions s'affichent sans les suggestions.
     }
   }
+
+  Future<void> _hideSuggestion(Map<String, dynamic> person) async {
+    setState(
+      () => _suggestions = [
+        for (final other in _suggestions)
+          if (other['id'] != person['id']) other,
+      ],
+    );
+    try {
+      await ContactService.hideSuggestion(person['id'].toString());
+    } catch (_) {
+      // La suggestion reviendra, sans autre effet.
+    }
+  }
+
+  List<Widget> _suggestionSection() => [
+    if (_suggestions.isNotEmpty) ...[
+      const Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Text(
+          'Vous connaissez peut-être',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+      ),
+      SizedBox(
+        height: 206,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          children: [
+            for (final person in _suggestions)
+              SuggestionCard(
+                key: ValueKey(person['id']),
+                person: person,
+                onHide: () => _hideSuggestion(person),
+                onWrite: () => openPrivateChat(
+                  context,
+                  userId: person['id'].toString(),
+                  name: person['display_name'].toString(),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  ];
 
   Future<void> _addContact() async {
     if (await addPhoneContact(context) != null) await _loadContacts();
@@ -869,7 +927,11 @@ class _HomePageState extends State<HomePage> {
             style: TextStyle(color: Nuit.soft),
           ),
         ),
-      for (final person in _people.take(10)) _personTile(person),
+      for (final person
+          in _people
+              .where((p) => _suggestions.every((s) => s['id'] != p['id']))
+              .take(10))
+        _personTile(person),
       if (_people.length > 10)
         TextButton(
           onPressed: _createPrivateChat,
@@ -1842,6 +1904,7 @@ class _HomePageState extends State<HomePage> {
                             query.isEmpty &&
                             (_filter == 0 || _filter == 4)) ...[
                           ..._contactSection(),
+                          ..._suggestionSection(),
                           ..._peopleSection(),
                         ],
                         if (groups && query.isEmpty && _filter == 0)

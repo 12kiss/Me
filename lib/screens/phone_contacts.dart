@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/contact_service.dart';
+import '../services/contacts_reader.dart';
 import '../services/phone_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/colombe_avatar.dart';
@@ -217,6 +218,51 @@ Future<PhoneContact?> addPhoneContact(BuildContext context) async {
   return contact;
 }
 
+/// Retrouve d'un coup les personnes du répertoire, après un accord clair.
+Future<bool> importPhoneContacts(BuildContext context) async {
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Retrouver vos contacts ?'),
+      content: const Text(
+        'COLOMBE lit les noms et les numéros de votre répertoire, et les garde pour vous montrer qui est inscrit, maintenant et plus tard. Personne d’autre ne les voit. Vous pouvez tout effacer dans Contacts.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Non merci'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Continuer'),
+        ),
+      ],
+    ),
+  );
+  if (sure != true || !context.mounted) return false;
+  try {
+    final rows = await readContacts();
+    if (rows == null) {
+      if (context.mounted) showMsg(context, 'Aucun contact partagé.');
+      return false;
+    }
+    final found = await PhoneService.import(rows);
+    if (context.mounted) {
+      showMsg(context, switch (found) {
+        0 => 'Aucun de vos contacts n’est encore sur COLOMBE.',
+        1 => '1 de vos contacts est sur COLOMBE.',
+        _ => '$found de vos contacts sont sur COLOMBE.',
+      });
+    }
+    return true;
+  } catch (error) {
+    if (context.mounted) {
+      showMsg(context, PhoneService.friendlyError(error), isError: true);
+    }
+    return false;
+  }
+}
+
 /// Tous mes contacts : ceux qui sont sur COLOMBE d'abord, puis ceux à inviter.
 class PhoneContactsPage extends StatefulWidget {
   const PhoneContactsPage({
@@ -261,6 +307,41 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
   Future<void> _setMine() async {
     if (await showPhoneSheet(context, mine: true, current: _mine) != null) {
       await _load();
+    }
+  }
+
+  Future<void> _import() async {
+    if (await importPhoneContacts(context)) await _load();
+  }
+
+  Future<void> _clear() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Effacer tous vos contacts ?'),
+        content: const Text(
+          'COLOMBE oublie les noms et les numéros enregistrés. Vos discussions restent.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Tout effacer'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    try {
+      await PhoneService.clear();
+      await _load();
+    } catch (error) {
+      if (mounted) {
+        showMsg(context, PhoneService.friendlyError(error), isError: true);
+      }
     }
   }
 
@@ -331,7 +412,21 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
     final here = [...?contacts?.where((c) => c.people.isNotEmpty)];
     final away = [...?contacts?.where((c) => c.people.isEmpty)];
     return Scaffold(
-      appBar: AppBar(title: const Text('Contacts')),
+      appBar: AppBar(
+        title: const Text('Contacts'),
+        actions: [
+          if (contacts != null && contacts.isNotEmpty)
+            PopupMenuButton<int>(
+              onSelected: (_) => _clear(),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 0,
+                  child: Text('Effacer tous mes contacts'),
+                ),
+              ],
+            ),
+        ],
+      ),
       floatingActionButton: GradientAction(
         icon: Icons.person_add_alt_1_rounded,
         size: 58,
@@ -363,6 +458,17 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
                     onTap: _setMine,
                   ),
                 ),
+                if (canReadContacts)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: GlowRow(
+                      icon: Icons.contacts_rounded,
+                      color: Nuit.vert,
+                      title: 'Retrouver mes contacts',
+                      subtitle: 'Avec le répertoire de ce téléphone',
+                      onTap: _import,
+                    ),
+                  ),
                 if (contacts.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(28),
@@ -459,6 +565,85 @@ class PhonePersonTile extends StatelessWidget {
       ),
       onTap: write,
       onLongPress: onLongPress,
+    );
+  }
+}
+
+/// Une personne proposée, avec la raison.
+class SuggestionCard extends StatelessWidget {
+  const SuggestionCard({
+    super.key,
+    required this.person,
+    required this.onWrite,
+    required this.onHide,
+  });
+  final Map<String, dynamic> person;
+  final VoidCallback onWrite, onHide;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = person['display_name']?.toString() ?? 'Membre';
+    return Container(
+      width: 152,
+      margin: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141B2B),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Nuit.line),
+      ),
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 16, 10, 10),
+            child: Column(
+              children: [
+                ColombeAvatar(
+                  name: name,
+                  radius: 32,
+                  photoUrl: person['avatar_url']?.toString(),
+                  design: person['avatar_design'] as int?,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  person['reason']?.toString() ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Nuit.soft, fontSize: 12.5),
+                ),
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: const Color(0x3D4B7BFF),
+                      foregroundColor: Nuit.text,
+                      minimumSize: const Size(64, 38),
+                    ),
+                    onPressed: onWrite,
+                    child: const Text('Écrire'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: 0,
+            right: 0,
+            child: IconButton(
+              tooltip: 'Ne plus proposer $name',
+              visualDensity: VisualDensity.compact,
+              onPressed: onHide,
+              icon: const Icon(Icons.close_rounded, size: 18, color: Nuit.soft),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

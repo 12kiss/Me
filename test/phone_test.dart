@@ -19,6 +19,17 @@ void main() {
     }
   });
 
+  test('l’indicatif vient de mon propre numéro', () {
+    const countries = [
+      {'dial_code': '+1'},
+      {'dial_code': '+243'},
+      {'dial_code': '+25'},
+      {'dial_code': '+256'},
+    ];
+    expect(PhoneService.dialOf('+256700000000', countries), '+256');
+    expect(PhoneService.dialOf(null, countries), '+243');
+  });
+
   testWidgets('enregistrer un contact demande un nom et un vrai numéro', (
     tester,
   ) async {

@@ -83,6 +83,15 @@ class ContactService {
     },
   );
 
+  /// « Vous connaissez peut-être » : même classe, école, groupe, ou amis en commun.
+  static Future<List<Map<String, dynamic>>> suggestions() async => [
+    for (final row in await supabase.rpc('colombe_suggestions') as List)
+      Map<String, dynamic>.from(row as Map),
+  ];
+
+  static Future<void> hideSuggestion(String userId) =>
+      supabase.rpc('colombe_hide_suggestion', params: {'p_user': userId});
+
   /// Les inscrits de la liste « Personnes », ceux de ma ville d'abord.
   static Future<List<Map<String, dynamic>>> near([String query = '']) async => [
     for (final row in await supabase.rpc(

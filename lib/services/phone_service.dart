@@ -68,6 +68,49 @@ class PhoneService {
         ),
       );
 
+  /// L'indicatif de mon propre numéro, pour comprendre « 0812… » du répertoire.
+  static String dialOf(String? mine, List<Map<String, dynamic>> countries) {
+    final codes = [
+      for (final country in countries)
+        if (mine != null && mine.startsWith('${country['dial_code']}'))
+          '${country['dial_code']}',
+    ]..sort((a, b) => b.length.compareTo(a.length));
+    return codes.firstOrNull ?? '+243';
+  }
+
+  /// Envoie le répertoire. Renvoie combien de contacts sont déjà sur COLOMBE.
+  static Future<int> import(List<(String, String)> rows) async {
+    String? own;
+    var known = const <Map<String, dynamic>>[];
+    try {
+      own = await mine();
+      known = await countries();
+    } catch (_) {
+      // Sans ces informations, l'indicatif de la RD Congo est utilisé.
+    }
+    final dial = dialOf(own, known);
+    final contacts = <String, String>{};
+    for (final (name, raw) in rows) {
+      final phone = normalize(raw, dial);
+      if (phone != null && phone != own && name.trim().isNotEmpty) {
+        contacts.putIfAbsent(phone, () => name.trim());
+      }
+    }
+    if (contacts.isEmpty) return 0;
+    final result = await supabase.rpc(
+      'colombe_import_contacts',
+      params: {
+        'p_contacts': [
+          for (final entry in contacts.entries.take(2000))
+            {'name': entry.value, 'phone': entry.key},
+        ],
+      },
+    );
+    return ((result as Map)['found'] as num).toInt();
+  }
+
+  static Future<void> clear() => supabase.rpc('colombe_clear_contacts');
+
   static Future<void> remove(String phone) =>
       supabase.rpc('colombe_remove_phone_contact', params: {'p_phone': phone});
 

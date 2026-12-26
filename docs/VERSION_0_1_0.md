@@ -216,3 +216,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Ajouter son numéro et ceux de ses proches ; un contact inscrit apparaît tout seul.
 - Numéro jamais montré, pas encore vérifié par SMS : la première discussion reste une demande.
+
+## Mise à jour 42 : répertoire et suggestions
+
+- Retrouver d'un coup ses contacts avec le répertoire (application Android, Chrome sur Android), après accord.
+- « Vous connaissez peut-être » : classe, école, groupes, amis en commun.
