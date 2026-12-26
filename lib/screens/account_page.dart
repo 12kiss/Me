@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/account_service.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/nuit.dart';
+import 'add_device_page.dart';
 import 'security_page.dart';
 import 'notices_page.dart';
 
@@ -725,15 +727,43 @@ class _DevicesPageState extends State<DevicesPage> {
     }
   }
 
+  Widget _add() => GlowRow(
+    icon: Icons.add_to_home_screen_rounded,
+    color: Nuit.cyan,
+    title: 'Ajouter un appareil',
+    subtitle: 'Téléphone, tablette ou ordinateur',
+    onTap: () async {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AddDevicePage(email: widget.api.email),
+        ),
+      );
+      if (mounted) {
+        setState(() => _sessions = widget.api.sessions());
+      }
+    },
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Appareils connectés')),
+    appBar: AppBar(title: const GlowTitle('Appareils connectés')),
     body: FutureBuilder<List<DeviceSession>>(
       future: _sessions,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const Center(
-            child: Text('Liste indisponible pour le moment.'),
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _add(),
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Liste indisponible pour le moment.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
           );
         }
         final rows = snapshot.data;
@@ -743,17 +773,18 @@ class _DevicesPageState extends State<DevicesPage> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _add(),
+            const SizedBox(height: 10),
             for (final device in rows)
-              ListTile(
-                leading: const Icon(Icons.devices_outlined),
-                title: Text(device.current ? 'Cet appareil' : device.label),
-                subtitle: Text(
-                  device.current
-                      ? 'Actif maintenant'
-                      : device.lastUsed == null
-                      ? 'Date inconnue'
-                      : 'Utilisé le ${DateFormat('dd/MM/yyyy à HH:mm').format(device.lastUsed!)}',
-                ),
+              GlowRow(
+                icon: Icons.devices_rounded,
+                color: device.current ? Nuit.vert : Nuit.rose,
+                title: device.current ? 'Cet appareil' : device.label,
+                subtitle: device.current
+                    ? 'Actif maintenant'
+                    : device.lastUsed == null
+                    ? 'Date inconnue'
+                    : 'Utilisé le ${DateFormat('dd/MM/yyyy à HH:mm').format(device.lastUsed!)}',
                 trailing: device.current
                     ? null
                     : TextButton(

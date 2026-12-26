@@ -85,6 +85,15 @@ class FakeApi implements AccountApi {
 }
 
 void main() {
+  testWidgets('on peut ajouter un appareil', (t) async {
+    await t.pumpWidget(MaterialApp(home: DevicesPage(api: FakeApi())));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ajouter un appareil'));
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('QR code à scanner'), findsOneWidget);
+    expect(find.text('Copier le lien'), findsOneWidget);
+  });
+
   setUp(() => AccountService.info.value = null);
 
   Future<void> openPage(WidgetTester tester, FakeApi api) async {

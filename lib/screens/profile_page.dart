@@ -508,7 +508,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   icon: Icons.devices_rounded,
                   color: Nuit.rose,
                   title: 'Appareils connectés',
-                  subtitle: 'Déconnecter un téléphone perdu',
+                  subtitle: 'Ajouter ou déconnecter un appareil',
                   onTap: () =>
                       _go(const DevicesPage(api: SupabaseAccountApi())),
                 ),

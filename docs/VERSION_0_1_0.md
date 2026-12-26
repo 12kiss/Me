@@ -146,3 +146,7 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 ## Version 0.3.6 : créer un groupe
 
 - Bouton « Nouveau groupe » bien visible en haut de « Groupes » et du filtre « Groupes » de Messages.
+
+## Version 0.3.7 : ajouter un appareil
+
+- Profil → Appareils connectés → « Ajouter un appareil » : code à scanner, lien et étapes. Le code n'ouvre pas le compte : il faut se connecter.
