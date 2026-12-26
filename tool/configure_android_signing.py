@@ -96,13 +96,16 @@ def configure_kotlin_gradle(gradle: str) -> str:
         if android_block is None:
             raise SystemExit("Could not locate the Android Gradle configuration.")
         declarations = (
-            'val colombeSigningProperties = java.util.Properties()\n'
+            'val colombeSigningProperties = Properties()\n'
             'val colombeSigningPropertiesFile = rootProject.file("key.properties")\n'
             "if (colombeSigningPropertiesFile.exists()) {\n"
             "    colombeSigningProperties.load(colombeSigningPropertiesFile.inputStream())\n"
             "}\n\n"
         )
         gradle = gradle[: android_block.start()] + declarations + gradle[android_block.start() :]
+        # Dans un fichier .kts, « java » désigne déjà le module Gradle.
+        if "import java.util.Properties" not in gradle:
+            gradle = "import java.util.Properties\n\n" + gradle
 
     build_types = re.search(r"(?m)^(\s*)buildTypes\s*\{", gradle)
     if build_types is None:
