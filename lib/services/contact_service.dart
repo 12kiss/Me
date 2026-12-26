@@ -44,6 +44,20 @@ class ContactService {
       Map<String, dynamic>.from(row as Map),
   ];
 
+  /// Mon nom d'utilisateur, à donner pour être retrouvé.
+  static Future<String?> myUsername() async {
+    final row = await supabase
+        .from('profiles')
+        .select('username')
+        .eq('id', supabase.auth.currentUser!.id)
+        .maybeSingle();
+    return row?['username']?.toString();
+  }
+
+  static String invitation(String username) =>
+      'Écris-moi sur COLOMBE ! Ouvre https://colombeapp.com/app/ et crée ton compte. '
+      'Ensuite, touche +, puis « Nouvelle discussion », et cherche @$username';
+
   static Future<List<Map<String, dynamic>>> known() async => [
     for (final person in await find(''))
       if (relationOf(person) != Relation.stranger) person,

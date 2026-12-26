@@ -189,3 +189,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Site : demande de démonstration, donner un avis, gérer mon compte. Un retour de connexion arrive toujours dans l'application.
 - Message clair quand trop de comptes sont créés par e-mail.
+
+## Mise à jour 37 : messages privés et nouvel affichage
+
+- Chacun reçoit un nom d'utilisateur, avec un bouton pour inviter un ami. Un inconnu envoie d'abord une demande.
+- Toucher un membre d'un groupe ouvre une discussion privée.
+- Liste des messages plus claire, filtre « Privés », conversation avec plus de place et un seul bouton micro ou envoyer.

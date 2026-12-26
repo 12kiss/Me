@@ -29,6 +29,7 @@ class _ChatSummary {
   final String kind;
   final String title;
   final String? lastBody;
+  final String? lastSender;
   final DateTime? lastAt;
   final bool hasUnread;
   final int unread;
@@ -42,6 +43,7 @@ class _ChatSummary {
     required this.kind,
     required this.title,
     this.lastBody,
+    this.lastSender,
     this.lastAt,
     this.hasUnread = false,
     this.unread = 0,
@@ -74,10 +76,10 @@ class _HomePageState extends State<HomePage> {
   List<_ChatSummary> _groupChats = [];
   String _search = '';
   int _filter = 0;
-  bool _greeting = true;
   List<String> _today = const [];
   List<String> _allToday = const [];
   bool _expanded = false;
+  bool _greetingOpen = false;
   final _searchField = TextEditingController();
   _ChatSummary? _selectedChat;
   final Set<String> _favorites = {};
@@ -389,6 +391,7 @@ class _HomePageState extends State<HomePage> {
               kind: kind,
               title: title,
               lastBody: lastBody,
+              lastSender: lastSender,
               lastAt: lastAt,
               hasUnread: hasUnread,
               unread: unread,
@@ -406,6 +409,7 @@ class _HomePageState extends State<HomePage> {
               kind: kind,
               title: resolvedTitle,
               lastBody: lastBody,
+              lastSender: lastSender,
               lastAt: lastAt,
               hasUnread: hasUnread,
               unread: unread,
@@ -651,114 +655,175 @@ class _HomePageState extends State<HomePage> {
       'away' => Colors.grey,
       _ => const Color(0xFF34E58A),
     };
-    return GlowCard(
-      color: Nuit.of(chat.title),
-      selected: _splitView && _selectedChat?.id == chat.id,
-      onLongPress: () => _chatMenu(chat),
-      onTap: () => _openChat(chat),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        leading: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            ColombeAvatar(
-              name: chat.title,
-              radius: 26,
-              group: isGroup,
-              photoUrl: chat.avatarUrl,
-              design: _avatarDesigns[chat.profileId],
-            ),
-            if (!isGroup)
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: presence,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Nuit.ink, width: 2),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        title: Text(
-          chat.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-        ),
-        subtitle: Text.rich(
-          TextSpan(
+    final sender = chat.lastSender;
+    final author = draft.isNotEmpty || (chat.lastBody ?? '').trim().isEmpty
+        ? ''
+        : sender == _myId
+        ? 'Vous : '
+        : isGroup && _profiles[sender] != null
+        ? '${_profiles[sender]!.split(' ').first} : '
+        : '';
+    final selected = _splitView && _selectedChat?.id == chat.id;
+    return Material(
+      color: selected ? const Color(0x33FFFFFF) : Colors.transparent,
+      child: InkWell(
+        onLongPress: () => _chatMenu(chat),
+        onTap: () => _openChat(chat),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 14),
+          child: Row(
             children: [
-              if (draft.isNotEmpty)
-                const TextSpan(
-                  text: 'Brouillon : ',
-                  style: TextStyle(color: Color(0xFFFF9BC2)),
-                ),
-              TextSpan(text: draft.isNotEmpty ? draft : subtitleText),
-            ],
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontWeight: unread ? FontWeight.w600 : FontWeight.normal,
-            color: unread ? Colors.white : Nuit.soft,
-          ),
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_prefs.isPinned(chat.id))
-                  const Padding(
-                    padding: EdgeInsets.only(right: 4),
-                    child: Icon(
-                      Icons.push_pin_rounded,
-                      size: 14,
-                      color: Nuit.soft,
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ColombeAvatar(
+                    name: chat.title,
+                    radius: 27,
+                    group: isGroup,
+                    photoUrl: chat.avatarUrl,
+                    design: _avatarDesigns[chat.profileId],
+                  ),
+                  if (!isGroup)
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: presence,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Nuit.ink, width: 2),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 76),
+                  padding: const EdgeInsets.fromLTRB(0, 10, 16, 10),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: Color(0x1FFFFFFF)),
                     ),
                   ),
-                if (_favorites.contains(chat.id))
-                  const Padding(
-                    padding: EdgeInsets.only(right: 4),
-                    child: Icon(
-                      Icons.star_rounded,
-                      size: 16,
-                      color: Color(0xFFFBBF24),
-                    ),
-                  ),
-                if (chat.lastAt != null)
-                  Text(
-                    formatChatListTime(chat.lastAt),
-                    style: const TextStyle(fontSize: 12, color: Nuit.soft),
-                  ),
-              ],
-            ),
-            if (unread) ...[
-              const SizedBox(height: 5),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                decoration: BoxDecoration(
-                  gradient: Nuit.mine,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  chat.unread > 1 ? 'Nouveau · ${chat.unread}' : 'Nouveau',
-                  style: const TextStyle(
-                    color: Nuit.ink,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              chat.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 17,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (chat.lastAt != null)
+                            Text(
+                              formatChatListTime(chat.lastAt),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: unread ? Nuit.aqua : Nuit.soft,
+                                fontWeight: unread ? FontWeight.w700 : null,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  if (draft.isNotEmpty)
+                                    const TextSpan(
+                                      text: 'Brouillon : ',
+                                      style: TextStyle(
+                                        color: Color(0xFFFF9BC2),
+                                      ),
+                                    ),
+                                  TextSpan(
+                                    text: draft.isNotEmpty
+                                        ? draft
+                                        : '$author$subtitleText',
+                                  ),
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: unread
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
+                                color: unread ? Colors.white : Nuit.soft,
+                              ),
+                            ),
+                          ),
+                          if (_favorites.contains(chat.id))
+                            const Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: Icon(
+                                Icons.star_rounded,
+                                size: 17,
+                                color: Color(0xFFFBBF24),
+                              ),
+                            ),
+                          if (_prefs.isPinned(chat.id))
+                            const Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: Icon(
+                                Icons.push_pin_rounded,
+                                size: 16,
+                                color: Nuit.soft,
+                              ),
+                            ),
+                          if (unread)
+                            Container(
+                              margin: const EdgeInsets.only(left: 8),
+                              constraints: const BoxConstraints(
+                                minWidth: 23,
+                                minHeight: 23,
+                              ),
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: Nuit.mine,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                chat.unread > 99
+                                    ? '99+'
+                                    : chat.unread > 0
+                                    ? '${chat.unread}'
+                                    : '•',
+                                semanticsLabel: 'Messages non lus',
+                                style: const TextStyle(
+                                  color: Nuit.ink,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -773,6 +838,41 @@ class _HomePageState extends State<HomePage> {
           (chat) => _isUnread(chat) && !_prefs.isHidden(chat.id, chat.lastAt),
         )
         .length;
+    final hello = '${hour < 18 ? '🌅 Bonjour' : '🌙 Bonsoir'} $name'.trim();
+    if (!_greetingOpen) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
+        child: Material(
+          color: const Color(0xFF55307F),
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => setState(() => _greetingOpen = true),
+            child: SizedBox(
+              height: 44,
+              child: Row(
+                children: [
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      unread > 0
+                          ? '$hello · $unread non lue${unread > 1 ? 's' : ''}'
+                          : hello,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const Text('Ma journée', style: TextStyle(color: Nuit.soft)),
+                  const Icon(Icons.expand_more_rounded, color: Nuit.soft),
+                  const SizedBox(width: 10),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -789,7 +889,7 @@ class _HomePageState extends State<HomePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${hour < 18 ? '🌅 Bonjour' : '🌙 Bonsoir'} $name'.trim(),
+            hello,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
@@ -838,7 +938,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ActionChip(
                 label: const Text('Fermer'),
-                onPressed: () => setState(() => _greeting = false),
+                onPressed: () => setState(() => _greetingOpen = false),
               ),
             ],
           ),
@@ -862,6 +962,7 @@ class _HomePageState extends State<HomePage> {
                 size: 40,
               ),
               title: Text(translate(context, 'Nouvelle discussion')),
+              subtitle: const Text('Message privé avec une personne'),
               onTap: () => Navigator.pop(context, 0),
             ),
             ListTile(
@@ -996,6 +1097,7 @@ class _HomePageState extends State<HomePage> {
                   switch (_filter) {
                     1 => _isUnread(chat),
                     2 => _favorites.contains(chat.id),
+                    4 => chat.kind != 'group',
                     _ => chat.kind == 'group',
                   }),
         )
@@ -1045,10 +1147,9 @@ class _HomePageState extends State<HomePage> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 84),
                       children: [
-                        if (_greeting && !groups && _loadError == null)
-                          _greetingCard(),
+                        if (!groups && _loadError == null) _greetingCard(),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
                           child: TextField(
                             controller: _searchField,
                             onChanged: (value) =>
@@ -1067,7 +1168,10 @@ class _HomePageState extends State<HomePage> {
                           ),
                           child: Row(
                             children: [
-                              for (var i = 0; i < (groups ? 3 : 4); i++) ...[
+                              for (final i
+                                  in groups
+                                      ? const [0, 1, 2]
+                                      : const [0, 4, 1, 3, 2]) ...[
                                 ChoiceChip(
                                   label: Text(
                                     translate(
@@ -1077,6 +1181,7 @@ class _HomePageState extends State<HomePage> {
                                         'Non lus',
                                         'Favoris',
                                         'Groupes',
+                                        'Privés',
                                       ][i],
                                     ),
                                   ),
@@ -1133,6 +1238,21 @@ class _HomePageState extends State<HomePage> {
                               onTap: _createGroup,
                             ),
                           ),
+                        if (!groups &&
+                            query.isEmpty &&
+                            (_filter == 4 ||
+                                (_filter == 0 && _directChats.isEmpty)))
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: GlowRow(
+                              icon: Icons.person_add_alt_1_rounded,
+                              color: Nuit.vert,
+                              title: 'Écrire en privé',
+                              subtitle:
+                                  'Trouver une personne ou inviter un ami',
+                              onTap: _createPrivateChat,
+                            ),
+                          ),
                         if (chats.isEmpty && _loadError == null)
                           Padding(
                             padding: const EdgeInsets.all(32),
@@ -1156,13 +1276,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                         for (final chat in chats)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            child: _buildChatTile(
-                              chat,
-                              isGroup: chat.kind == 'group',
-                            ),
-                          ),
+                          _buildChatTile(chat, isGroup: chat.kind == 'group'),
                         if (groups && query.isEmpty && _filter == 0)
                           const SchoolGroups(),
                         if (chats.isNotEmpty)

@@ -5,6 +5,7 @@ import '../services/chat_service.dart';
 import '../services/contact_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/colombe_avatar.dart';
+import 'private_chat.dart';
 
 /// Liste avec recherche. Une seule personne, ou plusieurs avec des cases à cocher.
 class PeoplePickerPage extends StatefulWidget {
@@ -375,9 +376,22 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
                         ? 'Vous'
                         : member['display_name'].toString(),
                   ),
-                  subtitle: member['role'] == 'admin'
-                      ? const Text('Responsable')
-                      : null,
+                  subtitle: member['id'] == _me
+                      ? (member['role'] == 'admin'
+                            ? const Text('Responsable')
+                            : null)
+                      : Text(
+                          member['role'] == 'admin'
+                              ? 'Responsable · Écrire en privé'
+                              : 'Écrire en privé',
+                        ),
+                  onTap: member['id'] == _me
+                      ? null
+                      : () => openPrivateChat(
+                          context,
+                          userId: member['id'].toString(),
+                          name: member['display_name'].toString(),
+                        ),
                   trailing: _admin && member['id'] != _me
                       ? PopupMenuButton<String>(
                           onSelected: (action) async {

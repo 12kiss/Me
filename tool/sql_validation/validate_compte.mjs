@@ -568,5 +568,13 @@ await assert.rejects(st(40, 'video', `${passant}/s.mp3`), /status_file/); await 
 await db.exec('reset role'); await db.exec(await readFile(new URL('../../backend/migrations/20261226_limite_ia.sql', import.meta.url), 'utf8')); await as(passant); await non('select public.colombe_ai_limit($1)', [passant], /permission denied/);
 await db.exec('reset role; set role service_role'); assert.deepEqual((await q('select public.colombe_ai_limit($1) a, public.colombe_ai_limit($2) b', [chef, passant]))[0], { a: 300, b: 30 });
 const ouverts5 = (await admin("select proname from pg_proc where pronamespace='public'::regnamespace and proname like 'colombe_%' and has_function_privilege('anon',oid,'execute') order by 1")).map(r => r.proname); assert.deepEqual(ouverts5, ouverts2);
+// Nom d'utilisateur donné à chacun, modifiable, invisible pour les inconnus qui ne le connaissent pas
+await db.exec('reset role'); await db.exec(await readFile(new URL('../../backend/migrations/20261226_nom_utilisateur_auto.sql', import.meta.url), 'utf8'));
+const lea = id(71), lui = id(72); for (const [u1, n1] of [[lea, 'Léa Kabongo'], [lui, '王']]) { await q('insert into auth.users values ($1,$2)', [u1, `${u1}@ex.com`]); await q('insert into public.profiles(id,display_name) values ($1,$2) on conflict (id) do update set display_name=excluded.display_name', [u1, n1]); }
+const noms = (await q('select id, username from public.profiles where id=any($1)', [[lea, lui]])).map(x => x.username).sort(); assert.match(noms[0], /^lea\d{5}$/); assert.match(noms[1], /^membre\d{5}$/);
+assert.equal((await q('select count(*)::int n from public.profiles where username is null and private.account_active(id)'))[0].n, 0);
+await as(lui); const cherche = async t => (await q('select public.colombe_find_people($1) d', [t]))[0].d; assert.equal((await cherche('lea')).length, 0); assert.equal((await cherche('@' + noms[0]))[0].relation, 'stranger');
+await assert.rejects(q('select public.create_direct_conversation($1)', [lea]), /request_needed/); await as(lui); assert.equal((await q("select public.colombe_request_contact($1,'Bonjour, je suis Wang') r", [lea]))[0].r, 'sent');
+await as(lea); const dem = (await q('select public.colombe_contact_requests() d'))[0].d; assert.equal(dem.length, 1); await q("select public.colombe_answer_request($1,'accept')", [dem[0].id]); await as(lui); assert.ok((await q('select public.create_direct_conversation($1) c', [lea]))[0].c); await non('select private.free_username($1)', ['x'], /permission denied/);
 console.log('Félicitations, discipline, maternelle, Profil Pro et contact : chacun ne voit que ce qui le concerne'); }
 await db.close();

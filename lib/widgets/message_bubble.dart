@@ -172,109 +172,18 @@ class MessageContent extends StatelessWidget {
         ?.toLocal();
     final ink = mine ? const Color(0xFF06102A) : Colors.white;
     final soft = mine ? const Color(0xFF1B2A5E) : Colors.white70;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (quotedText != null && !deleted)
-          Container(
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: .13),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  quotedAuthor ?? 'Membre',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: ink,
-                  ),
-                ),
-                Text(
-                  quotedText!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, color: soft),
-                ),
-              ],
-            ),
-          ),
-        if (media?['kind'] == 'photo')
-          PhotoContent(
-            key: ValueKey('photo_${message['id']}'),
-            message: message,
-            preview: preview,
-          )
-        else if (media?['kind'] == 'voice')
-          VoiceContent(
-            key: ValueKey('voice_${message['id']}'),
-            message: message,
-            mine: mine,
-          ),
-        if (media?['kind'] == 'voice' &&
-            !pending &&
-            !(message['id']?.toString().startsWith('local_') ?? true))
-          VoiceTranscript(
-            key: ValueKey('texte_${message['id']}'),
-            messageId: message['id'].toString(),
-            ink: ink,
-          ),
-        if (media != null && hasCaption && media['kind'] != 'poll')
-          const SizedBox(height: 6),
-        if (media == null || hasCaption)
-          Text(
-            deleted ? 'Message supprimé' : (message['body'] ?? '').toString(),
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: media?['kind'] == 'poll' ? FontWeight.w800 : null,
-              color: deleted ? soft : ink,
-              fontStyle: deleted ? FontStyle.italic : null,
-            ),
-          ),
-        if (media?['kind'] == 'poll')
-          PollContent(
-            options: [
-              for (final x in media!['options'] as List? ?? const []) '$x',
-            ],
-            votes: votes,
-            me: me,
-            ink: ink,
-            nameOf: nameOf ?? (_) => 'Membre',
-            onVote: onVote,
-          ),
-        if (reactions.isNotEmpty && !deleted)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Wrap(
-              spacing: 4,
-              children: [
-                for (final entry in reactions.entries)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      entry.value > 1
-                          ? '${entry.key} ${entry.value}'
-                          : entry.key,
-                      style: TextStyle(fontSize: 13, color: ink),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        if (time != null) ...[
-          const SizedBox(height: 3),
-          Row(
+    final text = Text(
+      deleted ? 'Message supprimé' : (message['body'] ?? '').toString(),
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: media?['kind'] == 'poll' ? FontWeight.w800 : null,
+        color: deleted ? soft : ink,
+        fontStyle: deleted ? FontStyle.italic : null,
+      ),
+    );
+    final meta = time == null
+        ? null
+        : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (message['edited_at'] != null && !deleted)
@@ -350,8 +259,110 @@ class MessageContent extends StatelessWidget {
                   icon: Icon(Icons.delete_outline, size: 17, color: ink),
                 ),
             ],
+          );
+    // L'heure se place au bout de la dernière ligne quand il y a la place.
+    final inline = meta != null && media == null && reactions.isEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (quotedText != null && !deleted)
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: .13),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  quotedAuthor ?? 'Membre',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+                Text(
+                  quotedText!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: soft),
+                ),
+              ],
+            ),
           ),
-        ],
+        if (media?['kind'] == 'photo')
+          PhotoContent(
+            key: ValueKey('photo_${message['id']}'),
+            message: message,
+            preview: preview,
+          )
+        else if (media?['kind'] == 'voice')
+          VoiceContent(
+            key: ValueKey('voice_${message['id']}'),
+            message: message,
+            mine: mine,
+          ),
+        if (media?['kind'] == 'voice' &&
+            !pending &&
+            !(message['id']?.toString().startsWith('local_') ?? true))
+          VoiceTranscript(
+            key: ValueKey('texte_${message['id']}'),
+            messageId: message['id'].toString(),
+            ink: ink,
+          ),
+        if (media != null && hasCaption && media['kind'] != 'poll')
+          const SizedBox(height: 6),
+        if (inline)
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 10,
+            runSpacing: 1,
+            children: [text, meta],
+          )
+        else if (media == null || hasCaption)
+          text,
+        if (media?['kind'] == 'poll')
+          PollContent(
+            options: [
+              for (final x in media!['options'] as List? ?? const []) '$x',
+            ],
+            votes: votes,
+            me: me,
+            ink: ink,
+            nameOf: nameOf ?? (_) => 'Membre',
+            onVote: onVote,
+          ),
+        if (reactions.isNotEmpty && !deleted)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(
+              spacing: 4,
+              children: [
+                for (final entry in reactions.entries)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      entry.value > 1
+                          ? '${entry.key} ${entry.value}'
+                          : entry.key,
+                      style: TextStyle(fontSize: 13, color: ink),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        if (meta != null && !inline) ...[const SizedBox(height: 3), meta],
       ],
     );
   }

@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/contact_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/colombe_avatar.dart';
+import '../widgets/nuit.dart';
 
 /// Cherche une personne. Renvoie celle à qui l'on peut écrire tout de suite.
 /// Pour un inconnu, propose d'envoyer une demande.
@@ -13,7 +16,9 @@ class FindPeoplePage extends StatefulWidget {
     super.key,
     this.find = ContactService.find,
     this.request = ContactService.request,
+    this.myUsername = ContactService.myUsername,
   });
+  final Future<String?> Function() myUsername;
   final Future<List<Map<String, dynamic>>> Function(String query) find;
   final Future<String> Function(String userId, String message) request;
 
@@ -27,11 +32,13 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
   int _search = 0;
   List<Map<String, dynamic>>? _people;
   bool _failed = false;
+  String? _mine;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_loadMine());
   }
 
   @override
@@ -54,8 +61,77 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
     }
   }
 
+  Future<void> _loadMine() async {
+    try {
+      final mine = await widget.myUsername();
+      if (mounted) setState(() => _mine = mine);
+    } catch (_) {
+      // La recherche marche aussi sans cette carte.
+    }
+  }
+
+  Future<void> _copyInvitation(String username) async {
+    await Clipboard.setData(
+      ClipboardData(text: ContactService.invitation(username)),
+    );
+    if (mounted) {
+      showMsg(context, 'Invitation copiée. Collez-la dans un message.');
+    }
+  }
+
+  Future<void> _sendInvitation(String username) async {
+    final link = Uri.https('wa.me', '/', {
+      'text': ContactService.invitation(username),
+    });
+    var opened = false;
+    try {
+      opened = await launchUrl(link, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) await _copyInvitation(username);
+  }
+
+  Widget _inviteCard(String username) => GlowCard(
+    color: Nuit.violet,
+    margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Votre nom d’utilisateur',
+          style: TextStyle(color: Nuit.soft, fontSize: 13),
+        ),
+        SelectableText(
+          '@$username',
+          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 4),
+        const Text('Donnez-le à un ami : il vous trouvera avec.'),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton.icon(
+              onPressed: () => _sendInvitation(username),
+              icon: const Icon(Icons.send_rounded, size: 18),
+              label: const Text('Inviter par WhatsApp'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _copyInvitation(username),
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              label: const Text('Copier'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
   void _changed(String value) {
-    _query = value;
+    setState(() => _query = value);
     _delay?.cancel();
     _delay = Timer(const Duration(milliseconds: 350), () => unawaited(_load()));
   }
@@ -106,6 +182,7 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
               ),
             ),
           ),
+          if (_mine != null && _query.trim().isEmpty) _inviteCard(_mine!),
           Expanded(
             child: _failed
                 ? Center(
@@ -122,7 +199,7 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
                       padding: const EdgeInsets.all(28),
                       child: Text(
                         _query.trim().isEmpty
-                            ? 'Rejoignez votre école pour voir vos camarades et vos enseignants. Pour une autre personne, écrivez son nom d’utilisateur exact.'
+                            ? 'Pour écrire à quelqu’un en privé, cherchez son nom d’utilisateur, par exemple @amina12345. Avec votre école, vos camarades et vos enseignants apparaissent ici.'
                             : 'Personne ne correspond. Pour quelqu’un en dehors de votre école, écrivez son nom d’utilisateur exact.',
                         textAlign: TextAlign.center,
                       ),

@@ -23,11 +23,14 @@ void main() {
             sent.add('$id:$message');
             return 'sent';
           },
+          myUsername: () async => 'lea48213',
         ),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Même école'), findsOneWidget);
+    expect(find.text('@lea48213'), findsOneWidget);
+    expect(ContactService.invitation('lea48213'), contains('@lea48213'));
     expect(find.text('Fox'), findsNothing);
     await tester.enterText(find.byType(TextField), '@fox.inconnu');
     await tester.pump(const Duration(milliseconds: 400));

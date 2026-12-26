@@ -30,6 +30,7 @@ import '../widgets/message_extras.dart';
 import '../widgets/nuit.dart';
 import 'forward_page.dart';
 import 'group_pages.dart';
+import 'private_chat.dart';
 
 class ChatPage extends StatefulWidget {
   final String conversationId;
@@ -1751,18 +1752,24 @@ class _ChatPageState extends State<ChatPage> {
         !sameDay(time, timeOf(index + 1)) ||
         _keyOf(rows[index + 1]) == _firstNew;
     final senderName = _profiles[senderId] ?? 'Membre';
+    // En privé, on sait déjà qui parle : l'avatar ne sert que dans un groupe.
     final avatar = Padding(
-      padding: EdgeInsets.only(
-        left: mine ? 7 : 0,
-        right: mine ? 0 : 7,
-        bottom: 3,
-      ),
+      padding: const EdgeInsets.only(right: 7, bottom: 3),
       child: endsRun
-          ? ColombeAvatar(
-              name: senderName,
-              radius: 16,
-              photoUrl: _avatars[senderId],
-              design: _avatarDesigns[senderId],
+          ? GestureDetector(
+              onTap: _profiles[senderId] == null
+                  ? null
+                  : () => openPrivateChat(
+                      context,
+                      userId: senderId,
+                      name: senderName,
+                    ),
+              child: ColombeAvatar(
+                name: senderName,
+                radius: 16,
+                photoUrl: _avatars[senderId],
+                design: _avatarDesigns[senderId],
+              ),
             )
           : const SizedBox(width: 32),
     );
@@ -1815,7 +1822,7 @@ class _ChatPageState extends State<ChatPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  if (!mine) avatar,
+                  if (!mine && widget.isGroup) avatar,
                   Flexible(
                     child: Container(
                       margin: EdgeInsets.only(top: follows ? 1 : 5, bottom: 2),
@@ -1826,7 +1833,7 @@ class _ChatPageState extends State<ChatPage> {
                       constraints: BoxConstraints(
                         maxWidth: widget.embedded
                             ? 480
-                            : MediaQuery.sizeOf(context).width * .78,
+                            : MediaQuery.sizeOf(context).width * .82,
                       ),
                       decoration: BoxDecoration(
                         gradient: mine
@@ -1904,7 +1911,6 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                     ),
                   ),
-                  if (mine) avatar,
                 ],
               ),
             ),
@@ -2106,7 +2112,10 @@ class _ChatPageState extends State<ChatPage> {
                         if (typing && index == 0) {
                           return Padding(
                             key: const ValueKey('typing'),
-                            padding: const EdgeInsets.only(left: 39, top: 4),
+                            padding: EdgeInsets.only(
+                              left: widget.isGroup ? 39 : 0,
+                              top: 4,
+                            ),
                             child: Align(
                               alignment: Alignment.centerLeft,
                               child: TypingDots(color: _tint),
@@ -2224,28 +2233,6 @@ class _ChatPageState extends State<ChatPage> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    RoundAction(
-                      tooltip: 'Joindre',
-                      icon: Icons.add_rounded,
-                      color: Nuit.violet,
-                      busy: _uploadingAttachment,
-                      onPressed: _attach,
-                    ),
-                    const SizedBox(width: 6),
-                    RoundAction(
-                      tooltip: _emojiOpen ? 'Clavier' : 'Choisir un emoji',
-                      icon: _emojiOpen
-                          ? Icons.keyboard_rounded
-                          : Icons.emoji_emotions_rounded,
-                      color: Nuit.orange,
-                      onPressed: () {
-                        setState(() => _emojiOpen = !_emojiOpen);
-                        _emojiOpen
-                            ? _inputFocus.unfocus()
-                            : _inputFocus.requestFocus();
-                      },
-                    ),
-                    const SizedBox(width: 8),
                     Expanded(
                       child: Focus(
                         onKeyEvent: _onKey,
@@ -2266,35 +2253,65 @@ class _ChatPageState extends State<ChatPage> {
                             if (_emojiOpen) setState(() => _emojiOpen = false);
                           },
                           onSubmitted: (_) => _send(),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Message',
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 13,
+                            ),
+                            prefixIcon: IconButton(
+                              tooltip: _emojiOpen
+                                  ? 'Clavier'
+                                  : 'Choisir un emoji',
+                              icon: Icon(
+                                _emojiOpen
+                                    ? Icons.keyboard_rounded
+                                    : Icons.emoji_emotions_outlined,
+                                color: Nuit.soft,
+                              ),
+                              onPressed: () {
+                                setState(() => _emojiOpen = !_emojiOpen);
+                                _emojiOpen
+                                    ? _inputFocus.unfocus()
+                                    : _inputFocus.requestFocus();
+                              },
+                            ),
+                            suffixIcon: IconButton(
+                              tooltip: 'Joindre',
+                              onPressed: _uploadingAttachment ? null : _attach,
+                              icon: _uploadingAttachment
+                                  ? const SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.attach_file_rounded,
+                                      color: Nuit.soft,
+                                    ),
                             ),
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (!_hasText && _editing == null) ...[
+                    if (!_hasText && _editing == null && !_sending)
                       RoundAction(
                         tooltip: 'Enregistrer un vocal',
                         icon: Icons.mic_rounded,
-                        color: Nuit.orange,
-                        onPressed: _sending
-                            ? null
-                            : () => setState(() => _recording = true),
+                        color: Nuit.vert,
+                        size: 48,
+                        onPressed: () => setState(() => _recording = true),
+                      )
+                    else
+                      RoundAction(
+                        tooltip: 'Envoyer',
+                        icon: Icons.send_rounded,
+                        color: Nuit.cyan,
+                        size: 48,
+                        busy: _sending,
+                        onPressed: _send,
                       ),
-                      const SizedBox(width: 6),
-                    ],
-                    RoundAction(
-                      tooltip: 'Envoyer',
-                      icon: Icons.send_rounded,
-                      color: Nuit.cyan,
-                      busy: _sending,
-                      onPressed: _send,
-                    ),
                   ],
                 ),
               ),
