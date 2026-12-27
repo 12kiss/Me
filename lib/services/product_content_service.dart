@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import 'calendar.dart';
 import 'device_files.dart';
 
 const int maxConversationFileBytes = 25 * 1024 * 1024;
@@ -474,6 +475,7 @@ class ProductContentService {
     } else {
       await supabase.from('school_events').update(values).eq('id', id);
     }
+    CalendarService.changes.value++;
   }
 
   static Future<List<SchoolEvent>> listSchoolEvents({DateTime? from}) async {
@@ -511,10 +513,12 @@ class ProductContentService {
     } else {
       await supabase.from('school_events').update(values).eq('id', id);
     }
+    CalendarService.changes.value++;
   }
 
   static Future<void> deleteSchoolEvent(String id) async {
     await supabase.from('school_events').delete().eq('id', id);
+    CalendarService.changes.value++;
   }
 
   static Future<ConversationAttachment> uploadConversationFile({

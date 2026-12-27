@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/supabase_config.dart';
 import 'notice_service.dart';
 import 'product_content_service.dart';
+import 'school_day.dart';
 
 enum CalendarKind { course, homework, event, task }
 
@@ -284,6 +286,16 @@ class CalendarData {
     });
   }
 
+  /// Les journées d'école de ce jour : la mienne, ou celles de mes enfants.
+  List<SchoolDay> school(DateTime day) => [
+    for (final row in _rows('days'))
+      if (SchoolDay.fromMap(row) case final found
+          when found.day.year == day.year &&
+              found.day.month == day.month &&
+              found.day.day == day.day)
+        found,
+  ];
+
   List<CalendarEntry> on(DateTime day) => between(
     DateTime(day.year, day.month, day.day),
     DateTime(day.year, day.month, day.day + 1),
@@ -294,6 +306,9 @@ class CalendarData {
 class CalendarService {
   const CalendarService();
   static String _key(String user) => 'colombe_calendar_$user';
+
+  /// Augmente à chaque ajout, changement ou coche : « Belle journée » se relit.
+  static final changes = ValueNotifier(0);
 
   Future<CalendarData> load(DateTime month) async {
     final user = supabase.auth.currentUser?.id;
@@ -330,6 +345,7 @@ class CalendarService {
             .limit(300),
         taskRows(),
         _exercises(),
+        _schoolDays(DateTime(month.year, month.month, -7)),
       ]);
       List<String> ids(String column) => {
         for (final row in rows[0])
@@ -370,15 +386,21 @@ class CalendarService {
         'events': rows[1],
         'tasks': rows[2],
         'exercises': rows[3],
+        'days': rows[4],
         'subjects': more[0],
         'classes': more[1],
         'submissions': more[2],
         'roles': more[3],
       };
-      await (await SharedPreferences.getInstance()).setString(
-        _key(user),
-        jsonEncode(raw),
-      );
+      // La copie sans réseau reste celle du mois en cours : c'est elle qui sert
+      // à « Belle journée ».
+      final now = DateTime.now();
+      if (month.year == now.year && month.month == now.month) {
+        await (await SharedPreferences.getInstance()).setString(
+          _key(user),
+          jsonEncode(raw),
+        );
+      }
       return CalendarData(raw);
     } catch (_) {
       final saved = (await SharedPreferences.getInstance()).getString(
@@ -399,6 +421,17 @@ class CalendarService {
       )
       .order('due_at', ascending: true)
       .limit(500);
+
+  Future<List<dynamic>> _schoolDays(DateTime from) async {
+    try {
+      return await supabase.rpc(
+        'colombe_school_days',
+        params: {'p_from': dateKey(from), 'p_days': 60},
+      ) as List;
+    } catch (_) {
+      return const [];
+    }
+  }
 
   Future<List<dynamic>> _exercises() async {
     try {
@@ -425,6 +458,7 @@ class CalendarService {
     } else {
       await table.update(task.toMap()).eq('id', task.id!);
     }
+    changes.value++;
     NoticeService.soon();
   }
 
@@ -446,6 +480,7 @@ class CalendarService {
           ],
         })
         .eq('id', task.id!);
+    changes.value++;
     NoticeService.soon();
   }
 
@@ -454,6 +489,7 @@ class CalendarService {
         .from(entry.kind == CalendarKind.task ? 'my_tasks' : 'school_events')
         .delete()
         .eq('id', entry.id);
+    changes.value++;
     NoticeService.soon();
   }
 }

@@ -23,6 +23,7 @@ const noticeKinds = {
   'groups': 'Groupes, classes et réunions',
   'courses': 'Cours et documents',
   'homework': 'Devoirs et corrections',
+  'bells': 'Début, récréation et fin des cours',
   'school': 'Absences, bulletins et annonces',
   'agenda': 'Agenda',
   'fees': 'Frais scolaires',

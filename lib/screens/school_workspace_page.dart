@@ -5,12 +5,14 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/calendar.dart';
 import '../services/language_service.dart';
 import '../services/notice_service.dart';
 import '../widgets/fee_list.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_orbit.dart';
 import '../widgets/school_spaces.dart';
+import '../widgets/school_strip.dart';
 import '../widgets/student_life.dart';
 import 'ai_assistant_page.dart';
 import '../widgets/parent_overview.dart';
@@ -26,6 +28,7 @@ import 'payment_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
 import 'school_directory_page.dart';
+import 'school_hours_page.dart';
 import 'school_levels_page.dart';
 import 'school_plan_page.dart';
 import 'school_wizard_page.dart';
@@ -325,6 +328,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
   Future<void> _run(Future<dynamic> Function() action) async {
     try {
       await action();
+      CalendarService.changes.value++;
       await _load();
     } catch (e) {
       if (mounted) {
@@ -1168,6 +1172,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   Future<void> _run(Future<dynamic> Function() action) async {
     try {
       await action();
+      CalendarService.changes.value++;
       await _load();
     } catch (e) {
       if (mounted) {
@@ -2108,6 +2113,18 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         '${_name(r['student_id'])} · ${options('school_items')[r['item_id']] ?? 'Devoir'}',
   );
 
+  Future<void> _hours() => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => SchoolHoursPage(
+        school: _school,
+        classes: {
+          for (final r in rows('school_classes')) '${r['id']}': '${r['name']}',
+        },
+      ),
+    ),
+  );
+
   /// Espace enseignant ou administrateur, en tuiles.
   Widget _staffSpace() {
     final waiting = rows('school_submissions')
@@ -2154,6 +2171,13 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                   label: (r) =>
                       '${_name(r['user_id'])} · ${r['role'] == 'admin' ? 'Direction' : 'Enseignant'}',
                 ),
+              ),
+              GlowTile(
+                icon: Icons.schedule_rounded,
+                color: Nuit.bleu,
+                title: 'Horaires',
+                subtitle: 'Début, récréation, fin',
+                onTap: _hours,
               ),
               GlowTile(
                 icon: Icons.payments_rounded,
@@ -2478,6 +2502,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         : ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              SchoolToday(_school),
               if (widget.role == 'student') _studentOverview(),
               if (_admin || _teacher) _staffSpace(),
               if (_parentOnly || _myChildren.isNotEmpty)

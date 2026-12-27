@@ -57,6 +57,12 @@ const rpc = {
   colombe_my_account: { state: 'active', delete_after: null, show_presence: true, read_receipts: true, accept_requests: true },
   colombe_status_feed: feed, colombe_status_to_clean: [], colombe_status_cleaned: 0, colombe_contact_requests: [], colombe_media_to_clean: [], colombe_see_status: null,
 };
+const cloche = (h, m = 0) => new Date(new Date().setHours(h, m, 0, 0)).toISOString();
+const jour = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+rpc.colombe_school_days = [{ school_id: school, school: 'Institut Exemple', klass: '6e A', child: null, role: 'student', day: jour(new Date()), off: null, starts: cloche(0, 5), break_starts: cloche(10), break_ends: cloche(10, 30), ends: cloche(23, 55) }];
+tables.school_hours = [{ id: uid(95), school_id: school, class_id: null, weekdays: [1, 2, 3, 4, 5], starts: '07:30:00', break_starts: '10:00:00', break_ends: '10:30:00', ends: '12:30:00' }];
+tables.school_days_off = [{ id: uid(96), school_id: school, name: 'Vacances de Pâques', starts_on: '2027-03-29', ends_on: '2027-04-09' }];
+tables.weather_places = [{ id: 'bunia', name: 'Bunia', country: 'CD' }, { id: 'goma', name: 'Goma', country: 'CD' }];
 const user = { id: me, aud: 'authenticated', role: 'authenticated', email: 'david@example.com', app_metadata: { provider: 'email' }, user_metadata: { display_name: 'David Exemple' }, created_at: ago(9e4), factors: [] };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Math.floor(Date.now() / 1000) + 36000;
 const session = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: me, exp, aal: 'aal1', role: 'authenticated', amr: [] })}.exemple`, token_type: 'bearer', expires_in: 36000, expires_at: exp, refresh_token: 'exemple', user };
@@ -84,6 +90,7 @@ const answer = route => {
   else if (url.pathname.endsWith('/colombe-ai') && /^Crée/.test(q.postDataJSON()?.prompt ?? '')) data = { answer: 'Voici ta colombe dorée.\n[[image: une colombe dorée]]' };
   else if (url.pathname.endsWith('/colombe-ai') && /^(Cherche|Trouve)/.test(q.postDataJSON()?.prompt ?? '')) data = { answer: 'Une fraction, c’est une part d’un tout partagé en morceaux égaux. Commence par une vidéo courte, puis fais les exercices.', links: [['Vidéos : comprendre les fractions', 'https://www.youtube.com/results?search_query=fractions'], ['Cours et exercices de maths', 'https://fr.khanacademy.org/math'], ['Fraction, définition et exemples', 'https://fr.wikipedia.org/wiki/Fraction_(math%C3%A9matiques)']].map(([title, url]) => ({ title, url })) };
   else if (url.pathname.endsWith('/colombe-ai')) data = { answer: 'Regarde les deux chiffres du bas : 2 et 4. Comment écrire 1/2 avec 4 en bas ?' };
+  if (url.pathname.endsWith('/colombe-meteo')) data = process.env.METEO ? { place: 'bunia', name: 'Bunia', hours: Array.from({ length: 30 }, (_, i) => ({ t: new Date(Math.floor(Date.now() / 36e5) * 36e5 + i * 36e5).toISOString(), c: 24 - i % 7, s: i === 3 ? 'rain' : 'partlycloudy_day', r: i === 3 ? 1.2 : 0 })) } : { off: true };
   if (url.pathname.endsWith('/colombe-transcrire')) data = { text: 'Bonjour ! N’oublie pas ton cahier de maths demain matin.' };
   if (q.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'access-control-expose-headers': 'content-range', 'content-range': `0-1/2` } });
   if (q.headers().accept?.includes('object+json') && Array.isArray(data)) data = data[0] ?? null;
@@ -99,6 +106,8 @@ const open = async (w, h, signedIn, scale = 1) => {
   await page.routeWebSocket(/supabase\.co/, () => {});
   if (signedIn) await page.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
   if (process.env.THEME) await page.addInitScript(t => localStorage.setItem('flutter.colombe_theme', JSON.stringify(t)), process.env.THEME);
+  // « Belle journée » s'ouvre seule et décale la liste : fermée, sauf pour ses propres photos.
+  if (!process.env.JOURNEE) await page.addInitScript(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), ['flutter.colombe_day_closed_' + me, jour(new Date())]);
   await page.goto(`http://localhost:8099${base}`); await page.waitForTimeout(9000);
   return page;
 };

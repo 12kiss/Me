@@ -291,3 +291,10 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Trois thèmes de plus : Blanc (fond clair, texte foncé), Bleu futuriste, Noir et blanc. Les contrastes sont vérifiés par un test.
 - Chaque écran est reconnu : téléphone, tablette, ordinateur, grand écran. La taille s'adapte seule ; « Affichage » permet Petite, Juste, Grande, Très grande, et « Moins de mouvements ». Le réglage reste sur l'appareil.
 - Tablette : colonne d'icônes, et liste avec discussion côte à côte dès 840 points.
+
+## Mise à jour 53 : belle journée, horaires et température
+
+- « Belle journée » montre tout le calendrier du jour (cours, devoirs, événements, tâches) et se relit à chaque ajout. Elle s'ouvre seule, se ferme jusqu'au lendemain, et se rouvre par « Ma journée ».
+- La direction règle une fois le début, une ou deux récréations, la fin des cours et les congés, pour l'école ou pour une classe (« Horaires »). Élèves, parents et enseignants voient la journée en direct. Rappels : 15 minutes avant le début, récréation, 5 minutes avant la reprise, fin. Ils se coupent dans les notifications.
+- Température : `colombe-meteo` garde une copie par ville pendant trois heures au moins et n'envoie jamais la position d'une personne. Données MET Norway, CC BY 4.0. Éteinte tant que `private.weather_switch.enabled` est faux : une personne doit d'abord accepter https://docs.api.met.no/doc/TermsOfService
+- Base : `20261227_journee.sql`.

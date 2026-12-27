@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/calendar.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/nuit.dart';
+import '../widgets/school_strip.dart';
 import 'school_workspace_page.dart';
 import 'task_editor_page.dart';
 
@@ -389,6 +390,8 @@ class _CalendarPageState extends State<CalendarPage> {
         size: 20,
       ),
       const SizedBox(height: 6),
+      if (_only == null || _only == CalendarKind.course)
+        for (final day in data.school(_day)) SchoolStrip(day, now: now),
       if (entries.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),

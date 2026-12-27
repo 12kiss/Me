@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/colombe_avatar.dart';
 import '../widgets/colombe_brand.dart';
+import '../widgets/day_card.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_groups.dart';
 import '../services/avatar_design_service.dart';
@@ -93,10 +94,7 @@ class _HomePageState extends State<HomePage> {
   List<_ChatSummary> _groupChats = [];
   String _search = '';
   int _filter = 0;
-  List<String> _today = const [];
-  List<String> _allToday = const [];
-  bool _expanded = false;
-  bool _greetingOpen = false;
+  final _dayKey = GlobalKey<DayCardState>();
   List<StatusThread> _stories = const [];
   Map<String, DateTime> _readAt = const {};
   Map<String, DateTime> _deliveredAt = const {};
@@ -128,7 +126,6 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadChats();
-    unawaited(_loadToday());
     unawaited(_loadPeople(first: true));
     unawaited(_loadStories());
     unawaited(_loadContacts());
@@ -509,82 +506,6 @@ class _HomePageState extends State<HomePage> {
               'Impossible de charger les discussions. Vérifiez la connexion.';
         });
       }
-    }
-  }
-
-  /// Les cours du jour et les devoirs des 7 prochains jours.
-  Future<void> _loadToday() async {
-    if (widget.section != HomeSection.messages) return;
-    try {
-      final now = DateTime.now();
-      final midnight = DateTime(now.year, now.month, now.day + 1);
-      final found = await Future.wait<List<Map<String, dynamic>>>([
-        supabase
-            .from('school_items')
-            .select('title, starts_at')
-            .eq('published', true)
-            .eq('kind', 'timetable')
-            .gte('starts_at', now.toUtc().toIso8601String())
-            .lt('starts_at', midnight.toUtc().toIso8601String())
-            .order('starts_at', ascending: true)
-            .limit(20),
-        supabase
-            .from('school_items')
-            .select('title, due_at')
-            .eq('published', true)
-            .eq('kind', 'assignment')
-            .gte('due_at', now.toUtc().toIso8601String())
-            .lt(
-              'due_at',
-              now.add(const Duration(days: 7)).toUtc().toIso8601String(),
-            )
-            .order('due_at', ascending: true)
-            .limit(20),
-        const CalendarService().taskRows().then(
-          (rows) => [
-            for (final entry in CalendarData({'tasks': rows}).on(now))
-              if (!entry.done)
-                <String, dynamic>{
-                  'title': entry.title,
-                  'at': entry.allDay ? null : hourOf(entry.start),
-                },
-          ],
-        ),
-      ]);
-      String hour(Object? value) {
-        final time = DateTime.parse(value.toString()).toLocal();
-        final minutes = time.minute == 0
-            ? ''
-            : ' ${time.minute.toString().padLeft(2, '0')}';
-        return '${time.hour} h$minutes';
-      }
-
-      if (!mounted) return;
-      String day(Object? value) {
-        final date = DateTime.parse(value.toString()).toLocal();
-        return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}';
-      }
-
-      setState(() {
-        _today = [
-          if (found[0].isNotEmpty)
-            '📅 ${found[0].take(3).map((r) => '${r['title']} à ${hour(r['starts_at'])}').join(' · ')}',
-          if (found[1].isNotEmpty)
-            '📝 À rendre : ${found[1].take(3).map((r) => r['title']).join(', ')}',
-          if (found[2].isNotEmpty)
-            '✅ À faire : ${found[2].take(3).map((r) => r['title']).join(', ')}',
-        ];
-        _allToday = [
-          for (final r in found[2])
-            '✅ ${r['at'] == null ? '' : '${r['at']} · '}${r['title']}',
-          for (final r in found[0])
-            '📅 ${hour(r['starts_at'])} · ${r['title']}',
-          for (final r in found[1])
-            '📝 Pour le ${day(r['due_at'])} · ${r['title']}',
-        ];
-      });
-    } catch (_) {
-      // Sans école, la carte montre seulement les messages.
     }
   }
 
@@ -1352,85 +1273,26 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Bonjour du jour, avec le vrai nombre de discussions non lues.
-  Widget _greetingCard() {
-    final hour = DateTime.now().hour;
-    final name = (_profiles[_myId] ?? '').split(' ').first;
-    final unread = [..._directChats, ..._groupChats]
+  Future<void> _openCalendar() async {
+    await _push(const CalendarPage());
+    // Ce qui vient d'être ajouté est déjà dans « Belle journée ».
+    CalendarService.changes.value++;
+  }
+
+  /// Le temps dehors, l'école et tout le calendrier du jour.
+  Widget _dayCard() => DayCard(
+    key: _dayKey,
+    user: _myId,
+    name: (_profiles[_myId] ?? '').split(' ').first,
+    unread: [..._directChats, ..._groupChats]
         .where(
           (chat) => _isUnread(chat) && !_prefs.isHidden(chat.id, chat.lastAt),
         )
-        .length;
-    final hello = '${hour < 18 ? 'Bonjour' : 'Bonsoir'} $name'.trim();
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        color: Nuit.card,
-        border: Border.all(color: Nuit.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            hello,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          const Text('Belle journée à toi.'),
-          if (unread > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text(
-                '💬 $unread discussion${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}',
-              ),
-            ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 170),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final line in _expanded ? _allToday : _today)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(line),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              if (_allToday.isNotEmpty)
-                ActionChip(
-                  label: Text(_expanded ? 'Réduire' : 'Tout voir'),
-                  onPressed: () => setState(() => _expanded = !_expanded),
-                ),
-              if (widget.onDashboard != null)
-                ActionChip(
-                  label: const Text('Mon tableau de bord'),
-                  onPressed: widget.onDashboard,
-                ),
-              if (widget.onSchool != null)
-                ActionChip(
-                  label: const Text('Voir mon école'),
-                  onPressed: widget.onSchool,
-                ),
-              ActionChip(
-                label: const Text('Fermer'),
-                onPressed: () => setState(() => _greetingOpen = false),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+        .length,
+    onCalendar: _openCalendar,
+    onDashboard: widget.onDashboard,
+    onSchool: widget.onSchool,
+  );
 
   Future<void> _push(Widget page) async {
     await Navigator.push(
@@ -1636,10 +1498,7 @@ class _HomePageState extends State<HomePage> {
             IconButton(
               tooltip: 'Calendrier',
               icon: const Icon(Icons.calendar_month_outlined),
-              onPressed: () async {
-                await _push(const CalendarPage());
-                await _loadToday();
-              },
+              onPressed: _openCalendar,
             ),
           const NoticeBell(),
           if (!groups)
@@ -1648,10 +1507,7 @@ class _HomePageState extends State<HomePage> {
               onSelected: (action) => action(),
               itemBuilder: (_) => [
                 for (final (label, action) in <(String, VoidCallback)>[
-                  (
-                    'Ma journée',
-                    () => setState(() => _greetingOpen = !_greetingOpen),
-                  ),
+                  ('Ma journée', () => _dayKey.currentState?.toggle()),
                   ('Nouveau groupe', _createGroup),
                   (
                     'Contacts',
@@ -1740,6 +1596,7 @@ class _HomePageState extends State<HomePage> {
                       unawaited(_loadPeople());
                       unawaited(_loadContacts());
                       unawaited(_loadStories());
+                      CalendarService.changes.value++;
                       await _loadChats(silent: true);
                     },
                     child: ListView(
@@ -1748,8 +1605,8 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         // Toujours deux places avant la recherche : sinon le
                         // champ perd le clavier dès la première lettre.
-                        if (!groups && _greetingOpen && _loadError == null)
-                          _greetingCard()
+                        if (!groups && _loadError == null)
+                          _dayCard()
                         else
                           const SizedBox.shrink(),
                         if (!groups && query.isEmpty)
