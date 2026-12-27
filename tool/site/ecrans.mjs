@@ -27,6 +27,7 @@ const tel = async () => {
   await shot(p, 'e-liste'); await tap(p, 215, 300); await shot(p, 'e-chat'); await tap(p, 28, 32);
   await tap(p, 130, 850); await shot(p, 'e-appels'); await tap(p, 300, 850); await shot(p, 'e-ecole');
   await tap(p, 110, 217); await shot(p, 'e-devoirs'); await tap(p, 28, 28); await tap(p, 110, 352); await shot(p, 'e-presences'); await tap(p, 28, 28);
+  await tap(p, 380, 850); await shot(p, 'e-profil'); await tap(p, 48, 850); await tap(p, 324, 28); await shot(p, 'e-calendrier'); await tap(p, 28, 28);
   await tap(p, 48, 850); await tap(p, 386, 709); await shot(p, 'e-ia'); await tap(p, 190, 864); await p.keyboard.type('Trouve des vidéos sur les fractions'); await tap(p, 394, 864); await shot(p, 'e-liens', 2500); await p.close();
   const v = await open(430, 900, true, 1.4); await tap(v, 386, 709); await tap(v, 215, 367, 9000); await dit('Oui, je t’écoute.'); await donnePdf(v);
   await tap(v, 179, 847, 1500); await tap(v, 215, 620, 8000); await dit('Cette page parle des fractions. Une moitié et un quart font trois quarts. On continue ?'); await shot(v, 'e-voix', 1200); await v.close();

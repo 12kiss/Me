@@ -264,3 +264,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 ## Site : scènes d'avant, en blanc
 
 - Toutes les scènes du premier site, sur fond blanc, avec des transitions liées au défilement (inertie, titres mot à mot, appareils qui s'assemblent). Mouvement coupé si l'appareil le demande.
+
+## Site : couleurs, explications et légèreté
+
+- Fond blanc, avec un mélange de couleurs propre à chaque scène.
+- « COLOMBE, expliquée simplement » : huit sujets, trois étapes chacun, un vrai écran, et une lecture à voix haute quand l'appareil a une voix française. Six questions simples.
+- Moins de travail pour le téléphone : plus d'effets coûteux au défilement, animations arrêtées hors de l'écran.
