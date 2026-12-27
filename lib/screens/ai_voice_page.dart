@@ -594,6 +594,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
           await _look(ask: true);
           _shownNote = 'Voici mon écran en ce moment. Sers-t’en pour répondre à ce que je dis.';
         case 'pdf':
+          debugPrint('ESSAI pdf');
           final picked = await FilePicker.pickFile(
             type: FileType.custom,
             allowedExtensions: const ['pdf'],
