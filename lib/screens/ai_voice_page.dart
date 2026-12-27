@@ -135,7 +135,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
   final _said = <String>[];
 
   // Ce que la personne montre : son écran, un PDF ou une photo.
-  MediaStream? _screen;
+  SharedScreen? _screen;
   ShownPdf? _pdf;
   int _page = 1;
   Uint8List? _shown;
@@ -158,7 +158,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
     _attempt++;
     unawaited(_close());
     _choice++;
-    unawaited(ScreenShare.close(_screen));
+    unawaited(_screen?.close());
     unawaited(_pdf?.close());
     if (_rendererReady) unawaited(_speaker.dispose());
     _level.dispose();
@@ -414,7 +414,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
 
   void _clearShown() {
     _choice++;
-    unawaited(ScreenShare.close(_screen));
+    unawaited(_screen?.close());
     unawaited(_pdf?.close());
     _screen = null;
     _pdf = null;
@@ -429,8 +429,13 @@ class _AiVoicePageState extends State<AiVoicePage> {
     if (screen == null || _looking) return;
     _looking = true;
     try {
-      final picture = await lookAt(screen);
+      final picture = await screen.look();
       if (!mounted || _screen != screen) return;
+      if (picture == null) {
+        // Le partage a été arrêté depuis l'appareil.
+        _clearShown();
+        return;
+      }
       setState(() => _shown = picture);
       await _showPicture(ask: ask);
     } catch (_) {
@@ -572,17 +577,16 @@ class _AiVoicePageState extends State<AiVoicePage> {
     try {
       switch (choice) {
         case 'screen':
-          final screen = await ScreenShare.open(context);
+          final screen = await SharedScreen.open(context);
           if (screen == null) return;
           if (!mounted || _events == null) {
-            await ScreenShare.close(screen);
+            await screen.close();
             return;
           }
           _clearShown();
-          final track = screen.getVideoTracks().first;
-          track.onEnded = () {
+          screen.whenEnded(() {
             if (mounted && _screen == screen) _clearShown();
-          };
+          });
           _screen = screen;
           _shownNote = 'Voici mon écran en ce moment. Dis en une phrase ce que tu vois, puis demande ce que je veux comprendre.';
           _said.add('[Montré : son écran]');

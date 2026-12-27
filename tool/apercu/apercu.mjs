@@ -48,7 +48,7 @@ const choix = p8.waitForEvent('filechooser', { timeout: 6000 }).catch(() => null
 if (fichier) { await fichier.setFiles({ name: 'Exercice de maths.txt', mimeType: 'text/plain', buffer: Buffer.from('Calcule 1/2 + 1/4') }); await shot(p8, 'tel_ia_fichier'); await p8.mouse.click(230, 864); await p8.waitForTimeout(400); await p8.keyboard.type('Comment je commence ?'); await p8.mouse.click(394, 864); await shot(p8, 'tel_ia_reponse'); } else console.log('ERREUR PAGE choix de fichier absent');
 await p8.close();
 const p9 = await open(430, 900, true); await p9.mouse.click(300, 850); await p9.waitForTimeout(800); await p9.close();
-await browser.close();
+
 const vocal = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const pv = await vocal.newPage({ viewport: { width: 430, height: 900 }, locale: 'fr-FR' });
 pv.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
@@ -101,6 +101,7 @@ if (pdf) { const page = (n, t) => `BT /F1 40 Tf 60 700 Td (${t}) Tj 0 -70 Td /F1
   let corps = '%PDF-1.4\n'; const places = objets.map((o, i) => { const p = corps.length; corps += `${i + 1} 0 obj${o}endobj\n`; return p; }); const xref = corps.length; corps += `xref\n0 8\n0000000000 65535 f \n${places.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 8/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
   await pdf.setFiles({ name: 'Cours de maths.pdf', mimeType: 'application/pdf', buffer: Buffer.from(corps, 'latin1') }); await pf.waitForTimeout(9000); await dit('Cette page parle des fractions. Une moitié et un quart font trois quarts. On continue ?'); await shot(pf, 'tel_voix_pdf'); await vus('pdf'); } else console.log('ERREUR PAGE choix du PDF absent');
 await pf.close(); await fausse.close(); delete voix.repond;
+await browser.close();
 const navigateur = await chromium.launch(); const open2 = async (w, h) => { const page = await navigateur.newPage({ viewport: { width: w, height: h }, locale: 'fr-FR' }); await page.route(/supabase\.co/, answer); await page.routeWebSocket(/supabase\.co/, () => {}); await page.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session)); await page.goto(`http://localhost:8099${base}`); await page.waitForTimeout(9000); return page; };
 const pc = await open2(1360, 820); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 372); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 525); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 665); await shot(pc, 'pc_aide'); await pc.mouse.click(56, 105); await pc.waitForTimeout(900); await pc.mouse.click(345, 28); await shot(pc, 'pc_calendrier'); await pc.close();
 // Un téléphone Android 10 avec un réseau lent (1,6 Mb/s).

@@ -279,7 +279,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
               ),
               const SizedBox(height: 12),
               const Text(
-                'Photo, PDF ou texte, 4 Mo maximum. Le fichier part chez l’assistant IA ; COLOMBE ne le garde pas, seulement ce que vous en dites. N’envoie pas la photo d’une personne.',
+                'Photo, PDF ou texte, 4 Mo maximum. Le fichier part chez l’assistant IA ; COLOMBE ne le garde pas. N’envoie pas la photo d’une personne.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: Nuit.soft),
               ),
@@ -584,7 +584,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                           icon: Icons.auto_awesome_rounded,
                           color: Nuit.violet,
                           title: 'Comprendre une matière',
-                          subtitle: 'Une leçon en images, ou un cours complet',
+                          subtitle: 'Une leçon ou un cours complet',
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute<void>(

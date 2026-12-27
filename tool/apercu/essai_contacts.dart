@@ -38,15 +38,19 @@ Future<void> main() async {
   // L'écran partagé, d'abord dans COLOMBE, puis devant une autre application.
   await Future<void>.delayed(const Duration(seconds: 12));
   try {
-    final screen = await ScreenShare.open(page.currentContext!);
+    final screen = await SharedScreen.open(page.currentContext!);
     if (screen == null) return debugPrint('ECRAN refuse');
     for (var i = 0; i < 4; i++) {
       await Future<void>.delayed(const Duration(seconds: 5));
-      final seen = await lookAt(screen);
+      final seen = await screen.look();
+      if (seen == null) {
+        debugPrint('ECRAN $i rien');
+        continue;
+      }
       final small = await fitImage(seen, 40000);
       debugPrint('ECRAN $i vu ${seen.length} envoye ${small.length}');
     }
-    await ScreenShare.close(screen);
+    await screen.close();
     debugPrint('ECRAN FINI');
   } catch (error) {
     debugPrint('ECRAN ERREUR $error');

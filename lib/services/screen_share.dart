@@ -6,6 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/nuit.dart';
+import 'shown_page.dart';
 
 /// Pourquoi l'écran n'a pas pu être partagé, en mots simples.
 String screenProblem(Object error) =>
@@ -14,6 +15,56 @@ String screenProblem(Object error) =>
     )
     ? 'Tu n’as pas autorisé le partage de l’écran.'
     : 'Le partage d’écran ne marche pas ici. Essaie avec l’application Android ou un ordinateur.';
+
+/// L'écran que COLOMBE IA regarde. Seule la dernière image compte.
+class SharedScreen {
+  SharedScreen._(this._stream);
+  final MediaStream? _stream;
+  Uint8List? _last;
+  bool _closed = false;
+
+  /// Rend l'écran partagé, ou null si la personne a renoncé.
+  static Future<SharedScreen?> open(BuildContext context) async {
+    if (ScreenShare._android) {
+      final yes = await ScreenShare._channel.invokeMethod<bool>('watch');
+      return yes == true ? SharedScreen._(null) : null;
+    }
+    final stream = await ScreenShare.open(context);
+    return stream == null ? null : SharedScreen._(stream);
+  }
+
+  /// Ce que l'écran montre maintenant, ou null si le partage est fini.
+  Future<Uint8List?> look() async {
+    if (_closed) return null;
+    if (_stream == null) {
+      // La première image met un instant à arriver.
+      for (var i = 0; i < 15; i++) {
+        final seen = await ScreenShare._channel.invokeMethod<Uint8List>('look');
+        if (seen != null) return _last = seen;
+        if (_last != null) return null;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+      return null;
+    }
+    try {
+      return _last = await lookAt(_stream);
+    } on TimeoutException {
+      // Rien n'a bougé depuis la dernière image.
+      return _last;
+    }
+  }
+
+  void whenEnded(VoidCallback done) =>
+      _stream?.getVideoTracks().firstOrNull?.onEnded = done;
+
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    await (_stream == null
+        ? ScreenShare._hideNotice()
+        : ScreenShare.close(_stream));
+  }
+}
 
 /// Partager son écran, sur chaque appareil à sa façon.
 class ScreenShare {

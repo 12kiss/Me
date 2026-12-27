@@ -121,7 +121,7 @@ Uint8List _fit(img.Image image, int maxBytes) {
 /// Ce que l'écran partagé montre en ce moment.
 Future<Uint8List> lookAt(MediaStream screen) async {
   final frame = await screen.getVideoTracks().first.captureFrame().timeout(
-    const Duration(seconds: 6),
+    const Duration(seconds: 3),
   );
   final bytes = Uint8List.fromList(frame.asUint8List());
   if (!kIsWeb) {

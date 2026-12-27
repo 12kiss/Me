@@ -8,7 +8,15 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.Image
+import android.media.ImageReader
 import android.media.MediaScannerConnection
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -16,10 +24,12 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.MediaStore
+import android.util.DisplayMetrics
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodCall
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.concurrent.thread
 
@@ -28,6 +38,9 @@ class MainActivity : FlutterActivity() {
     private val contactsRequest = 7341
     private var waiting: MethodChannel.Result? = null
     private val filesRequest = 7342
+    private val screenRequest = 7344
+    private var waitingScreen: MethodChannel.Result? = null
+    private var eye: ScreenEye? = null
     private var waitingFile: Pair<MethodCall, MethodChannel.Result>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -70,13 +83,65 @@ class MainActivity : FlutterActivity() {
                         ScreenService.ready = null
                         result.success(false)
                     }
+                    "watch" -> if (waitingScreen != null) {
+                        result.error("busy", null, null)
+                    } else {
+                        waitingScreen = result
+                        val manager = getSystemService(MediaProjectionManager::class.java)
+                        startActivityForResult(manager.createScreenCaptureIntent(), screenRequest)
+                    }
+                    "look" -> eye?.look { bytes -> runOnUiThread { result.success(bytes) } } ?: result.success(null)
                     "stop" -> {
+                        eye?.close()
+                        eye = null
                         stopService(service)
                         result.success(null)
                     }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    @Suppress("DEPRECATION")
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != screenRequest) return
+        val answer = waitingScreen ?: return
+        waitingScreen = null
+        if (resultCode != RESULT_OK || data == null) {
+            answer.success(false)
+            return
+        }
+        ScreenService.ready = { ok ->
+            try {
+                if (!ok) throw IllegalStateException("service")
+                val metrics = DisplayMetrics().also { windowManager.defaultDisplay.getRealMetrics(it) }
+                val manager = getSystemService(MediaProjectionManager::class.java)
+                eye?.close()
+                eye = ScreenEye(manager.getMediaProjection(resultCode, data), metrics)
+                answer.success(true)
+            } catch (error: Exception) {
+                stopService(Intent(this, ScreenService::class.java))
+                answer.error("screen", error.message, null)
+            }
+        }
+        val service = Intent(this, ScreenService::class.java)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service) else startService(service)
+        } catch (error: Exception) {
+            ScreenService.ready = null
+            answer.error("screen", error.message, null)
+        }
+    }
+
+    override fun onDestroy() {
+        if (eye != null) {
+            eye?.close()
+            eye = null
+            stopService(Intent(this, ScreenService::class.java))
+        }
+        super.onDestroy()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
@@ -172,6 +237,66 @@ class MainActivity : FlutterActivity() {
                 main.post { result.error("save", null, null) }
             }
         }
+    }
+}
+
+/** Garde seulement la dernière image de l'écran, même quand plus rien ne bouge. Rien n'est écrit dans l'appareil. */
+class ScreenEye(private val projection: MediaProjection, metrics: DisplayMetrics) {
+    private val main = Handler(Looper.getMainLooper())
+    private val scale = minOf(1.0, 1600.0 / maxOf(metrics.widthPixels, metrics.heightPixels))
+    private val width = (metrics.widthPixels * scale).toInt()
+    private val height = (metrics.heightPixels * scale).toInt()
+    private val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+    private var last: Image? = null
+    private var display: VirtualDisplay? = null
+    private var closed = false
+
+    init {
+        projection.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() = close()
+        }, main)
+        reader.setOnImageAvailableListener({
+            val next = if (closed) null else it.acquireLatestImage()
+            if (next != null) {
+                last?.close()
+                last = next
+            }
+        }, main)
+        display = projection.createVirtualDisplay(
+            "COLOMBE",
+            width,
+            height,
+            metrics.densityDpi,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            reader.surface,
+            null,
+            main,
+        )
+    }
+
+    fun look(done: (ByteArray?) -> Unit) {
+        val image = last
+        if (closed || image == null) return done(null)
+        val plane = image.planes[0]
+        val wide = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, height, Bitmap.Config.ARGB_8888)
+        plane.buffer.rewind()
+        wide.copyPixelsFromBuffer(plane.buffer)
+        thread {
+            val picture = Bitmap.createBitmap(wide, 0, 0, width, height)
+            val out = ByteArrayOutputStream()
+            picture.compress(Bitmap.CompressFormat.JPEG, 92, out)
+            done(out.toByteArray())
+        }
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        display?.release()
+        last?.close()
+        last = null
+        reader.close()
+        projection.stop()
     }
 }
 
