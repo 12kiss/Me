@@ -50,6 +50,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       onResume: () {
         unawaited(_checkCalls());
         unawaited(CallHistory.count());
+        unawaited(offerUpdate(context, silent: true));
       },
     );
     unawaited(CallHistory.count());

@@ -10,6 +10,8 @@ text = manifest.read_text(encoding="utf-8")
 permissions = [
     '<uses-permission android:name="android.permission.INTERNET" />',
     '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
+    # Android 12 et plus : COLOMBE se met à jour elle-même, sans redemander.
+    '<uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />',
     '<uses-feature android:name="android.hardware.camera" android:required="false" />',
     '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
     '<uses-permission android:name="android.permission.CAMERA" />',
@@ -63,6 +65,13 @@ if "android.speech.RecognitionService" not in text:
 if ".ScreenService" not in text:
     service = '<service android:name=".ScreenService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />'
     text = text.replace("</application>", f"    {service}\n    </application>", 1)
+if ".UpdateJob" not in text:
+    parts = """    <service android:name=".UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
+    </application>"""
+    text = text.replace("</application>", parts, 1)
+# Le nom sous l'icône.
+text = text.replace('android:label="colombe"', 'android:label="COLOMBE"')
 manifest.write_text(text, encoding="utf-8")
 
 activity_file = next(Path("android/app/src/main").rglob("MainActivity.kt"), None)

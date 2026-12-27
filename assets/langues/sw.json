@@ -2290,5 +2290,13 @@
 "Encore {0} passages": "Vifungu {0} vimebaki",
 "Pose une question sur ton code ou tes documents. Chaque réponse montre les lignes qui ont servi.": "Uliza swali kuhusu msimbo au hati zako. Kila jibu linaonyesha mistari iliyotumika.",
 "Je cherche dans le projet…": "Natafuta kwenye mradi…",
-"Ta question sur le projet": "Swali lako kuhusu mradi"
+"Ta question sur le projet": "Swali lako kuhusu mradi",
+"Demain": "Kesho",
+"Dans {0} jours": "Baada ya siku {0}",
+"Événements à venir": "Matukio yajayo",
+"Mise à jour automatique": "Sasisho la kiotomatiki",
+"En Wi-Fi, sans rien toucher": "Kwa Wi-Fi, bila kugusa chochote",
+"Aussi avec les données mobiles": "Pia kwa data ya simu",
+"Environ 25 Mo à chaque fois": "Takriban MB 25 kila mara",
+"La première fois, Android demande de confirmer. Ensuite, à partir d’Android 12, COLOMBE s’installe seule quand tu la quittes.": "Mara ya kwanza, Android huomba uthibitisho. Baadaye, kuanzia Android 12, COLOMBE hujisakinisha unapoiacha."
 }

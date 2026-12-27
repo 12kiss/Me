@@ -645,9 +645,10 @@ class _ProfilePageState extends State<ProfilePage> {
                             UpdatePanel(info: _updateInfo!),
                             const SizedBox(height: 8),
                           ],
+                          if (Platform.isAndroid) const AutoUpdateChoice(),
                           if (Platform.isAndroid)
                             const Text(
-                              'Android demandera de confirmer l’installation.',
+                              'La première fois, Android demande de confirmer. Ensuite, à partir d’Android 12, COLOMBE s’installe seule quand tu la quittes.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 11,

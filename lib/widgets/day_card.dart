@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../screens/calendar_page.dart';
 import '../services/calendar.dart';
 import '../services/school_day.dart';
+import '../services/school_hours.dart';
 import '../services/weather.dart';
 import 'nuit.dart';
 import 'school_strip.dart';
@@ -170,7 +171,9 @@ class DayCardState extends State<DayCard>
     final data = _data, now = widget.now();
     return _weather?.at(now) != null ||
         data != null &&
-            (data.on(now).isNotEmpty || data.school(now).isNotEmpty);
+            (data.on(now).isNotEmpty ||
+                data.school(now).isNotEmpty ||
+                data.coming(now).isNotEmpty);
   }
 
   Future<void> _check(CalendarEntry entry) async {
@@ -271,6 +274,72 @@ class DayCardState extends State<DayCard>
     );
   }
 
+  static String _date(DateTime day) =>
+      '${tr(SchoolHours.days[day.weekday - 1])} ${day.day.toString().padLeft(2, '0')}/${day.month.toString().padLeft(2, '0')}';
+
+  /// Un événement qui arrive : sa date en évidence, puis l'heure et l'attente.
+  Widget _event(CalendarEntry entry, DateTime now) {
+    final look = calendarLook(entry.kind);
+    final day = entry.start;
+    final days = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+    ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+    final end = entry.end;
+    return InkWell(
+      onTap: widget.onCalendar,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            Container(
+              width: 62,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(
+                gradient: Nuit.plein(look.color),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text.user(
+                _date(day).replaceFirst(' ', '\n'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.user(
+                    entry.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  Text.user(
+                    [
+                      tr(days == 1 ? 'Demain' : 'Dans $days jours'),
+                      if (!entry.allDay) hourOf(day),
+                      if (end != null && dateKey(end) != dateKey(day))
+                        '→ ${_date(end)}',
+                    ].join(' · '),
+                    style: const TextStyle(color: Nuit.soft, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _sky(DateTime now) {
     final weather = _weather, hour = weather?.at(now);
     if (weather == null || hour == null) {
@@ -355,6 +424,7 @@ class DayCardState extends State<DayCard>
               const <CalendarEntry>[])
         if (entry.kind == CalendarKind.homework && !entry.done) entry,
     ];
+    final coming = data?.coming(now) ?? const <CalendarEntry>[];
     final hello = '${now.hour < 18 ? 'Bonjour' : 'Bonsoir'} ${widget.name}'
         .trim();
     return Container(
@@ -389,7 +459,15 @@ class DayCardState extends State<DayCard>
               ),
             ],
           ),
-          Text(now.hour < 18 ? 'Belle journée à toi.' : 'Belle soirée à toi.'),
+          Wrap(
+            spacing: 8,
+            children: [
+              Text(
+                now.hour < 18 ? 'Belle journée à toi.' : 'Belle soirée à toi.',
+              ),
+              Text.user(_date(now), style: const TextStyle(color: Nuit.soft)),
+            ],
+          ),
           _sky(now),
           if (widget.unread > 0)
             Padding(
@@ -407,6 +485,17 @@ class DayCardState extends State<DayCard>
               style: TextStyle(color: Nuit.soft),
             ),
           for (final entry in shown) _row(entry, now),
+          if (coming.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.only(top: 6, bottom: 2),
+              child: Text(
+                'Événements à venir',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            for (final entry in _all ? coming : coming.take(2))
+              _event(entry, now),
+          ],
           if (soon.isNotEmpty) ...[
             const Padding(
               padding: EdgeInsets.only(top: 6),
@@ -426,6 +515,7 @@ class DayCardState extends State<DayCard>
               if (_all ||
                   sorted.length > 3 ||
                   soon.length > 1 ||
+                  coming.length > 2 ||
                   widget.onDashboard != null)
                 ActionChip(
                   label: Text(_all ? 'Réduire' : 'Tout voir'),

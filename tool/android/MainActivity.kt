@@ -5,8 +5,16 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.Service
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
@@ -19,11 +27,13 @@ import android.media.ImageReader
 import android.media.MediaScannerConnection
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
+import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PersistableBundle
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.MediaStore
 import android.util.DisplayMetrics
@@ -48,6 +58,20 @@ class MainActivity : FlutterActivity() {
     private var waitingFile: Pair<MethodCall, MethodChannel.Result>? = null
 
     private var videoCall = false
+    private var inCall = false
+
+    override fun onStart() {
+        super.onStart()
+        SelfUpdate.visible = true
+        SelfUpdate.cancel(this)
+    }
+
+    /** On quitte COLOMBE : la mise à jour prête s'installera dans quelques minutes, si on ne revient pas. */
+    override fun onStop() {
+        super.onStop()
+        SelfUpdate.visible = false
+        if (!inCall && eye == null && waitingScreen == null) SelfUpdate.plan(this)
+    }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
@@ -83,8 +107,21 @@ class MainActivity : FlutterActivity() {
                 } else {
                     val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                     if (call.argument<Boolean>("awake") == true) window.addFlags(flag) else window.clearFlags(flag)
+                    inCall = call.argument<Boolean>("awake") == true
                     videoCall = call.argument<Boolean>("video") == true
                     result.success(null)
+                }
+            }
+        // Mise à jour : réseau gratuit ou non, puis installation pendant l'absence de la personne.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "colombe/miseajour")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "free" -> result.success(!getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
+                    "later" -> {
+                        SelfUpdate.path = call.argument<String>("path")
+                        result.success(SelfUpdate.path != null && SelfUpdate.allowed(this))
+                    }
+                    else -> result.notImplemented()
                 }
             }
         // Les emojis que ce téléphone ne sait pas dessiner.
@@ -396,4 +433,93 @@ class ScreenService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) = stopSelf()
+}
+
+/** La mise à jour sans question : Android 12 et plus, quand la personne a déjà autorisé COLOMBE à installer. */
+object SelfUpdate {
+    private const val JOB = 7345
+    @Volatile var visible = false
+    var path: String? = null
+
+    fun allowed(context: Context) =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.packageManager.canRequestPackageInstalls()
+
+    fun plan(context: Context) {
+        val file = path ?: return
+        if (!allowed(context)) return
+        val wait = 3 * 60 * 1000L
+        val job = JobInfo.Builder(JOB, ComponentName(context, UpdateJob::class.java))
+            .setMinimumLatency(wait)
+            .setOverrideDeadline(wait * 10)
+            .setExtras(PersistableBundle().apply { putString("path", file) })
+            .build()
+        context.getSystemService(JobScheduler::class.java).schedule(job)
+    }
+
+    fun cancel(context: Context) = context.getSystemService(JobScheduler::class.java).cancel(JOB)
+
+    /** Android vérifie lui-même que la signature est celle de l'application installée. */
+    fun install(context: Context, file: File) {
+        if (!allowed(context) || !file.isFile) return
+        val packages = context.packageManager
+        val found = packages.getPackageArchiveInfo(file.path, 0) ?: return
+        val mine = packages.getPackageInfo(context.packageName, 0)
+        if (found.packageName != context.packageName || found.longVersionCode <= mine.longVersionCode) return
+        val installer = packages.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(context.packageName)
+        params.setSize(file.length())
+        params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        val id = installer.createSession(params)
+        try {
+            installer.openSession(id).use { session ->
+                session.openWrite("colombe", 0, file.length()).use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+                val answer = Intent(context, UpdateReceiver::class.java).putExtra("session", id)
+                if (visible) throw IllegalStateException("la personne est revenue")
+                session.commit(
+                    PendingIntent.getBroadcast(context, id, answer, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender,
+                )
+            }
+        } catch (error: Exception) {
+            try {
+                installer.abandonSession(id)
+            } catch (gone: Exception) {
+                // Déjà finie.
+            }
+        }
+    }
+}
+
+class UpdateJob : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        val path = params.extras.getString("path")
+        if (SelfUpdate.visible || path == null) return false
+        thread {
+            try {
+                SelfUpdate.install(applicationContext, File(path))
+            } catch (error: Exception) {
+                // La personne pourra toujours toucher « Installer ».
+            }
+            jobFinished(params, false)
+        }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters) = false
+}
+
+/** Si Android veut quand même une réponse, on n'interrompt personne : « Installer » reste dans COLOMBE. */
+class UpdateReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) return
+        try {
+            context.packageManager.packageInstaller.abandonSession(intent.getIntExtra("session", -1))
+        } catch (error: Exception) {
+            // Déjà finie.
+        }
+    }
 }

@@ -2290,5 +2290,13 @@
 "Encore {0} passages": "Biteni {0} etikali",
 "Pose une question sur ton code ou tes documents. Chaque réponse montre les lignes qui ont servi.": "Tuna motuna na ntina ya code to mikanda na yo. Eyano nyonso elakisaka milongo oyo esalelami.",
 "Je cherche dans le projet…": "Nazoluka na mosala…",
-"Ta question sur le projet": "Motuna na yo na ntina ya mosala"
+"Ta question sur le projet": "Motuna na yo na ntina ya mosala",
+"Demain": "Lobi",
+"Dans {0} jours": "Sima ya mikolo {0}",
+"Événements à venir": "Milulu ezoya",
+"Mise à jour automatique": "Mise à jour yango moko",
+"En Wi-Fi, sans rien toucher": "Na Wi-Fi, kosimba eloko te",
+"Aussi avec les données mobiles": "Mpe na megas ya telefone",
+"Environ 25 Mo à chaque fois": "Pene ya Mo 25 mbala nyonso",
+"La première fois, Android demande de confirmer. Ensuite, à partir d’Android 12, COLOMBE s’installe seule quand tu la quittes.": "Mbala ya liboso, Android esengaka ondima. Na sima, banda Android 12, COLOMBE emitya yango moko ntango obimi."
 }

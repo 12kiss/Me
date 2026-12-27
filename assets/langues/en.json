@@ -2290,5 +2290,13 @@
 "Encore {0} passages": "{0} passages left",
 "Pose une question sur ton code ou tes documents. Chaque réponse montre les lignes qui ont servi.": "Ask a question about your code or documents. Each answer shows the lines it used.",
 "Je cherche dans le projet…": "Searching the project…",
-"Ta question sur le projet": "Your question about the project"
+"Ta question sur le projet": "Your question about the project",
+"Demain": "Tomorrow",
+"Dans {0} jours": "In {0} days",
+"Événements à venir": "Upcoming events",
+"Mise à jour automatique": "Automatic update",
+"En Wi-Fi, sans rien toucher": "On Wi-Fi, nothing to tap",
+"Aussi avec les données mobiles": "Also on mobile data",
+"Environ 25 Mo à chaque fois": "About 25 MB each time",
+"La première fois, Android demande de confirmer. Ensuite, à partir d’Android 12, COLOMBE s’installe seule quand tu la quittes.": "The first time, Android asks you to confirm. After that, from Android 12, COLOMBE installs by itself when you leave it."
 }

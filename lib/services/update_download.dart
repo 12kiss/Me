@@ -35,6 +35,9 @@ class UpdateDownload extends ChangeNotifier {
   final Duration wait, stall;
   final int tries;
 
+  /// Vrai quand la mise à jour se fait toute seule : rien à l'écran.
+  bool quiet = false;
+
   AppUpdateInfo? info;
   UpdateStep step = UpdateStep.idle;
   int received = 0;
@@ -98,6 +101,11 @@ class UpdateDownload extends ChangeNotifier {
       received = await part.exists() ? await part.length() : 0;
       _set(received > 0 ? UpdateStep.paused : UpdateStep.idle);
     }
+  }
+
+  void show() {
+    quiet = false;
+    notifyListeners();
   }
 
   void pause() {

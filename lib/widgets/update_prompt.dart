@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../ui.dart';
 
@@ -13,7 +14,8 @@ import 'nuit.dart';
 
 /// À l'ouverture, cherche une version plus récente et la propose.
 /// Le téléchargement attend un accord : il peut coûter cher en données mobiles.
-Future<void> offerUpdate(BuildContext context) async {
+/// Sur un réseau gratuit, tout se fait seul. [silent] : ne rien proposer à l'écran.
+Future<void> offerUpdate(BuildContext context, {bool silent = false}) async {
   if (kIsWeb || !(Platform.isAndroid || Platform.isWindows)) return;
   final download = UpdateDownload.instance;
   if (download.busy) return;
@@ -24,7 +26,7 @@ Future<void> offerUpdate(BuildContext context) async {
     );
     // Une mise à jour commencée se retrouve tout de suite.
     final begun = prefs.getBool(UpdateDownload.pendingKey) ?? false;
-    if (!begun && DateTime.now().difference(last) < const Duration(hours: 6)) {
+    if (!begun && DateTime.now().difference(last) < const Duration(hours: 3)) {
       return;
     }
     final info = await AppUpdateService.checkForUpdates();
@@ -37,10 +39,105 @@ Future<void> offerUpdate(BuildContext context) async {
       return;
     }
     await download.prepare(info);
-    if (context.mounted) await showUpdate(context, info);
+    if (await AutoUpdate.wanted()) {
+      await AutoUpdate.run(download, info);
+      return;
+    }
+    if (!silent && context.mounted) await showUpdate(context, info);
   } catch (_) {
     // Sans réseau, on cherchera à la prochaine ouverture.
   }
+}
+
+/// La mise à jour qui se fait seule, sur Android.
+class AutoUpdate {
+  static const _channel = MethodChannel('colombe/miseajour');
+  static const wifiKey = 'colombe_update_auto';
+  static const mobileKey = 'colombe_update_mobile';
+
+  /// Ce que la personne a choisi, et le réseau du moment.
+  static Future<bool> wanted() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool(wifiKey) ?? true)) return false;
+    if (prefs.getBool(mobileKey) ?? false) return true;
+    try {
+      return await _channel.invokeMethod<bool>('free') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Télécharge sans rien montrer. L'installation attend que la personne quitte
+  /// COLOMBE ; si Android l'interdit, la ligne « Installer » apparaît.
+  static Future<void> run(UpdateDownload download, AppUpdateInfo info) async {
+    download.quiet = true;
+    await download.start(info);
+    final path = download.file?.path;
+    var alone = false;
+    if (download.step == UpdateStep.ready && path != null) {
+      try {
+        alone =
+            await _channel.invokeMethod<bool>('later', {'path': path}) ?? false;
+      } catch (_) {
+        // Ancienne application : la ligne « Installer » suffit.
+      }
+    }
+    if (!alone) download.show();
+  }
+}
+
+/// Les deux réglages de la mise à jour automatique.
+class AutoUpdateChoice extends StatefulWidget {
+  const AutoUpdateChoice({super.key});
+
+  @override
+  State<AutoUpdateChoice> createState() => _AutoUpdateChoiceState();
+}
+
+class _AutoUpdateChoiceState extends State<AutoUpdateChoice> {
+  bool _wifi = true, _mobile = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+  }
+
+  Future<void> _read() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _wifi = prefs.getBool(AutoUpdate.wifiKey) ?? true;
+      _mobile = prefs.getBool(AutoUpdate.mobileKey) ?? false;
+    });
+  }
+
+  Future<void> _set(String key, bool on) async {
+    await (await SharedPreferences.getInstance()).setBool(key, on);
+    await _read();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _wifi,
+        onChanged: (on) => _set(AutoUpdate.wifiKey, on),
+        title: const Text('Mise à jour automatique'),
+        subtitle: const Text('En Wi-Fi, sans rien toucher'),
+      ),
+      if (_wifi)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _mobile,
+          onChanged: (on) => _set(AutoUpdate.mobileKey, on),
+          title: const Text('Aussi avec les données mobiles'),
+          subtitle: const Text('Environ 25 Mo à chaque fois'),
+        ),
+    ],
+  );
 }
 
 bool _shown = false;
@@ -48,6 +145,7 @@ bool _shown = false;
 Future<void> showUpdate(BuildContext context, AppUpdateInfo info) async {
   if (_shown) return;
   _shown = true;
+  UpdateDownload.instance.quiet = false;
   try {
     await showModalBottomSheet<void>(
       context: context,
@@ -329,7 +427,10 @@ class UpdateLine extends StatelessWidget {
       listenable: d,
       child: child,
       builder: (context, page) {
-        final shown = d.info != null && (d.busy || d.step == UpdateStep.ready);
+        final shown =
+            !d.quiet &&
+            d.info != null &&
+            (d.busy || d.step == UpdateStep.ready);
         final media = MediaQuery.of(context);
         // La même forme dans les deux cas : la page garde son état.
         return Column(

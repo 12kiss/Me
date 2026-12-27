@@ -328,3 +328,10 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - IA du projet (Console COLOMBE, direction avec double vérification) : elle retrouve les bons passages du code et des documents, puis répond en montrant les lignes. `tool/rag/indexer.py` découpe tous les fichiers de texte (une cinquantaine de langages reconnus, les autres par blocs) ; seuls les morceaux changés sont refaits. Le découpage suit des règles, ce n'est pas un analyseur complet de chaque langage.
 - Recherche : vecteurs de 384 nombres calculés gratuitement dans Supabase (`gte-small`, index HNSW), mots sans accents (index GIN), puis un classement commun. Base : `20261228_projet_ia.sql`. Fonction : `colombe-projet`. Action : `ia-projet.yml`, sans mot de passe (carte d'identité OIDC de GitHub).
 - Jamais envoyé : fichiers binaires, traductions, clés, `.env`, et tout fichier qui ressemble à un secret.
+
+## Mise à jour 58 : mise à jour automatique et événements datés
+
+- Android : en Wi-Fi, COLOMBE télécharge la mise à jour sans rien montrer, puis l'installe trois minutes après qu'on l'a quittée, jamais pendant un appel ou un partage d'écran. Il faut Android 12 ou plus, et avoir autorisé COLOMBE à installer une première fois. Sinon, la ligne « Installer » apparaît. Les données mobiles restent un choix (Profil, Mise à jour de COLOMBE). Windows garde son bouton.
+- Android vérifie que la signature est la même : une très ancienne application signée autrement doit être retirée puis réinstallée une fois.
+- « Belle journée » montre la date du jour et les événements des trente prochains jours, chacun avec sa date, son heure et l'attente.
+- Le nom sous l'icône est COLOMBE, en majuscules.

@@ -291,6 +291,26 @@ class CalendarData {
     });
   }
 
+  /// Les événements et les rappels datés qui arrivent, sans les répétitions :
+  /// chacun une seule fois, le plus proche d'abord.
+  List<CalendarEntry> coming(DateTime now, {int days = 30}) {
+    final from = DateTime(now.year, now.month, now.day + 1);
+    final seen = <String>{};
+    return [
+      for (final entry in between(
+        from,
+        DateTime(now.year, now.month, now.day + 1 + days),
+      )..sort((a, b) => a.start.compareTo(b.start)))
+        if (!entry.done &&
+            !entry.start.isBefore(from) &&
+            (entry.kind == CalendarKind.event ||
+                entry.kind == CalendarKind.task &&
+                    entry.task?.repeat != 'daily') &&
+            seen.add(entry.id))
+          entry,
+    ];
+  }
+
   /// Les journées d'école de ce jour : la mienne, ou celles de mes enfants.
   List<SchoolDay> school(DateTime day) => [
     for (final row in _rows('days'))
@@ -323,10 +343,11 @@ class CalendarService {
       month.month,
       -7,
     ).toUtc().toIso8601String();
+    // « Belle journée » annonce les événements un mois à l'avance.
     final to = DateTime(
       month.year,
-      month.month + 1,
-      16,
+      month.month + 2,
+      3,
     ).toUtc().toIso8601String();
     try {
       final rows = await Future.wait<List<dynamic>>([

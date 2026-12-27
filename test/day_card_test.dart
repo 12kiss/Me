@@ -216,6 +216,36 @@ void main() {
     });
   }
 
+  testWidgets('un événement à venir montre sa date', (tester) async {
+    Map<String, dynamic> event(String id, String title, String at) => {
+      'id': id,
+      'title': title,
+      'starts_at': at,
+      'ends_at': at,
+      'user_id': 'moi',
+    };
+    final agenda = _Agenda({
+      'me': 'moi',
+      'events': [
+        event('b', 'Mariage', DateTime(2027, 1, 9, 14).toIso8601String()),
+        event('a', 'Réunion', _at(29, 8, 30)),
+        event('c', 'Trop loin', DateTime(2027, 3, 1).toIso8601String()),
+      ],
+      'tasks': [
+        {'id': 't', 'title': 'Prier', 'due_at': _at(27, 6), 'repeat': 'daily'},
+      ],
+    });
+    await _show(tester, agenda, sky: const _Sky(off: true), width: 320);
+    expect(find.text('Lun 28/12'), findsOneWidget);
+    expect(find.text('Mar\n29/12'), findsOneWidget);
+    expect(find.text('Demain · 08:30'), findsOneWidget);
+    expect(find.text('Sam\n09/01'), findsOneWidget);
+    expect(find.text('Dans 12 jours · 14:00'), findsOneWidget);
+    expect(find.text('Trop loin'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('un ajout au calendrier apparaît aussitôt', (tester) async {
     final agenda = _Agenda({});
     await _show(tester, agenda, sky: const _Sky(off: true));
