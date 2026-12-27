@@ -115,7 +115,7 @@ class PollContent extends StatelessWidget {
                                 widthFactor: share,
                                 heightFactor: 1,
                                 child: ColoredBox(
-                                  color: widget.ink.withValues(alpha: .26),
+                                  color: ink.withValues(alpha: .26),
                                 ),
                               ),
                             ),
