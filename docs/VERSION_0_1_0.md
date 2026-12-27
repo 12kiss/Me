@@ -276,3 +276,11 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Bleu futuriste : accueil, thèmes, COLOMBE IA, haut de la page « Pour les écoles » et pied de page (classe `.bf`).
 - Rouge : l’essai de messagerie. Blanc entre les scènes fortes. Dégradé de plusieurs couleurs à la fin.
 - Règles tirées de 20 sites professionnels : titre court, un bouton principal par scène, même espacement, pied de page en colonnes.
+
+## Mise à jour 51 : les appels
+
+- Réparé : la réponse à un appel n'arrivait pas à l'appelant (son « type » était remplacé à l'envoi) et l'offre reçue n'était pas lue. Aucun appel ne pouvait se relier. Vérifié par un vrai appel entre deux navigateurs (`tool/apercu/appel.mjs`).
+- Nouvel écran, le même partout : photo avec des ondes, étapes « Envoyé, Ça sonne, Connecté », durée, panneau de boutons.
+- Sons : recherche, sonnerie, appel reçu, fin. « Ça sonne » s'affiche seulement si l'autre appareil le confirme (`20261227_appel_sonne.sql`).
+- Activer la vidéo ou partager l'écran pendant un appel audio, rappeler, « déjà en ligne », et l'écran d'appel reçu se ferme si l'appelant raccroche.
+- Sans relais TURN, deux réseaux mobiles fermés peuvent encore refuser de se relier : l'écran le dit.

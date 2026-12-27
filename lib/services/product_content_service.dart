@@ -714,7 +714,7 @@ class ProductContentService {
   static String _uniqueName(String name) {
     final random = Random.secure();
     final suffix =
-        '${DateTime.now().microsecondsSinceEpoch}_${random.nextInt(1 << 32)}';
+        '${DateTime.now().microsecondsSinceEpoch}_${random.nextInt(0xFFFFFFFF)}';
     return '${suffix}_${_safeName(name)}';
   }
 
