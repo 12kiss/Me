@@ -9,6 +9,7 @@ import 'call_pages.dart';
 import 'group_call_page.dart';
 import 'help_page.dart';
 import 'home_page.dart';
+import 'incoming_call_page.dart';
 import 'my_code_page.dart';
 import 'notices_page.dart';
 import 'profile_page.dart';
@@ -17,7 +18,6 @@ import 'status_page.dart';
 import '../services/call_history.dart';
 import '../services/notice_service.dart';
 import '../services/ring_service.dart';
-import '../widgets/colombe_brand.dart';
 import '../widgets/constellation.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_spaces.dart';
@@ -131,7 +131,12 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       return;
     }
     _handledCalls.add(callId);
-    if (_showingCallInvite) return;
+    if (_showingCallInvite || CallSessionPage.talking) {
+      if (invite['group_call'] != true) {
+        unawaited(_tellCaller(callId, conversationId, 'busy'));
+      }
+      return;
+    }
     _showingCallInvite = true;
     unawaited(_presentCall(callId, conversationId, callerId, invite));
   }
@@ -144,17 +149,21 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   ) async {
     final group = invite['group_call'] == true;
     var title = invite['conversation_title']?.toString() ?? 'Appel COLOMBE';
+    String? photo;
+    int? design;
     if (!group) {
       // En privé, le titre envoyé par l'appelant est le nom de la personne appelée.
       title = 'Appel COLOMBE';
       try {
         final row = await supabase
             .from('profiles')
-            .select('display_name')
+            .select('display_name, avatar_url, avatar_design')
             .eq('id', callerId)
             .maybeSingle()
             .timeout(const Duration(seconds: 4));
         title = row?['display_name']?.toString() ?? title;
+        photo = row?['avatar_url']?.toString();
+        design = row?['avatar_design'] as int?;
       } catch (_) {
         // On montre quand même l'appel.
       }
@@ -166,6 +175,8 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       title,
       Map<String, dynamic>.from(invite),
       group,
+      photo,
+      design,
     );
   }
 
@@ -176,111 +187,42 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     String title,
     Map<String, dynamic> invite,
     bool groupCall,
+    String? photo,
+    int? design,
   ) async {
     if (!mounted) {
       _showingCallInvite = false;
       return;
     }
-    final accept = await showGeneralDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      pageBuilder: (context, _, __) => Scaffold(
-        body: ColombeWelcomeBackground(
-          child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const ColombeBrand(size: 38),
-                      const SizedBox(height: 52),
-                      CircleAvatar(
-                        radius: 64,
-                        backgroundColor: const Color(0xFF21486C),
-                        child: Icon(
-                          groupCall
-                              ? Icons.groups_rounded
-                              : Icons.person_rounded,
-                          size: 66,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        groupCall
-                            ? 'Réunion vidéo entrante'
-                            : isAudioOffer(invite['offer'])
-                            ? 'Appel audio entrant'
-                            : 'Appel vidéo entrant',
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 16,
-                        ),
-                      ),
-                      const SizedBox(height: 52),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFC93749),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 16,
-                                ),
-                              ),
-                              onPressed: () => Navigator.pop(context, false),
-                              icon: const Icon(Icons.call_end_rounded),
-                              label: const Text('Refuser'),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF00865D),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 16,
-                                ),
-                              ),
-                              onPressed: () => Navigator.pop(context, true),
-                              icon: const Icon(Icons.call_rounded),
-                              label: const Text('Accepter'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+    final accept = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => IncomingCallPage(
+          callId: callId,
+          conversationId: conversationId,
+          title: title,
+          audio: isAudioOffer(
+            Map<String, dynamic>.from(invite['offer'] as Map),
           ),
+          group: groupCall,
+          photoUrl: photo,
+          design: design,
         ),
       ),
     );
-    NoticeService.silence(callId);
+    if (accept == null) {
+      // L'appelant a raccroché, ou j'ai répondu sur un autre appareil.
+      _showingCallInvite = false;
+      unawaited(CallHistory.load());
+      return;
+    }
     unawaited(
       RingService.done(callId).then((_) async {
-        if (accept != true) await CallHistory.refused(callId);
+        if (!accept) await CallHistory.refused(callId);
         await CallHistory.load();
       }),
     );
-    if (accept == true && mounted) {
+    if (accept && mounted) {
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -297,6 +239,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                   conversationTitle: title,
                   callId: callId,
                   outgoing: false,
+                  targetUserId: callerId,
                   incomingOffer: Map<String, dynamic>.from(
                     invite['offer'] as Map,
                   ),
@@ -304,7 +247,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
         ),
       );
     } else {
-      await _declineCall(callId, conversationId, callerId, groupCall);
+      await _declineCall(callId, conversationId, groupCall);
     }
     _showingCallInvite = false;
   }
@@ -312,7 +255,6 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   Future<void> _declineCall(
     String callId,
     String conversationId,
-    String hostUserId,
     bool groupCall,
   ) async {
     if (groupCall) {
@@ -326,6 +268,15 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       }
       return;
     }
+    await _tellCaller(callId, conversationId, 'decline');
+  }
+
+  /// Un mot à celui qui appelle : refusé, ou déjà en ligne.
+  Future<void> _tellCaller(
+    String callId,
+    String conversationId,
+    String word,
+  ) async {
     final topic = 'colombe-call-$conversationId-$callId';
     final channel = supabase.channel(
       topic,
@@ -342,15 +293,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     });
     try {
       await subscribed.future.timeout(const Duration(seconds: 8));
-      await channel.sendBroadcastMessage(
-        event: 'signal',
-        payload: {
-          'type': 'decline',
-          'call_id': callId,
-          'from_user_id': supabase.auth.currentUser?.id,
-          'to_user_id': hostUserId,
-        },
-      );
+      await sendCallSignal(channel, {'type': word, 'call_id': callId});
     } catch (_) {
       // L'appelant expirera son invitation si l'envoi est impossible.
     } finally {

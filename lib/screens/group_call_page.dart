@@ -1,13 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../widgets/call_stage.dart';
 import '../widgets/colombe_avatar.dart';
-import '../widgets/nuit.dart';
 import '../services/screen_share.dart';
+import '../services/call_sounds.dart';
 import '../services/ring_service.dart';
 import 'call_pages.dart' show isAudioOffer;
 
@@ -59,8 +61,16 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
   bool _exitNotified = false;
   bool _allowPop = false;
   bool _leaving = false;
+  CallPhase _phase = CallPhase.prepare;
+  DateTime? _since;
+  Timer? _progress, _limit, _leave;
+  bool _soundOn = true;
+  late bool _speaker = !_audio;
   String _status = 'Connexion à la réunion…';
   String? _error;
+
+  static bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   final Map<String, String> _names = {};
 
@@ -87,6 +97,88 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
     super.initState();
     unawaited(_initialize());
     unawaited(_loadNames());
+  }
+
+  /// Un seul endroit décide de l'étape et du son.
+  void _go(CallPhase next) {
+    if (_phase.done || _phase == next || _leaving) return;
+    if (next == CallPhase.ringing && _phase != CallPhase.calling) return;
+    if (next == CallPhase.calling && _phase != CallPhase.prepare) return;
+    _phase = next;
+    switch (next) {
+      case CallPhase.calling:
+        unawaited(CallSounds.play(CallSound.recherche, speaker: _speaker));
+        _progress = Timer.periodic(
+          const Duration(seconds: 2),
+          (_) => unawaited(_askProgress()),
+        );
+        _limit = Timer(const Duration(seconds: 68), () {
+          unawaited(RingService.done(widget.callId));
+          _stopWaiting();
+          if (mounted) {
+            setState(() => _status = 'Personne n’a encore répondu.');
+          }
+        });
+      case CallPhase.ringing:
+        unawaited(CallSounds.play(CallSound.sonne, speaker: _speaker));
+      case CallPhase.connected:
+        _since ??= DateTime.now();
+        _stopWaiting(keepAsking: true);
+      default:
+        if (next.done) {
+          _stopWaiting();
+          unawaited(CallSounds.play(CallSound.fin, speaker: _speaker));
+          _leave = Timer(const Duration(milliseconds: 1800), () {
+            if (mounted) unawaited(_endCall());
+          });
+        }
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _stopWaiting({bool keepAsking = false}) {
+    _progress?.cancel();
+    if (!keepAsking) _limit?.cancel();
+    unawaited(CallSounds.stop().then((_) => _soundPath()));
+  }
+
+  Future<void> _soundPath() async {
+    if (!_android || _phase.done || !mounted) return;
+    try {
+      await Helper.setSpeakerphoneOn(_speaker);
+    } catch (_) {
+      // Le téléphone garde son choix.
+    }
+  }
+
+  Future<void> _askProgress() async {
+    final state = await RingService.progress(widget.callId);
+    if (state == null || !mounted || _phase.index > CallPhase.ringing.index) {
+      return;
+    }
+    if (state.rang == 0) return;
+    _go(CallPhase.ringing);
+    setState(
+      () => _status = state.total == 1
+          ? 'Ça sonne…'
+          : 'Ça sonne chez ${state.rang} personne${state.rang > 1 ? 's' : ''} sur ${state.total}…',
+    );
+  }
+
+  Future<void> _toggleSound() async {
+    if (_android) {
+      setState(() => _speaker = !_speaker);
+      await CallSounds.speaker(_speaker);
+      return _soundPath();
+    }
+    setState(() => _soundOn = !_soundOn);
+    for (final renderer in _remoteRenderers.values) {
+      for (final track
+          in renderer.srcObject?.getAudioTracks() ??
+              const <MediaStreamTrack>[]) {
+        track.enabled = _soundOn;
+      }
+    }
   }
 
   Future<void> _loadNames() async {
@@ -121,6 +213,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
             : {'facingMode': 'user', 'width': 1280, 'height': 720},
       });
       _localRenderer.srcObject = _cameraStream;
+      unawaited(_soundPath());
       await _registerCallParticipant();
 
       _signalChannel = supabase.channel(
@@ -148,12 +241,12 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
       if (widget.startWithScreenShare && widget.outgoing && mounted) {
         await _toggleScreenShare();
       }
-    } catch (error) {
+    } catch (_) {
+      _stopWaiting();
       if (mounted) {
-        setState(() {
-          _error = 'Impossible de démarrer la réunion. Vérifiez les permissions et le réseau.';
-          _status = error.toString();
-        });
+        setState(
+          () => _error = 'La réunion ne passe pas. Vérifie ta connexion, puis l’accès au micro et à la caméra.',
+        );
       }
     }
   }
@@ -191,12 +284,11 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
       if (!mounted) return;
       setState(() {
         if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
-          _status =
-              '${_audio ? 'Appel' : 'Réunion'} en cours · 4 personnes au maximum';
+          _go(CallPhase.connected);
+          _status = '${_audio ? 'Appel' : 'Réunion'} en cours';
         } else if (state ==
             RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
-          _status =
-              'Connexion à un participant impossible; vérifiez le relais TURN.';
+          _status = 'Une personne n’a pas pu être reliée : son réseau bloque l’appel.';
         }
       });
     };
@@ -244,6 +336,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
       throw ArgumentError('Une réunion COLOMBE accepte 1 à 3 invités.');
     }
     if (mounted) setState(() => _status = 'Envoi des invitations…');
+    var sent = 0;
     for (final targetId in widget.targetUserIds) {
       final peer = await _createPeer(targetId);
       final offer = await peer.createOffer(_wants);
@@ -260,16 +353,20 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
         'group_call': true,
         'offer': {'type': localOffer!.type, 'sdp': localOffer.sdp},
       });
-    }
-    if (mounted) {
-      setState(
-        () => _status = 'Invitations envoyées · en attente des participants…',
-      );
+      sent++;
+      if (mounted && !_ended && _phase.index < CallPhase.ringing.index) {
+        _go(CallPhase.calling);
+        setState(
+          () => _status = sent == 1
+              ? 'On cherche son téléphone…'
+              : 'On cherche $sent téléphones…',
+        );
+      }
     }
   }
 
   Future<void> _sendInvite(String targetId, Map<String, dynamic> invite) async {
-    await RingService.ring(
+    final problem = await RingService.ring(
       conversation: widget.conversationId,
       callId: widget.callId,
       target: targetId,
@@ -289,8 +386,13 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
       }
     });
     _inviteChannels.add(channel);
-    await ready.future.timeout(const Duration(seconds: 15));
-    await channel.sendBroadcastMessage(event: 'call-invite', payload: invite);
+    try {
+      await ready.future.timeout(const Duration(seconds: 15));
+      await channel.sendBroadcastMessage(event: 'call-invite', payload: invite);
+    } catch (_) {
+      // Le serveur a déjà fait sonner le téléphone.
+      if (problem != null) rethrow;
+    }
     await supabase.removeChannel(channel);
     _inviteChannels.remove(channel);
   }
@@ -390,13 +492,8 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
     }
   }
 
-  Map<String, dynamic> _signalData(Map<String, dynamic> raw) {
-    final payload = raw['payload'];
-    return payload is Map ? Map<String, dynamic>.from(payload) : raw;
-  }
-
   void _onSignal(Map<String, dynamic> raw) {
-    final signal = _signalData(raw);
+    final signal = callSignal(raw);
     if (signal['call_id']?.toString() != widget.callId ||
         signal['from_user_id']?.toString() == _userId ||
         (signal['to_user_id'] != null &&
@@ -443,7 +540,8 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
             (widget.incomingInvite?['host_user_id'] ??
                 widget.incomingInvite?['from_user_id'])) {
           _ended = true;
-          if (mounted) setState(() => _status = 'L’hôte a terminé la réunion.');
+          _status = 'L’hôte a terminé la réunion.';
+          _go(CallPhase.over);
           await _closeMedia();
         } else {
           await _removePeer(senderId);
@@ -463,7 +561,8 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
         break;
       case 'end':
         _ended = true;
-        if (mounted) setState(() => _status = 'La réunion est terminée.');
+        _status = 'La réunion est terminée.';
+        _go(CallPhase.over);
         await _closeMedia();
         await _leaveBackendSession();
         break;
@@ -485,10 +584,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
   Future<void> _sendSignal(Map<String, dynamic> signal) async {
     final channel = _signalChannel;
     if (channel == null) throw StateError('Salon de réunion déconnecté.');
-    await channel.sendBroadcastMessage(
-      event: 'signal',
-      payload: {...signal, 'from_user_id': _userId},
-    );
+    await sendCallSignal(channel, signal);
   }
 
   Future<void> _removePeer(String userId) async {
@@ -605,6 +701,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
   Future<void> _endCall() async {
     if (_leaving) return;
     _leaving = true;
+    _stopWaiting();
     await _notifyExit();
     if (mounted) {
       setState(() => _allowPop = true);
@@ -638,6 +735,10 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
 
   @override
   void dispose() {
+    for (final timer in [_progress, _limit, _leave]) {
+      timer?.cancel();
+    }
+    if (!_phase.done) unawaited(CallSounds.stop());
     if (!_ended) unawaited(_notifyExit());
     unawaited(_disposeResources());
     super.dispose();
@@ -659,119 +760,154 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) unawaited(_endCall());
     },
-    child: Scaffold(
-      appBar: AppBar(title: GlowTitle(widget.conversationTitle)),
-      body: !_initialized
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_error == null)
-                      const CircularProgressIndicator(color: Colors.white),
-                    const SizedBox(height: 16),
-                    Text(
-                      _error ?? _status,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                    if (_error != null)
-                      TextButton(
-                        onPressed: _endCall,
-                        child: const Text('Fermer'),
-                      ),
-                  ],
-                ),
-              ),
+    child: CallStage(
+      top: _remoteRenderers.isEmpty ? null : _top(),
+      body: _error != null || _remoteRenderers.isEmpty
+          ? CallPerson(
+              name: widget.conversationTitle,
+              phase: _error == null ? _phase : CallPhase.failed,
+              words: _error == null ? _status : null,
+              hint: _error,
+              group: true,
             )
-          : Column(
-              children: [
-                Expanded(
-                  child: GridView.count(
-                    padding: const EdgeInsets.all(12),
-                    crossAxisCount: _remoteRenderers.length >= 2 ? 2 : 1,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    children: [
-                      _videoTile(
-                        _localRenderer,
-                        _hands.contains(_userId) ? '✋ Vous' : 'Vous',
-                        mirror: !_sharingScreen,
-                      ),
-                      for (final entry in _remoteRenderers.entries)
-                        _videoTile(
-                          entry.value,
-                          _hands.contains(entry.key)
-                              ? '✋ ${_names[entry.key] ?? 'Participant'}'
-                              : _names[entry.key] ?? 'Participant',
-                        ),
-                      if (_remoteRenderers.isEmpty)
-                        const Center(
-                          child: Text(
-                            'En attente des invités…',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                        ),
-                    ],
+          : LayoutBuilder(
+              builder: (context, box) {
+                final tiles = [
+                  for (final MapEntry(key: id, value: renderer)
+                      in _remoteRenderers.entries)
+                    _videoTile(
+                      renderer,
+                      _hands.contains(id)
+                          ? '✋ ${_names[id] ?? 'Participant'}'
+                          : _names[id] ?? 'Participant',
+                    ),
+                  _videoTile(
+                    _localRenderer,
+                    _hands.contains(_userId) ? '✋ Vous' : 'Vous',
+                    mirror: !_sharingScreen,
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 22),
+                ];
+                // Tout le monde tient à l'écran, sans défiler.
+                final columns = box.maxWidth > box.maxHeight
+                    ? (tiles.length > 3 ? 2 : tiles.length)
+                    : (tiles.length > 2 ? 2 : 1);
+                final rows = (tiles.length / columns).ceil();
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                   child: Column(
                     children: [
-                      Text(
-                        _status,
-                        style: const TextStyle(color: Colors.white70),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 14,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          _GroupCallControl(
-                            icon: _microphoneOn ? Icons.mic : Icons.mic_off,
-                            label: _microphoneOn ? 'Micro' : 'Micro coupé',
-                            onPressed: _toggleMicrophone,
+                      for (var row = 0; row < rows; row++)
+                        Expanded(
+                          child: Row(
+                            children: [
+                              for (final tile
+                                  in tiles.skip(row * columns).take(columns))
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(5),
+                                    child: tile,
+                                  ),
+                                ),
+                            ],
                           ),
-                          if (!_audio)
-                            _GroupCallControl(
-                              icon: _cameraOn
-                                  ? Icons.videocam
-                                  : Icons.videocam_off,
-                              label: _cameraOn ? 'Caméra' : 'Caméra coupée',
-                              onPressed: _toggleCamera,
-                            ),
-                          _GroupCallControl(
-                            icon: Icons.back_hand_rounded,
-                            label: _hands.contains(_userId)
-                                ? 'Baisser la main'
-                                : 'Lever la main',
-                            onPressed: _toggleHand,
-                          ),
-                          if (!_audio)
-                            _GroupCallControl(
-                              icon: _sharingScreen
-                                  ? Icons.stop_screen_share
-                                  : Icons.screen_share,
-                              label: _sharingScreen
-                                  ? 'Arrêter écran'
-                                  : 'Partager écran',
-                              onPressed: _toggleScreenShare,
-                            ),
-                          _GroupCallControl(
-                            icon: Icons.call_end,
-                            label: 'Terminer',
-                            background: Colors.red,
-                            onPressed: _endCall,
-                          ),
-                        ],
-                      ),
+                        ),
                     ],
                   ),
-                ),
-              ],
+                );
+              },
             ),
+      panel: _error != null
+          ? CallPanel([
+              CallButton(
+                Icons.close_rounded,
+                'Fermer',
+                () => unawaited(_endCall()),
+              ),
+            ])
+          : CallPanel(compact: _remoteRenderers.isNotEmpty, [
+              CallButton(
+                _android || _soundOn
+                    ? Icons.volume_up_rounded
+                    : Icons.volume_off_rounded,
+                _android
+                    ? 'Haut-parleur'
+                    : _soundOn
+                    ? 'Couper le son'
+                    : 'Remettre le son',
+                () => unawaited(_toggleSound()),
+                on: _android ? _speaker : !_soundOn,
+              ),
+              if (!_audio)
+                CallButton(
+                  _cameraOn
+                      ? Icons.videocam_rounded
+                      : Icons.videocam_off_rounded,
+                  _cameraOn ? 'Couper la vidéo' : 'Activer la vidéo',
+                  _initialized ? () => unawaited(_toggleCamera()) : null,
+                  on: _cameraOn,
+                ),
+              CallButton(
+                _microphoneOn ? Icons.mic_rounded : Icons.mic_off_rounded,
+                _microphoneOn ? 'Couper le micro' : 'Remettre le micro',
+                _initialized ? () => unawaited(_toggleMicrophone()) : null,
+                on: !_microphoneOn,
+              ),
+              CallButton(
+                Icons.back_hand_rounded,
+                _hands.contains(_userId) ? 'Baisser la main' : 'Lever la main',
+                _initialized ? () => unawaited(_toggleHand()) : null,
+                on: _hands.contains(_userId),
+              ),
+              if (!_audio)
+                CallButton(
+                  _sharingScreen
+                      ? Icons.stop_screen_share_rounded
+                      : Icons.screen_share_rounded,
+                  _sharingScreen ? 'Arrêter l’écran' : 'Partager l’écran',
+                  _initialized ? () => unawaited(_toggleScreenShare()) : null,
+                  on: _sharingScreen,
+                ),
+              CallButton(
+                Icons.call_end_rounded,
+                'Raccrocher',
+                () => unawaited(_endCall()),
+                color: CallButton.red,
+              ),
+            ]),
+    ),
+  );
+
+  Widget _top() => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+    child: Column(
+      children: [
+        Text(
+          widget.conversationTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                _status,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (_since != null) ...[
+              const SizedBox(width: 10),
+              CallTimer(
+                _since!,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ],
+        ),
+      ],
     ),
   );
 
@@ -780,12 +916,12 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
     String title, {
     bool mirror = false,
   }) => ClipRRect(
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: BorderRadius.circular(26),
     child: Stack(
       fit: StackFit.expand,
       children: [
         Container(
-          color: const Color(0xFF1C2358),
+          color: const Color(0x8F0B1230),
           alignment: Alignment.center,
           child: renderer.srcObject == null
               ? const Icon(Icons.person, color: Colors.white70, size: 64)
@@ -794,7 +930,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
         // La vue reste dessous : elle porte aussi le son.
         if (_audio)
           Container(
-            color: const Color(0xFF1C2358),
+            color: const Color(0x8F0B1230),
             alignment: Alignment.center,
             child: ColombeAvatar(
               name: title.replaceFirst('✋ ', ''),
@@ -820,35 +956,5 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
         ),
       ],
     ),
-  );
-}
-
-class _GroupCallControl extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Future<void> Function() onPressed;
-  final Color background;
-
-  const _GroupCallControl({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.background = const Color(0xFF28476E),
-  });
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      IconButton.filled(
-        onPressed: onPressed,
-        style: IconButton.styleFrom(
-          backgroundColor: background,
-          foregroundColor: Colors.white,
-        ),
-        icon: Icon(icon),
-      ),
-      Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
-    ],
   );
 }

@@ -29,7 +29,7 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
-          node tool/apercu/apercu.mjs; node tool/apercu/voix.mjs
+          node tool/apercu/apercu.mjs; node tool/apercu/voix.mjs; node tool/apercu/appel.mjs
       - name: Guides en images et en vidéo
         env:
           COLOMBE_BASE: /Me/app/

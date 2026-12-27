@@ -493,7 +493,7 @@ abstract final class NoticeService {
       await prefs.remove(_plannedKey);
       return;
     }
-    await _ring(prefs, callsOf(feed));
+    await _ring(prefs, callsOf(feed), token);
     final shown = _read(prefs, _shownKey);
     for (final notice in noticesToShow(
       feed,
@@ -511,6 +511,7 @@ abstract final class NoticeService {
   static Future<void> _ring(
     SharedPreferences prefs,
     List<({String id, String title, bool group, Duration left})> calls,
+    String token,
   ) async {
     final ringing = (prefs.getStringList(_callsKey) ?? const []).toSet();
     final active = {for (final call in calls) call.id};
@@ -518,6 +519,7 @@ abstract final class NoticeService {
       await _plugin.cancel(id: noticeId('call:$id'));
     }
     await prefs.setStringList(_callsKey, active.toList());
+    final fresh = <String>[];
     for (final call in calls) {
       if (ringing.contains(call.id)) continue;
       await _plugin.show(
@@ -560,6 +562,19 @@ abstract final class NoticeService {
           windows: const WindowsNotificationDetails(),
         ),
       );
+      fresh.add(call.id);
+    }
+    if (fresh.isEmpty) return;
+    try {
+      // L'appelant saura que ce téléphone sonne vraiment.
+      if ((await permissions()).allowed) {
+        await _call('colombe_device_rang', {
+          'p_token': token,
+          'p_calls': fresh,
+        });
+      }
+    } catch (_) {
+      // Le téléphone sonne quand même.
     }
   }
 
