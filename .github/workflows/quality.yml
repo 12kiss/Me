@@ -39,6 +39,8 @@ jobs:
           node tool/aide/photos.mjs || node tool/aide/photos.mjs
           python3 tool/aide/video.py build/aide-fini
           python3 tool/aide/planche.py build/aide-fini
+          node tool/site/ecrans.mjs
+          python3 tool/site/ecrans.py build/ecrans-fini planche
       - name: Vérifier l’adresse du site
         continue-on-error: true
         run: |

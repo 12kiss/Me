@@ -78,7 +78,7 @@ for (const langue of ['es', 'ln', 'ar']) {
 }
 await ar.close(); await vocal.close();
 const navigateur = await chromium.launch(); const open2 = async (w, h) => { const page = await navigateur.newPage({ viewport: { width: w, height: h }, locale: 'fr-FR' }); await page.route(/supabase\.co/, answer); await page.routeWebSocket(/supabase\.co/, () => {}); await page.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session)); await page.goto(`http://localhost:8099${base}`); await page.waitForTimeout(9000); return page; };
-const pc = await open2(1360, 820); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 372); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 455); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 595); await shot(pc, 'pc_aide'); await pc.close();
+const pc = await open2(1360, 820); await shot(pc, 'pc_messages'); await pc.mouse.click(300, 372); await shot(pc, 'pc_conversation'); await pc.mouse.click(56, 525); await shot(pc, 'pc_tableau'); await pc.mouse.click(56, 665); await shot(pc, 'pc_aide'); await pc.close();
 // Un téléphone Android 10 avec un réseau lent (1,6 Mb/s).
 const phone = await navigateur.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36' });
 const m = await phone.newPage();

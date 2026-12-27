@@ -95,8 +95,9 @@ abstract final class DeviceFiles {
     var target = File('${folder.path}$s$clean');
     // Jamais par-dessus un autre fichier de la personne.
     for (var i = 2; await target.exists() && i < 1000; i++) {
-      if (await target.length() == bytes.length)
+      if (await target.length() == bytes.length) {
         return 'Téléchargements, COLOMBE';
+      }
       target = File('${folder.path}$s$base ($i)$end');
     }
     await target.writeAsBytes(bytes, flush: true);

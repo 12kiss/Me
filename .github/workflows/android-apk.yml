@@ -94,6 +94,8 @@ jobs:
           npx playwright install --with-deps chromium
           node tool/aide/photos.mjs || node tool/aide/photos.mjs
           python3 tool/aide/video.py build/web/aide
+          node tool/site/ecrans.mjs || node tool/site/ecrans.mjs
+          python3 tool/site/ecrans.py build/web/ecrans
       - uses: actions/upload-artifact@v4
         with:
           name: COLOMBE-Web-App
@@ -126,6 +128,8 @@ jobs:
         with:
           name: COLOMBE-Web-App
           path: site/app
+      - name: Écrans du site, pris dans l'application du jour
+        run: mv site/app/ecrans/*.webp site/img/ && rmdir site/app/ecrans
       - name: Build version and checksum manifest
         run: python site/build_manifest.py
       - name: Upload website

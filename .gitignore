@@ -10,3 +10,6 @@ android/.gradle/
 android/local.properties
 *.iml
 node_modules/
+
+# Refaits à chaque publication avec la vraie application (tool/site/ecrans.mjs).
+site/img/*-*.webp

@@ -65,7 +65,7 @@ const answer = route => {
   let data;
   if (url.pathname.startsWith('/auth/')) data = name === 'user' ? user : session;
   else if (url.pathname.includes('/rpc/')) data = name === 'colombe_send_message' ? q.postDataJSON().p_client_message_id : name in rpc ? rpc[name] : [];
-  else if (name === 'conversation_members') data = url.searchParams.get('select')?.includes('conversations') ? conv.map(c => ({ conversation_id: c.id, conversations: c })) : [[21, 11], [22, 12], [23, 13], [24, 12]].map(([c, u]) => ({ conversation_id: uid(c), user_id: uid(u) }));
+  else if (name === 'conversation_members') data = url.searchParams.get('select')?.includes('conversations') ? conv.filter(c => !url.searchParams.has('conversations.kind') || url.searchParams.get('conversations.kind') === 'eq.' + c.kind).map(c => ({ conversation_id: c.id, conversations: c })) : [[21, 11], [22, 12], [23, 13], [24, 12]].map(([c, u]) => ({ conversation_id: uid(c), user_id: uid(u) }));
   else {
     data = [...(tables[name] ?? [])];
     for (const [k, v] of url.searchParams) if (v.startsWith('eq.')) data = data.filter(x => !(k in x) || String(x[k]) === v.slice(3));
