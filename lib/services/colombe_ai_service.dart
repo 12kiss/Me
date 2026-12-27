@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/supabase_config.dart';
+import '../widgets/ai_links.dart';
 
 /// Une photo ou un document que l'élève montre à l'assistant.
 class AiFile {
@@ -41,7 +42,14 @@ class AiFile {
 
 /// Un bout de la réponse. [question] : ce que l'assistant a compris d'un message audio.
 /// [chat] : la discussion gardée, pour y revenir.
-typedef AiPiece = ({String? question, String text, String? chat});
+/// [links] : les vrais liens trouvés sur Internet. [searching] : elle est en train de chercher.
+typedef AiPiece = ({
+  String? question,
+  String text,
+  String? chat,
+  List<AiLink> links,
+  bool searching,
+});
 
 class ColombeAiService {
   /// Réveille le serveur dès que la page s'ouvre : la première réponse arrive plus vite.
@@ -70,6 +78,7 @@ class ColombeAiService {
         'stream': true,
         'pictures': true,
         'keep': true,
+        'web': true,
         'chat': ?chat,
         if (file != null) 'file': file.toJson(),
         if (audio != null)
@@ -82,11 +91,28 @@ class ColombeAiService {
         question: data['question']?.toString(),
         text: (data['answer'] as String).trim(),
         chat: data['chat']?.toString(),
+        links: readLinks(data['links']),
+        searching: false,
       );
       return;
     }
     if (data is! Stream<List<int>>) throw StateError('Réponse IA invalide.');
     yield* readAnswer(data);
+  }
+
+  /// Pendant une conversation à voix haute : une explication courte et des liens.
+  static Future<({String text, List<AiLink> links})> find(
+    String subject,
+  ) async {
+    final response = await supabase.functions.invoke(
+      'colombe-ai',
+      body: {'find': subject},
+    );
+    final data = response.data as Map;
+    return (
+      text: data['answer']?.toString() ?? '',
+      links: readLinks(data['links']),
+    );
   }
 
   /// Une image créée à partir d'une description, et le nombre qui reste aujourd'hui.
@@ -154,6 +180,8 @@ class ColombeAiService {
         question: event['question']?.toString(),
         text: event['t']?.toString() ?? '',
         chat: event['chat']?.toString(),
+        links: readLinks(event['links']),
+        searching: event['searching'] == true,
       );
     }
   }
@@ -205,7 +233,7 @@ class AiVoiceService {
   ) async {
     final response = await supabase.functions.invoke(
       'colombe-ai',
-      body: {'sdp': offer, 'voice': voice.id, 'keep': true},
+      body: {'sdp': offer, 'voice': voice.id, 'keep': true, 'web': true},
     );
     final data = response.data as Map;
     return (

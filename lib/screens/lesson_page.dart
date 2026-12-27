@@ -581,6 +581,20 @@ class _LessonViewState extends State<LessonView> {
         icon: const Icon(Icons.forum_rounded),
         label: const Text('Continuer avec COLOMBE IA'),
       ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => AiAssistantPage(
+              question:
+                  'Cherche en ligne des vidéos et des cours gratuits : ${_lesson.title} (${_lesson.subject})',
+            ),
+          ),
+        ),
+        icon: const Icon(Icons.travel_explore_rounded),
+        label: const Text('Vidéos et cours sur Internet'),
+      ),
     ],
   ]);
 

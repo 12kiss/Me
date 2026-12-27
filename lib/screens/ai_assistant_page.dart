@@ -11,6 +11,7 @@ import '../services/guides.dart';
 import '../services/media_service.dart';
 import '../services/wake_word.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/ai_links.dart';
 import '../widgets/ai_picture.dart';
 import '../widgets/chat_motion.dart';
 import '../widgets/guide_card.dart';
@@ -108,7 +109,8 @@ class _AiAssistantPageState extends State<AiAssistantPage>
           ..clear()
           ..addAll([
             for (final line in lines)
-              _AiMessage(line.text, isUser: line.mine, spoken: line.spoken),
+              _AiMessage(line.text, isUser: line.mine, spoken: line.spoken)
+                ..links = line.mine ? const [] : linksIn(line.text),
           ]);
       });
       _down();
@@ -260,6 +262,12 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                       Nuit.bleu,
                     ),
                     ('create', 'Créer', Icons.auto_awesome_rounded, Nuit.vert),
+                    (
+                      'search',
+                      'Chercher',
+                      Icons.travel_explore_rounded,
+                      Nuit.cyan,
+                    ),
                   ])
                     InkWell(
                       borderRadius: BorderRadius.circular(18),
@@ -289,9 +297,11 @@ class _AiAssistantPageState extends State<AiAssistantPage>
       ),
     );
     if (choice == null || !mounted) return;
-    if (choice == 'create') {
-      const start = 'Crée une image : ';
-      _prompt.value = const TextEditingValue(
+    if (choice == 'create' || choice == 'search') {
+      final start = choice == 'create'
+          ? 'Crée une image : '
+          : 'Cherche en ligne : ';
+      _prompt.value = TextEditingValue(
         text: start,
         selection: TextSelection.collapsed(offset: start.length),
       );
@@ -394,7 +404,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
       file: file,
       spoken: audio != null,
     );
-    final answer = _AiMessage('');
+    final answer = _AiMessage('')..live = true;
     setState(() {
       _messages.addAll([question, answer]);
       _file = null;
@@ -405,6 +415,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
       if (!mounted) return;
       setState(() {
         _sending = false;
+        answer.searching = false;
         if (error != null) {
           answer
             ..text = answer.text.isEmpty
@@ -438,6 +449,8 @@ class _AiAssistantPageState extends State<AiAssistantPage>
               if (piece.chat != null) _chat = piece.chat;
               if (piece.question != null) question.text = piece.question!;
               answer.text += piece.text;
+              answer.searching = piece.searching && answer.text.isEmpty;
+              if (piece.links.isNotEmpty) answer.links = piece.links;
             });
             _down(near: true);
           },
@@ -610,7 +623,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                               'Montre-moi comment ajouter un contact',
                               'Que peut faire COLOMBE ?',
                               'Crée l’image d’une colombe dorée',
-                              'Explique-moi les fractions',
+                              'Trouve des vidéos sur les fractions',
                             ])
                               ActionChip(
                                 label: Text(idea),
@@ -676,7 +689,24 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                                 ),
                               ),
                             if (message.text.isEmpty && !message.failed)
-                              const TypingDots()
+                              message.searching
+                                  ? const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.travel_explore_rounded,
+                                          size: 18,
+                                          color: Nuit.aqua,
+                                        ),
+                                        SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            'Je cherche sur Internet…',
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : const TypingDots()
                             else if (message.isUser)
                               SelectableText(
                                 message.text,
@@ -685,9 +715,19 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                             else ...[
                               if (Guide.read(message.text) case final answer
                                   when answer.text.isNotEmpty)
-                                SelectableText(
+                                AnswerText(
                                   answer.text,
-                                  style: const TextStyle(color: Colors.white),
+                                  live: message.live,
+                                  known: message.live
+                                      ? {for (final l in message.links) l.url}
+                                      : null,
+                                ),
+                              if (message.links.isNotEmpty)
+                                LinkCards(
+                                  message.links,
+                                  subject: index > 0
+                                      ? _messages[index - 1].text
+                                      : '',
                                 ),
                               for (final id in Guide.read(message.text).guides)
                                 GuideCard(id, key: ValueKey(id)),
@@ -810,6 +850,11 @@ class _AiMessage {
   String text;
   bool failed = false;
   AiPicture? picture;
+
+  /// Les liens vérifiés. [live] : la réponse vient d'arriver, seuls ceux-là se touchent.
+  List<AiLink> links = const [];
+  bool live = false;
+  bool searching = false;
   final bool isUser;
   final AiFile? file;
   final bool spoken;

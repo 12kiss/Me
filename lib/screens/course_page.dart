@@ -9,6 +9,7 @@ import '../services/course.dart';
 import '../services/lesson.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/nuit.dart';
+import 'ai_assistant_page.dart';
 import 'lesson_page.dart';
 
 /// Le plan d'un cours. Chaque chapitre s'ouvre en leçon, avec des dessins et une question.
@@ -126,6 +127,20 @@ class _CoursePageState extends State<CoursePage> {
                 : 'Continuer',
             busy: _busy != null,
             onPressed: next == null ? null : () => _open(next),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => AiAssistantPage(
+                  question:
+                      'Cherche en ligne des cours et des vidéos gratuits : ${_course.title} (${_course.subject}, ${_course.level})',
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.travel_explore_rounded),
+            label: const Text('Cours et vidéos sur Internet'),
           ),
           const SizedBox(height: 12),
           const Text(

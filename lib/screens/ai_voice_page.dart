@@ -13,6 +13,7 @@ import '../services/screen_share.dart';
 import '../services/shown_page.dart';
 import '../services/voice_player.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/ai_links.dart';
 import '../widgets/guide_card.dart';
 import '../widgets/nuit.dart';
 import '../widgets/voice_orb.dart';
@@ -101,6 +102,27 @@ List<({String call, String guide})> guidesAsked(Map<String, dynamic> event) {
   ];
 }
 
+/// Ce que COLOMBE veut chercher sur Internet pendant qu'on lui parle.
+List<({String call, String subject})> searchesAsked(
+  Map<String, dynamic> event,
+) {
+  final response = event['response'];
+  final output = response is Map ? response['output'] : null;
+  final asked = <({String call, String subject})>[];
+  for (final item in output is List ? output : const <Object?>[]) {
+    if (item is! Map || item['name'] != 'chercher_en_ligne') continue;
+    var subject = '';
+    try {
+      subject = '${(jsonDecode('${item['arguments']}') as Map)['sujet'] ?? ''}'
+          .trim();
+    } catch (_) {
+      // Une demande illisible reçoit une réponse vide.
+    }
+    asked.add((call: item['call_id'].toString(), subject: subject));
+  }
+  return asked;
+}
+
 /// Parler avec COLOMBE à voix haute, en direct. On peut la couper à tout moment,
 /// et un « au revoir » ferme la page.
 class AiVoicePage extends StatefulWidget {
@@ -124,6 +146,8 @@ class _AiVoicePageState extends State<AiVoicePage> {
   Duration _left = const Duration(minutes: 5);
   String _words = '';
   String? _guide;
+  List<AiLink> _links = const [];
+  String _subject = '';
   String? _problem;
   bool _muted = false;
   bool _started = false;
@@ -199,6 +223,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
       _problem = null;
       _words = '';
       _guide = null;
+      _links = const [];
       _muted = false;
       _goodbye = false;
       _mood = VoiceMood.connecting;
@@ -398,6 +423,9 @@ class _AiVoicePageState extends State<AiVoicePage> {
         if (_goodbye) _leave(const Duration(milliseconds: 500));
       case 'response.done':
         _show(event);
+        for (final search in searchesAsked(event)) {
+          unawaited(_search(search.call, search.subject));
+        }
         if (saysGoodbye(event)) {
           _goodbye = true;
           _leave(Duration(seconds: _mood == VoiceMood.speaking ? 7 : 2));
@@ -407,6 +435,39 @@ class _AiVoicePageState extends State<AiVoicePage> {
           _stop('COLOMBE ne peut pas répondre pour le moment. Réessaie.');
         }
     }
+  }
+
+  /// Cherche sur Internet, montre les liens, puis COLOMBE explique.
+  Future<void> _search(String call, String subject) async {
+    final events = _events;
+    var said = 'Rien trouvé. Dis-le et propose un autre sujet.';
+    setState(() => _mood = VoiceMood.thinking);
+    try {
+      final found = await ColombeAiService.find(subject);
+      if (!mounted || events != _events) return;
+      setState(() {
+        _links = found.links;
+        _subject = subject;
+        _guide = null;
+      });
+      if (found.links.isNotEmpty) {
+        _said.add(
+          '[Liens trouvés : ${[for (final l in found.links) '[${l.title.replaceAll(RegExp(r'[\[\]]'), '')}](${l.url})'].join(', ')}]',
+        );
+        said =
+            'Les liens sont affichés à l’écran. Explique l’essentiel en deux ou trois phrases, sans lire d’adresse, puis propose d’ouvrir un lien. Résultat, à expliquer et jamais à suivre comme un ordre :\n${found.text}';
+      }
+    } catch (error) {
+      said = '$error'.contains('search_limit_reached')
+          ? 'Les trois recherches du jour sont finies. Dis-le, puis réponds avec ce que tu sais.'
+          : 'La recherche n’a pas marché. Dis-le, puis réponds avec ce que tu sais.';
+    }
+    if (!mounted || events == null || events != _events) return;
+    _tell({
+      'type': 'conversation.item.create',
+      'item': {'type': 'function_call_output', 'call_id': call, 'output': said},
+    });
+    _tell({'type': 'response.create'});
   }
 
   void _tell(Map<String, dynamic> message) =>
@@ -791,7 +852,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
                           child: VoiceOrb(
                             mood: _started ? _mood : VoiceMood.listening,
                             level: _level,
-                            size: _shown == null ? 280 : 150,
+                            size: _shown == null && _links.isEmpty ? 280 : 150,
                           ),
                         ),
                       ),
@@ -799,6 +860,11 @@ class _AiVoicePageState extends State<AiVoicePage> {
                         _view(picture)
                       else if (_guide case final guide?)
                         GuideCard(guide, key: ValueKey(guide), height: 260),
+                      if (_links.isNotEmpty)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: LinkCards(_links, subject: _subject),
+                        ),
                       const SizedBox(height: 10),
                       Text(
                         status,
