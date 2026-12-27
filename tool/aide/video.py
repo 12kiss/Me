@@ -26,7 +26,7 @@ mask = mask.resize((PHONE[2], PHONE[3]), Image.LANCZOS)
 
 def lines(draw, text, face, width):
     rows, row = [], ""
-    for word in text.split():
+    for word in text.replace("« ", "«\u00a0").replace(" »", "\u00a0»").split(" "):
         trial = f"{row} {word}".strip()
         if draw.textlength(trial, font=face) <= width:
             row = trial
@@ -42,9 +42,10 @@ def page(guide, number):
     draw = ImageDraw.Draw(image)
     draw.ellipse((40, 56, 104, 120), fill="#5B5BE8")
     draw.text((72, 88), str(number + 1), font=font(34, 800), fill="white", anchor="mm")
-    for size in (33, 30, 27, 24):
-        rows = lines(draw, step["text"], font(size, 700), 556)
-        if len(rows) <= 3:
+    # Deux lignes au plus, en restant grand autant que possible.
+    for size in (33, 31, 29, 27, 25, 23):
+        rows = lines(draw, step["text"], font(size, 700), 560)
+        if len(rows) <= 2 or size == 23:
             break
     top = 88 - (len(rows) - 1) * size * 0.62
     for i, row in enumerate(rows):

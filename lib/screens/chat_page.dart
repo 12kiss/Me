@@ -1787,7 +1787,7 @@ class _ChatPageState extends State<ChatPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xE61B2336),
+                color: Nuit.raised.withValues(alpha: .92),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
@@ -1805,7 +1805,7 @@ class _ChatPageState extends State<ChatPage> {
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
               '— Nouveaux messages —',
-              style: TextStyle(fontSize: 12, color: Color(0xFF8EE9F7)),
+              style: TextStyle(fontSize: 12, color: Nuit.aqua),
             ),
           ),
         SwipeToReply(
@@ -1987,7 +1987,7 @@ class _ChatPageState extends State<ChatPage> {
                           fontSize: 13,
                           letterSpacing: 0,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF8EE9F7),
+                          color: Nuit.aqua,
                         ),
                       )
                     else if (widget.isGroup)
@@ -2157,7 +2157,7 @@ class _ChatPageState extends State<ChatPage> {
                       _editing != null
                           ? Icons.edit_outlined
                           : Icons.reply_rounded,
-                      color: const Color(0xFF8EE9F7),
+                      color: Nuit.aqua,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -2169,7 +2169,7 @@ class _ChatPageState extends State<ChatPage> {
                                 ? 'Modifier le message'
                                 : 'Réponse à ${_authorOf(_replyingTo) ?? 'Membre'}',
                             style: const TextStyle(
-                              color: Color(0xFF8EE9F7),
+                              color: Nuit.aqua,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

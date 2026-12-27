@@ -92,4 +92,4 @@ const open = async (w, h, signedIn, scale = 1) => {
   return page;
 };
 
-export { server, me, ago, people, conv, msg, messages, feed, school, tables, rpc, user, b64, session, answer, browser, open, base, uid, chromium };
+export { exp, server, me, ago, people, conv, msg, messages, feed, school, tables, rpc, user, b64, session, answer, browser, open, base, uid, chromium };

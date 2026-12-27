@@ -303,7 +303,8 @@ class NuitSky extends CustomPainter {
         for (final (i, color) in [p.glow, p.glow2, p.glow].indexed) {
           final top = size.height * (.02 + i * .1);
           final veil = Path()..moveTo(0, top + size.height * .1);
-          for (var x = 0.0; x <= size.width; x += size.width / 24) {
+          for (var k = 0; k <= 24; k++) {
+            final x = size.width * k / 24;
             veil.lineTo(
               x,
               top +
@@ -364,7 +365,8 @@ class NuitSky extends CustomPainter {
         for (var i = 0; i < 5; i++) {
           final base = size.height * (.66 + i * .075);
           final wave = Path()..moveTo(0, size.height);
-          for (var x = 0.0; x <= size.width + 1; x += size.width / 30) {
+          for (var k = 0; k <= 30; k++) {
+            final x = size.width * k / 30;
             wave.lineTo(
               x,
               base +

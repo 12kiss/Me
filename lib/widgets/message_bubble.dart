@@ -108,7 +108,7 @@ Future<MessageChoice?> showMessageActions(
                 ListTile(
                   iconColor: red.contains(entry.key)
                       ? const Color(0xFFFF8A8A)
-                      : const Color(0xFF8EE9F7),
+                      : Nuit.aqua,
                   textColor: red.contains(entry.key)
                       ? const Color(0xFFFF8A8A)
                       : Colors.white,

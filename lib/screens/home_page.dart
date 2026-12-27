@@ -1149,7 +1149,7 @@ class _HomePageState extends State<HomePage> {
         : '';
     final selected = _splitView && _selectedChat?.id == chat.id;
     return Material(
-      color: selected ? const Color(0x265C8DFF) : Colors.transparent,
+      color: selected ? Nuit.aqua.withValues(alpha: .12) : Colors.transparent,
       child: InkWell(
         onLongPress: () => _chatMenu(chat),
         onTap: () => _openChat(chat),
@@ -1799,10 +1799,12 @@ class _HomePageState extends State<HomePage> {
                                   ),
                                   selected: _filter == i,
                                   backgroundColor: Colors.transparent,
-                                  selectedColor: const Color(0x3D4B7BFF),
+                                  selectedColor: Nuit.main.withValues(
+                                    alpha: .34,
+                                  ),
                                   side: BorderSide(
                                     color: _filter == i
-                                        ? const Color(0x665C8DFF)
+                                        ? Nuit.aqua.withValues(alpha: .45)
                                         : const Color(0x24FFFFFF),
                                   ),
                                   labelStyle: TextStyle(
