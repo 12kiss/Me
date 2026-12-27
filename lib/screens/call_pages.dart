@@ -1421,12 +1421,13 @@ class _CallSessionPageState extends State<CallSessionPage> {
   void _callAgain() {
     if (_leaving) return;
     _leaving = true;
+    final callId = _newCallId();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => CallSessionPage(
           conversationId: widget.conversationId,
           conversationTitle: widget.conversationTitle,
-          callId: _newCallId(),
+          callId: callId,
           outgoing: true,
           targetUserId: widget.targetUserId,
           audioOnly: _audio,
@@ -1690,5 +1691,5 @@ class _CallMessage extends StatelessWidget {
 
 String _newCallId() {
   final random = Random.secure();
-  return '${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}${random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0')}';
+  return '${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}${random.nextInt(0xFFFFFFFF).toRadixString(16).padLeft(8, '0')}';
 }

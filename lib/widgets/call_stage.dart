@@ -368,7 +368,8 @@ class CallPanel extends StatelessWidget {
         box.maxWidth,
         small ? buttons.length * 104.0 + 24 : 460.0,
       );
-      final cell = (width - 24) / columns;
+      // Les bords et l'arrondi comptent : sinon le dernier bouton descend.
+      final cell = ((width - 28) / columns).floorToDouble();
       return Container(
         width: width,
         padding: EdgeInsets.fromLTRB(12, small ? 14 : 22, 12, small ? 12 : 18),

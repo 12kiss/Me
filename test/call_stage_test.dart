@@ -66,6 +66,9 @@ void main() {
       expect(tester.takeException(), isNull, reason: '$size');
       expect(find.text('Ça sonne…'), findsOneWidget);
       expect(find.byTooltip('Raccrocher'), findsOneWidget);
+      double line(String label) => tester.getCenter(find.byTooltip(label)).dy;
+      expect(line('Couper le micro'), line('Haut-parleur'));
+      expect(line('Raccrocher'), line('Retourner'));
     }
     await tester.pumpWidget(const SizedBox());
   });
