@@ -254,3 +254,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - À voix haute, montrer son écran, un PDF page par page ou une photo. L'écran est regardé quand la personne parle.
 - Partage d'écran réparé sur Windows (choix de l'écran ou d'une fenêtre) et sur Android (avis visible pendant le partage).
 - Vingt-quatre matières et tout autre sujet, niveau professionnel, cours complets de 6 à 10 chapitres.
+
+## Mise à jour 49 : chercher sur Internet, et un nouveau site
+
+- COLOMBE IA cherche en ligne, à l'écrit et à voix haute : explication, puis vrais liens de cours et de vidéos, vérifiés par le serveur. 3 recherches par jour et par personne, 100 au total.
+- Boutons « Plus sur Google » et « Plus sur YouTube », et liens depuis les leçons et les cours.
+- Site refait : clair, lumineux, avec les vrais écrans du jour.

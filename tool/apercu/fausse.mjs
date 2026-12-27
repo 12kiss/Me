@@ -1,0 +1,14 @@
+// Une fausse COLOMBE qui répond vraiment à la conversation vocale, pour les essais et les photos.
+import { voix, browser, base } from './scene.mjs';
+
+const fausse = await browser.newPage(); await fausse.goto(`http://localhost:8099${base}version.json`);
+await fausse.evaluate(async () => { await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => {}); window.recu = []; window.repond = async sdp => { const pc = window.pc = new RTCPeerConnection(); pc.ondatachannel = e => { window.canal = e.channel; e.channel.onmessage = m => window.recu.push(JSON.parse(m.data)); }; await pc.setRemoteDescription({ type: 'offer', sdp }); await pc.setLocalDescription(await pc.createAnswer()); await new Promise(r => { if (pc.iceGatheringState === 'complete') r(); pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); setTimeout(r, 4000); }); return pc.localDescription.sdp; }; });
+voix.repond = sdp => fausse.evaluate(s => window.repond(s), sdp);
+const dit = text => fausse.evaluate(t => { for (const e of [{ type: 'response.created' }, { type: 'response.output_audio_transcript.delta', delta: t }, { type: 'response.output_audio_transcript.done', transcript: t }, { type: 'response.done', response: { output: [{ type: 'message' }] } }, { type: 'output_audio_buffer.stopped' }]) window.canal?.send(JSON.stringify(e)); }, text);
+const vus = async nom => console.log('MONTRE', nom, JSON.stringify(await fausse.evaluate(() => window.recu.splice(0).map(e => e.type + (e.item?.content ? ' ' + e.item.content.map(c => c.type + ':' + (c.text ?? c.image_url).length).join(',') : '')))));
+
+const page = (n, t) => `BT /F1 40 Tf 60 700 Td (${t}) Tj 0 -70 Td /F1 24 Tf (Page ${n} : 1/2 + 1/4 = 3/4) Tj ET`; const objets = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>', ...[[1, 'Les fractions'], [2, 'Exercices']].flatMap(([n, t], i) => [`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents ${4 + i * 2} 0 R/Resources<</Font<</F1 7 0 R>>>>>>`, `<</Length ${page(n, t).length}>>stream\n${page(n, t)}\nendstream`]), '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold>>'];
+  let corps = '%PDF-1.4\n'; const places = objets.map((o, i) => { const p = corps.length; corps += `${i + 1} 0 obj${o}endobj\n`; return p; }); const xref = corps.length; corps += `xref\n0 8\n0000000000 65535 f \n${places.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 8/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
+// Ce navigateur d'essai annule le choix de fichier : on lui donne le PDF directement.
+const donnePdf = page => page.evaluate(b => { HTMLInputElement.prototype.click = function () { const t = new DataTransfer(); t.items.add(new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'Cours de maths.pdf', { type: 'application/pdf' })); this.files = t.files; this.dispatchEvent(new Event('change')); }; }, Buffer.from(corps, 'latin1').toString('base64'));
+export { fausse, dit, vus, donnePdf };

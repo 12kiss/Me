@@ -1,6 +1,7 @@
 // Les écrans montrés sur colombeapp.com, pris dans la vraie application du jour, avec des données d'exemple.
 import { mkdir } from 'node:fs/promises';
 import { base, browser, me, msg as ligne, open, server, tables, uid } from '../apercu/scene.mjs';
+import { dit, donnePdf } from '../apercu/fausse.mjs';
 
 const out = 'build/ecrans'; await mkdir(out, { recursive: true });
 const msg = (n, sender, body, minutes, more = {}) => ligne(uid(21), n, sender, body, minutes, more);
@@ -14,6 +15,7 @@ const lecon = { subject: 'Géographie', lesson: { title: 'Le cycle de l’eau', 
   { title: 'L’eau fait un tour', text: 'Le soleil chauffe l’eau. Elle monte dans le ciel, forme des nuages, puis retombe en pluie.', kind: 'cycle', items: [item('Évaporation', 'Le soleil chauffe l’eau, elle devient vapeur.'), item('Nuages', 'La vapeur se refroidit et forme des gouttes.'), item('Pluie', 'Les gouttes tombent sur la terre.'), item('Fleuve', 'L’eau coule vers le fleuve et l’océan.')] },
   { title: 'Une molécule', text: 'Une goutte en contient énormément.', kind: 'formule', items: [item('H₂O', 'La molécule d’eau')] }],
   question: { ask: 'Qui chauffe l’eau ?', choices: ['La lune', 'Le soleil', 'Le vent'], right: 1, why: 'Le soleil donne la chaleur.' } } };
+const cours = { subject: 'Intelligence artificielle', level: 'Université', plan: { title: 'Créer une intelligence artificielle', aim: 'À la fin, tu sauras construire et vérifier un petit modèle.', chapters: [['Ce qu’est un modèle', 'Expliquer comment une machine apprend.'], ['Préparer les données', 'Choisir et nettoyer des exemples.'], ['Un premier modèle', 'Entraîner un modèle qui classe des photos.'], ['Mesurer les erreurs', 'Dire si un modèle est fiable.'], ['Une IA juste', 'Reconnaître un modèle injuste.'], ['Ton projet', 'Construire ton propre modèle.']].map(([title, goal]) => ({ title, goal })) }, lessons: {}, done: [0, 1] };
 const shot = async (page, name, wait = 1600) => { await page.waitForTimeout(wait); await page.screenshot({ path: `${out}/${name}.png` }); console.log('ECRAN', name); };
 const tap = async (page, x, y, wait = 1200) => { await page.mouse.click(x, y); await page.waitForTimeout(wait); };
 const prefs = async (page, values) => { await page.evaluate(v => { for (const [k, x] of Object.entries(v)) localStorage.setItem('flutter.' + k, JSON.stringify(x)); }, values); await page.reload(); await page.waitForTimeout(8000); };
@@ -25,11 +27,14 @@ const tel = async () => {
   await shot(p, 'e-liste'); await tap(p, 215, 300); await shot(p, 'e-chat'); await tap(p, 28, 32);
   await tap(p, 130, 850); await shot(p, 'e-appels'); await tap(p, 300, 850); await shot(p, 'e-ecole');
   await tap(p, 110, 217); await shot(p, 'e-devoirs'); await tap(p, 28, 28); await tap(p, 110, 352); await shot(p, 'e-presences'); await tap(p, 28, 28);
-  await tap(p, 48, 850); await tap(p, 386, 709); await shot(p, 'e-ia'); await tap(p, 215, 367); await shot(p, 'e-voix', 700); await p.close();
+  await tap(p, 48, 850); await tap(p, 386, 709); await shot(p, 'e-ia'); await tap(p, 190, 864); await p.keyboard.type('Trouve des vidéos sur les fractions'); await tap(p, 394, 864); await shot(p, 'e-liens', 2500); await p.close();
+  const v = await open(430, 900, true, 1.4); await tap(v, 386, 709); await tap(v, 215, 367, 9000); await dit('Oui, je t’écoute.'); await donnePdf(v);
+  await tap(v, 179, 847, 1500); await tap(v, 215, 620, 8000); await dit('Cette page parle des fractions. Une moitié et un quart font trois quarts. On continue ?'); await shot(v, 'e-voix', 1200); await v.close();
 };
 const lecture = async () => {
   const p = await open(430, 900, true, 1.4); await prefs(p, saved);
-  await tap(p, 386, 709); await tap(p, 215, 553); await p.mouse.move(215, 600); await p.mouse.wheel(0, 1200); await p.waitForTimeout(900); await tap(p, 215, 830); await shot(p, 'e-lecon'); await p.close();
+  await tap(p, 386, 709); await tap(p, 215, 553); await p.mouse.move(215, 600); await p.mouse.wheel(0, 3000); await p.waitForTimeout(900); await tap(p, 215, 830); await shot(p, 'e-lecon'); await prefs(p, { ['colombe_courses_' + me]: [JSON.stringify(cours)], ['colombe_lessons_' + me]: [] });
+  await tap(p, 386, 709); await tap(p, 215, 553); await p.mouse.move(215, 600); await p.mouse.wheel(0, 3000); await p.waitForTimeout(900); await tap(p, 215, 830); await shot(p, 'e-cours'); await p.close();
 };
 const ciels = async ids => {
   const p = await open(430, 900, true, 1.4);

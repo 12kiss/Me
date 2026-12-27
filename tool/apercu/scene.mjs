@@ -82,6 +82,7 @@ const answer = route => {
   if (url.pathname.endsWith('/colombe-ai') && q.postDataJSON()?.sdp) return new Promise(r => setTimeout(r, 60000));
   if (url.pathname.endsWith('/colombe-ai') && q.postDataJSON()?.image) data = { image: exemple, remaining: 2 };
   else if (url.pathname.endsWith('/colombe-ai') && /^Crée/.test(q.postDataJSON()?.prompt ?? '')) data = { answer: 'Voici ta colombe dorée.\n[[image: une colombe dorée]]' };
+  else if (url.pathname.endsWith('/colombe-ai') && /^(Cherche|Trouve)/.test(q.postDataJSON()?.prompt ?? '')) data = { answer: 'Une fraction, c’est une part d’un tout partagé en morceaux égaux. Commence par une vidéo courte, puis fais les exercices.', links: [['Vidéos : comprendre les fractions', 'https://www.youtube.com/results?search_query=fractions'], ['Cours et exercices de maths', 'https://fr.khanacademy.org/math'], ['Fraction, définition et exemples', 'https://fr.wikipedia.org/wiki/Fraction_(math%C3%A9matiques)']].map(([title, url]) => ({ title, url })) };
   else if (url.pathname.endsWith('/colombe-ai')) data = { answer: 'Regarde les deux chiffres du bas : 2 et 4. Comment écrire 1/2 avec 4 en bas ?' };
   if (url.pathname.endsWith('/colombe-transcrire')) data = { text: 'Bonjour ! N’oublie pas ton cahier de maths demain matin.' };
   if (q.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'access-control-expose-headers': 'content-range', 'content-range': `0-1/2` } });
