@@ -238,8 +238,8 @@ class _AiAssistantPageState extends State<AiAssistantPage>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              Wrap(
+                alignment: WrapAlignment.spaceEvenly,
                 children: [
                   for (final (value, label, icon, color) in [
                     if (picker.supportsImageSource(ImageSource.camera))
@@ -273,10 +273,11 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                       borderRadius: BorderRadius.circular(18),
                       onTap: () => Navigator.pop(context, value),
                       child: Padding(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(4),
                         child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            GlowIcon(icon, color: color, size: 56),
+                            GlowIcon(icon, color: color, size: 52),
                             const SizedBox(height: 6),
                             Text(label, style: const TextStyle(fontSize: 12)),
                           ],
