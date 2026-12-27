@@ -22,9 +22,13 @@ jobs:
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - run: |
+          mkdir -p ~/.android; rm -f ~/.android/debug.keystore
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 9999 -dname "CN=Essai"
+          grep -n -i "signing" android/app/build.gradle.kts || true
           for n in 1058 1059; do
             flutter build apk --release --target-platform android-x64 --build-number=$n -t tool/apercu/essai_maj.dart
             cp build/app/outputs/flutter-apk/app-release.apk maj-$n.apk
+            $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs maj-$n.apk | grep SHA-256 | sed "s/^/MAJ clé $n /"
           done
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
