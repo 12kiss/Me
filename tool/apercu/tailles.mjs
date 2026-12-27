@@ -1,0 +1,7 @@
+// Les mêmes pages sur chaque écran : petit téléphone, téléphone couché, tablette, ordinateur, télé.
+import { open, browser, server } from './scene.mjs';
+const shot = async (page, name, wait = 1500) => { await page.waitForTimeout(wait); const data = (await page.screenshot({ type: 'jpeg', quality: 55 })).toString('base64'); for (let i = 0; i * 6000 < data.length; i++) console.log(`IMG ${name} ${i} ${data.slice(i * 6000, (i + 1) * 6000)}`); };
+const large = async (nom, w, h, k = 1) => { const p = await open(w, h, true); const rail = n => p.mouse.click(46 * k, (105 + 70 * n) * k); await p.mouse.click(250 * k, 372 * k); await shot(p, `${nom}_discussion`); if (w / k < 840) { await p.mouse.click(28, 32); await p.waitForTimeout(900); } for (const [n, x] of [[1, 'appels'], [3, 'ecole'], [6, 'tableau'], [7, 'ia'], [9, 'profil']]) if ((105 + 70 * n) * k < h) { await rail(n); await shot(p, `${nom}_${x}`); } await p.close(); };
+const petit = await open(320, 568, true); await shot(petit, 'ec_petit_accueil'); await petit.mouse.click(97, 530); await shot(petit, 'ec_petit_appels'); await petit.mouse.click(223, 530); await shot(petit, 'ec_petit_ecole'); await petit.close();
+await large('ec_couche', 800, 360); await large('ec_tablette', 800, 1280); await large('ec_tabcouchee', 1280, 800); await large('ec_pc', 1366, 768); await large('ec_mur', 1920, 1080, 1.25); await large('ec_tv', 3840, 2160, 2.5);
+await browser.close(); server.close();

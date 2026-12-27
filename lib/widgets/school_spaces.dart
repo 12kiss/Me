@@ -122,7 +122,7 @@ class SpacePanel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: Material(
-      color: const Color(0xD9141A44),
+      color: Nuit.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(28),
         side: const BorderSide(color: Nuit.trait),
@@ -158,20 +158,22 @@ class SpaceFigure extends StatelessWidget {
         colors: colors,
       ),
     ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        FittedBox(
-          child: Text(
-            value,
-            style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
+    child: OnColor(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
+            ),
           ),
-        ),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(translate(context, label)),
-        ),
-      ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(translate(context, label)),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -417,29 +419,31 @@ class _NextLesson extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              const Icon(Icons.rocket_launch_rounded, size: 38),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(translate(context, 'Prochain cours')),
-                    Text(
-                      title ?? 'Aucun cours programmé',
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
+          child: OnColor(
+            child: Row(
+              children: [
+                const Icon(Icons.rocket_launch_rounded, size: 38),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(translate(context, 'Prochain cours')),
+                      Text(
+                        title ?? 'Aucun cours programmé',
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                    if (start case final start?)
-                      Text('${dayLabel(start)} · ${hourLabel(start)}'),
-                  ],
+                      if (start case final start?)
+                        Text('${dayLabel(start)} · ${hourLabel(start)}'),
+                    ],
+                  ),
                 ),
-              ),
-              if (onTap != null) const Icon(Icons.chevron_right_rounded),
-            ],
+                if (onTap != null) const Icon(Icons.chevron_right_rounded),
+              ],
+            ),
           ),
         ),
       ),

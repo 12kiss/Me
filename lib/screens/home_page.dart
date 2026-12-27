@@ -38,6 +38,7 @@ import 'phone_contacts.dart';
 import 'private_chat.dart';
 import 'profile_page.dart';
 import 'status_page.dart';
+import 'display_page.dart';
 import 'themes_page.dart';
 
 class _ChatSummary {
@@ -1510,7 +1511,7 @@ class _HomePageState extends State<HomePage> {
 
   bool get _splitView =>
       widget.section != HomeSection.all &&
-      MediaQuery.sizeOf(context).width >= 1100;
+      MediaQuery.sizeOf(context).width >= 840;
 
   @override
   Widget build(BuildContext context) {
@@ -1518,7 +1519,10 @@ class _HomePageState extends State<HomePage> {
     final chat = _selectedChat;
     return Row(
       children: [
-        SizedBox(width: 350, child: _buildList(context)),
+        SizedBox(
+          width: (MediaQuery.sizeOf(context).width * .28).clamp(310, 420),
+          child: _buildList(context),
+        ),
         const VerticalDivider(width: 1, thickness: 1, color: Nuit.trait),
         Expanded(
           child: chat == null
@@ -1667,6 +1671,7 @@ class _HomePageState extends State<HomePage> {
                         _push(AccountPage(displayName: _profiles[_myId] ?? '')),
                   ),
                   ('Thèmes', () => _push(const ThemesPage())),
+                  ('Affichage', () => _push(const DisplayPage())),
                 ])
                   PopupMenuItem(value: action, child: Text(label)),
               ],

@@ -311,30 +311,54 @@ class GlowGrid extends StatelessWidget {
   final List<Widget> children;
   final double height;
 
+  /// Quatre tuiles tiennent sur une ligne dès qu'il y a la place : aucune ne
+  /// reste seule en dessous.
+  static int columnsFor(double width, int count) {
+    final most = width >= 1300
+        ? 6
+        : width >= 900
+        ? 4
+        : width >= 620
+        ? (count == 4 ? 4 : 3)
+        : 2;
+    return most > count && count > 1 ? count : most;
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => GridView.count(
-      crossAxisCount: constraints.maxWidth >= 900
-          ? 4
-          : constraints.maxWidth >= 620
-          ? 3
-          : 2,
+      crossAxisCount: columnsFor(constraints.maxWidth, children.length),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       crossAxisSpacing: 10,
       mainAxisSpacing: 10,
       childAspectRatio:
-          (constraints.maxWidth /
-              (constraints.maxWidth >= 900
-                  ? 4
-                  : constraints.maxWidth >= 620
-                  ? 3
-                  : 2)) /
+          constraints.maxWidth /
+          columnsFor(constraints.maxWidth, children.length) /
           height,
       children: children,
     ),
   );
 }
+
+/// Le contenu d'une carte de couleur vive : toujours écrit en blanc.
+class OnColor extends StatelessWidget {
+  const OnColor({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IconTheme.merge(
+    data: const IconThemeData(color: Colors.white),
+    child: DefaultTextStyle.merge(
+      style: const TextStyle(color: Colors.white),
+      child: child,
+    ),
+  );
+}
+
+/// La marge des côtés : le contenu reste lisible sur un écran large.
+double sideRoom(double width, {double most = 900, double least = 16}) =>
+    width > most + least * 2 ? (width - most) / 2 : least;
 
 /// Grand titre d'une page.
 class GlowTitle extends StatelessWidget {

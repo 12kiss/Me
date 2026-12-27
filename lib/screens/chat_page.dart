@@ -1840,9 +1840,16 @@ class _ChatPageState extends State<ChatPage> {
                         vertical: 8,
                       ),
                       constraints: BoxConstraints(
+                        // Une ligne trop longue se lit mal sur un grand écran.
                         maxWidth: widget.embedded
-                            ? 480
-                            : MediaQuery.sizeOf(context).width * .82,
+                            ? (MediaQuery.sizeOf(context).width * .42).clamp(
+                                300,
+                                620,
+                              )
+                            : (MediaQuery.sizeOf(context).width * .82).clamp(
+                                0,
+                                620,
+                              ),
                       ),
                       decoration: BoxDecoration(
                         gradient: mine ? Nuit.bulle : null,

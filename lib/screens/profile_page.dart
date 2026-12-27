@@ -27,6 +27,7 @@ import 'ai_assistant_page.dart';
 import 'ai_voice_page.dart';
 import 'notices_page.dart';
 import 'pro_page.dart';
+import 'display_page.dart';
 import 'themes_page.dart';
 import 'tools_page.dart';
 
@@ -408,56 +409,60 @@ class _ProfilePageState extends State<ProfilePage> {
                     borderRadius: BorderRadius.circular(44),
                     border: Border.all(color: const Color(0x59FFFFFF)),
                   ),
-                  child: Column(
-                    children: [
-                      const Text(
-                        'Profil Colombe',
-                        style: TextStyle(
-                          fontSize: 18,
-                          letterSpacing: 2,
-                          fontWeight: FontWeight.w800,
+                  child: OnColor(
+                    child: Column(
+                      children: [
+                        const Text(
+                          'Profil Colombe',
+                          style: TextStyle(
+                            fontSize: 18,
+                            letterSpacing: 2,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      if (_uploadingAvatar)
-                        const SizedBox.square(
-                          dimension: 108,
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else
-                        ColombeAvatar(
-                          name: _displayName,
-                          photoUrl: _avatarUrl,
-                          design: _avatarDesign,
-                          radius: 54,
+                        const SizedBox(height: 12),
+                        if (_uploadingAvatar)
+                          const SizedBox.square(
+                            dimension: 108,
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        else
+                          ColombeAvatar(
+                            name: _displayName,
+                            photoUrl: _avatarUrl,
+                            design: _avatarDesign,
+                            radius: 54,
+                          ),
+                        const SizedBox(height: 10),
+                        Text(
+                          _displayName,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 23,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      const SizedBox(height: 10),
-                      Text(
-                        _displayName,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.w800,
+                        Text(_email, textAlign: TextAlign.center),
+                        const SizedBox(height: 4),
+                        Text(
+                          _statusController.text.trim().isEmpty
+                              ? _presenceLabel
+                              : '$_presenceLabel · ${_statusController.text.trim()}',
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                      Text(_email, textAlign: TextAlign.center),
-                      const SizedBox(height: 4),
-                      Text(
-                        _statusController.text.trim().isEmpty
-                            ? _presenceLabel
-                            : '$_presenceLabel · ${_statusController.text.trim()}',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 14),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF4C1D95),
+                        const SizedBox(height: 14),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFF4C1D95),
+                          ),
+                          onPressed: _openAccount,
+                          child: Text(
+                            translate(context, 'Modifier mon compte'),
+                          ),
                         ),
-                        onPressed: _openAccount,
-                        child: Text(translate(context, 'Modifier mon compte')),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -522,6 +527,13 @@ class _ProfilePageState extends State<ProfilePage> {
                   title: 'Thèmes',
                   subtitle: NuitTheme.now.name,
                   onTap: () => _go(const ThemesPage()),
+                ),
+                GlowRow(
+                  icon: Icons.fit_screen_rounded,
+                  color: Nuit.bleu,
+                  title: 'Affichage',
+                  subtitle: 'Taille, écran et mouvements',
+                  onTap: () => _go(const DisplayPage()),
                 ),
                 GlowRow(
                   icon: Icons.devices_rounded,

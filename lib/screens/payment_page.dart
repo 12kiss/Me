@@ -119,37 +119,39 @@ class PaymentPage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(30),
                 border: Border.all(color: const Color(0x59FFFFFF)),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.account_balance_wallet_rounded, size: 40),
-                  const SizedBox(height: 14),
-                  if (fee == null) ...[
-                    const Text(
-                      'Payer l’école depuis ton téléphone',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Tes frais apparaissent dans École dès que la direction les crée.',
-                    ),
-                  ] else ...[
-                    Text(fee.fee['title'].toString()),
-                    FittedBox(
-                      child: Text(
-                        money(fee.left, fee.fee['currency']),
-                        style: const TextStyle(
-                          fontSize: 40,
-                          fontWeight: FontWeight.w900,
+              child: OnColor(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.account_balance_wallet_rounded, size: 40),
+                    const SizedBox(height: 14),
+                    if (fee == null) ...[
+                      const Text(
+                        'Payer l’école depuis ton téléphone',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                    ),
-                    Text('À payer avant le ${feeDay(fee.fee['due_on'])}'),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Tes frais apparaissent dans École dès que la direction les crée.',
+                      ),
+                    ] else ...[
+                      Text(fee.fee['title'].toString()),
+                      FittedBox(
+                        child: Text(
+                          money(fee.left, fee.fee['currency']),
+                          style: const TextStyle(
+                            fontSize: 40,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      Text('À payer avant le ${feeDay(fee.fee['due_on'])}'),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             if (fee != null && fee.payments.isNotEmpty)

@@ -48,60 +48,68 @@ class _Constellation extends StatelessWidget {
       opacity: animation,
       child: Material(
         color: const Color(0xF5070920),
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Retour',
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'Ta constellation',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+        child: OnColor(
+          child: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Retour',
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: Colors.white,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 48),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final radius = math
-                        .max(
-                          90.0,
-                          math.min(box.maxWidth, box.maxHeight) / 2 - 62,
-                        )
-                        .clamp(90.0, 190.0);
-                    final center = Offset(box.maxWidth / 2, box.maxHeight / 2);
-                    return AnimatedBuilder(
-                      animation: grow,
-                      builder: (context, _) => Stack(
-                        children: [
-                          Positioned(
-                            left: center.dx - 46,
-                            top: center.dy - 46,
-                            child: const _Core(),
+                      const Expanded(
+                        child: Text(
+                          'Ta constellation',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
                           ),
-                          for (var i = 0; i < _stars.length; i++)
-                            _place(context, i, center, radius * grow.value),
-                        ],
+                        ),
                       ),
-                    );
-                  },
+                      const SizedBox(width: 48),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final radius = math
+                          .max(
+                            90.0,
+                            math.min(box.maxWidth, box.maxHeight) / 2 - 62,
+                          )
+                          .clamp(90.0, 190.0);
+                      final center = Offset(
+                        box.maxWidth / 2,
+                        box.maxHeight / 2,
+                      );
+                      return AnimatedBuilder(
+                        animation: grow,
+                        builder: (context, _) => Stack(
+                          children: [
+                            Positioned(
+                              left: center.dx - 46,
+                              top: center.dy - 46,
+                              child: const _Core(),
+                            ),
+                            for (var i = 0; i < _stars.length; i++)
+                              _place(context, i, center, radius * grow.value),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -138,7 +146,11 @@ class _Constellation extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),

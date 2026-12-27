@@ -424,7 +424,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 900;
+      final wide = constraints.maxWidth >= 720;
       final section = wide || _dock.contains(_section) ? _section : 0;
       return Scaffold(
         body: Row(

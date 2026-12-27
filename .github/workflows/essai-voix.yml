@@ -16,9 +16,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: flutter pub get && flutter test test/themes_lessons_calls_test.dart test/call_stage_test.dart
+      - run: flutter pub get && flutter test test/screen_test.dart test/themes_lessons_calls_test.dart test/school_spaces_test.dart
       - run: flutter build web --base-href /Me/app/ --no-wasm-dry-run
       - run: |
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
-          THEME=blanc node tool/apercu/apercu.mjs
+          node tool/apercu/tailles.mjs

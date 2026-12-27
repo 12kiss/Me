@@ -750,7 +750,7 @@ class _StatusViewerPageState extends State<StatusViewerPage>
                               ),
                               Text(
                                 statusAge(item.createdAt, DateTime.now()),
-                                style: const TextStyle(color: Colors.white70),
+                                style: const TextStyle(color: Nuit.fort70),
                               ),
                             ],
                           ),

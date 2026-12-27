@@ -9,6 +9,7 @@ import 'screens/login_page.dart';
 import 'screens/security_page.dart';
 import 'services/language_service.dart';
 import 'services/notice_service.dart';
+import 'services/screen_service.dart';
 import 'services/theme_service.dart';
 import 'widgets/account_gate.dart';
 import 'widgets/colombe_brand.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
   );
   await LanguageService.load();
   await NuitTheme.load();
+  await ScreenService.load();
   runApp(const ColombeApp());
 }
 
@@ -99,13 +101,15 @@ class _ColombeAppState extends State<ColombeApp> {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
         theme: colombeTheme(),
-        builder: (context, child) => LanguageScope(
-          code: code,
-          child: WaterRipple(
-            child: LockGate(
-              key: ValueKey(supabase.auth.currentUser?.id),
-              user: supabase.auth.currentUser?.id,
-              child: child!,
+        builder: (context, child) => ScreenFit(
+          child: LanguageScope(
+            code: code,
+            child: WaterRipple(
+              child: LockGate(
+                key: ValueKey(supabase.auth.currentUser?.id),
+                user: supabase.auth.currentUser?.id,
+                child: child!,
+              ),
             ),
           ),
         ),

@@ -83,43 +83,45 @@ class _SchoolPlanPageState extends State<SchoolPlanPage> {
                   ),
                 ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const GlowIcon(
-                        Icons.diamond_rounded,
-                        color: Nuit.violet,
-                        size: 48,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          _name.text.trim().isEmpty
-                              ? 'Nom du tarif'
-                              : _name.text.trim(),
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
+              child: OnColor(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const GlowIcon(
+                          Icons.diamond_rounded,
+                          color: Nuit.violet,
+                          size: 48,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            _name.text.trim().isEmpty
+                                ? 'Nom du tarif'
+                                : _name.text.trim(),
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  FittedBox(
-                    child: Text(
-                      '${_price.text.trim().isEmpty ? '0' : _price.text.trim()} $_currency',
-                      style: const TextStyle(
-                        fontSize: 42,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -1,
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    FittedBox(
+                      child: Text(
+                        '${_price.text.trim().isEmpty ? '0' : _price.text.trim()} $_currency',
+                        style: const TextStyle(
+                          fontSize: 42,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -1,
+                        ),
                       ),
                     ),
-                  ),
-                  Text('pour ${_periods[_days]}'),
-                ],
+                    Text('pour ${_periods[_days]}'),
+                  ],
+                ),
               ),
             ),
             _label('Nom'),

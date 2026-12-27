@@ -92,6 +92,7 @@ class _SchoolOrbitState extends State<SchoolOrbit>
                 translate(context, widget.title),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
+                  color: Colors.white,
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -.3,

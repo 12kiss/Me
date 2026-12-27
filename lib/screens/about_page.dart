@@ -26,21 +26,23 @@ class AboutPage extends StatelessWidget {
             borderRadius: BorderRadius.circular(44),
             border: Border.all(color: const Color(0x59FFFFFF)),
           ),
-          child: const Column(
-            children: [
-              ColombeAvatar(name: creatorName, radius: 56),
-              SizedBox(height: 14),
-              Text(
-                creatorName,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
-              ),
-              Text('Créateur de COLOMBE'),
-              Text(
-                'Ingénieur informaticien · Bunia, RD Congo',
-                textAlign: TextAlign.center,
-              ),
-            ],
+          child: const OnColor(
+            child: Column(
+              children: [
+                ColombeAvatar(name: creatorName, radius: 56),
+                SizedBox(height: 14),
+                Text(
+                  creatorName,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
+                ),
+                Text('Créateur de COLOMBE'),
+                Text(
+                  'Ingénieur informaticien · Bunia, RD Congo',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),

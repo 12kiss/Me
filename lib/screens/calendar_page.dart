@@ -534,7 +534,9 @@ class _DayCell extends StatelessWidget {
                   fontWeight: today || selected
                       ? FontWeight.w800
                       : FontWeight.w600,
-                  color: outside && !selected
+                  color: selected
+                      ? Colors.white
+                      : outside
                       ? Nuit.soft.withValues(alpha: .5)
                       : Nuit.fort,
                 ),
