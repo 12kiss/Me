@@ -309,7 +309,7 @@ class _LoginPageState extends State<LoginPage> {
                             onFieldSubmitted: (_) => _submit(),
                             decoration: InputDecoration(
                               labelText: tr('Confirmer le mot de passe'),
-                              prefixIcon: Icon(Icons.lock_outline),
+                              prefixIcon: const Icon(Icons.lock_outline),
                             ),
                             validator: (value) {
                               if (_creatingAccount &&

@@ -501,7 +501,7 @@ class _CitySheetState extends State<_CitySheet> {
                   onChanged: (value) => setState(() => _search = value),
                   decoration: InputDecoration(
                     labelText: tr('Ta ville, ou la plus proche'),
-                    prefixIcon: Icon(Icons.search_rounded),
+                    prefixIcon: const Icon(Icons.search_rounded),
                   ),
                 ),
               ),

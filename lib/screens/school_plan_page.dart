@@ -132,7 +132,7 @@ class _SchoolPlanPageState extends State<SchoolPlanPage> {
               onChanged: (_) => setState(() => _problem = null),
               decoration: InputDecoration(
                 hintText: tr('Exemple : École complète'),
-                prefixIcon: Icon(Icons.sell_rounded),
+                prefixIcon: const Icon(Icons.sell_rounded),
                 counterText: tr(''),
               ),
             ),
@@ -146,7 +146,7 @@ class _SchoolPlanPageState extends State<SchoolPlanPage> {
               onChanged: (_) => setState(() => _problem = null),
               decoration: InputDecoration(
                 hintText: tr('Exemple : 25'),
-                prefixIcon: Icon(Icons.payments_rounded),
+                prefixIcon: const Icon(Icons.payments_rounded),
                 counterText: tr(''),
               ),
             ),

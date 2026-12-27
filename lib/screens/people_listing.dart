@@ -167,7 +167,7 @@ class _ListingSheetState extends State<ListingSheet> {
             maxLength: 60,
             decoration: InputDecoration(
               labelText: tr('Votre ville'),
-              prefixIcon: Icon(Icons.location_city_rounded),
+              prefixIcon: const Icon(Icons.location_city_rounded),
               counterText: tr(''),
             ),
           ),

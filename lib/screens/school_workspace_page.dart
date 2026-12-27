@@ -813,7 +813,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                 TextField(
                   decoration: InputDecoration(
                     hintText: tr('Nom ou code pays'),
-                    prefixIcon: Icon(Icons.search_rounded),
+                    prefixIcon: const Icon(Icons.search_rounded),
                   ),
                   onChanged: (v) => setState(() => _search = v),
                 ),

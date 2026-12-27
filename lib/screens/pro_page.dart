@@ -110,7 +110,7 @@ class ProCard extends StatelessWidget {
                       ),
                       if (!preview)
                         Padding(
-                          padding: EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.only(left: 6),
                           child: Icon(
                             Icons.verified_rounded,
                             color: Nuit.aqua,

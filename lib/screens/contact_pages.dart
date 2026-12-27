@@ -215,7 +215,7 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
               autocorrect: false,
               decoration: InputDecoration(
                 hintText: tr('Nom ou @nom d’utilisateur'),
-                prefixIcon: Icon(Icons.search_rounded),
+                prefixIcon: const Icon(Icons.search_rounded),
               ),
             ),
           ),

@@ -62,7 +62,7 @@ class _PeoplePickerPageState extends State<PeoplePickerPage> {
             onChanged: (value) => setState(() => _query = value),
             decoration: InputDecoration(
               hintText: tr('Nom ou @nom d’utilisateur'),
-              prefixIcon: Icon(Icons.search_rounded),
+              prefixIcon: const Icon(Icons.search_rounded),
             ),
           ),
         ),

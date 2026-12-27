@@ -35,7 +35,7 @@ class _ForwardPageState extends State<ForwardPage> {
             onChanged: (value) => setState(() => _search = value),
             decoration: InputDecoration(
               hintText: tr('Rechercher'),
-              prefixIcon: Icon(Icons.search_rounded),
+              prefixIcon: const Icon(Icons.search_rounded),
             ),
           ),
         ),

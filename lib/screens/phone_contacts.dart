@@ -144,7 +144,7 @@ class _PhoneSheetState extends State<PhoneSheet> {
               maxLength: 60,
               decoration: InputDecoration(
                 labelText: tr('Nom'),
-                prefixIcon: Icon(Icons.person_outline_rounded),
+                prefixIcon: const Icon(Icons.person_outline_rounded),
                 counterText: tr(''),
               ),
             ),

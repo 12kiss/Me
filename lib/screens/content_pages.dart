@@ -79,7 +79,7 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
               maxLength: 10000,
               decoration: InputDecoration(
                 labelText: tr('Votre réponse'),
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
             ),
           ],

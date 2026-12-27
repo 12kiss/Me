@@ -496,7 +496,7 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
       onChanged: _searchChanged,
       decoration: InputDecoration(
         labelText: tr('Chercher une autre personne par son nom'),
-        prefixIcon: Icon(Icons.search),
+        prefixIcon: const Icon(Icons.search),
       ),
     ),
     const SizedBox(height: 8),
