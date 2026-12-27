@@ -42,3 +42,24 @@ P
 sleep 8
 adb logcat -d | grep -E "CONTACTS LUS|FICHIER|FATAL" | head -9 | sed 's/^/JOURNAL /'
 adb shell find /sdcard -path '*COLOMBE*' -type f | sed 's/^/TROUVE /'
+
+# Le partage d'écran : l'accord donné, puis une autre application devant.
+sleep 6
+for essai in 1 2 3; do
+  adb shell uiautomator dump /sdcard/vue.xml >/dev/null; adb shell cat /sdcard/vue.xml > vue.xml
+  python3 - <<'P'
+import re, subprocess
+text = open('vue.xml', encoding='utf-8', errors='ignore').read()
+print('VUE', re.findall(r'text="([^"]+)"', text)[:12])
+found = re.search(r'resource-id="android:id/button1"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text)
+print('DEMANDE ECRAN', 'affichee' if found else 'absente')
+if found:
+    a, b, c, d = map(int, found.groups())
+    subprocess.run(['adb', 'shell', 'input', 'tap', str((a + c) // 2), str((b + d) // 2)])
+P
+  sleep 3
+done
+adb shell dumpsys activity services com.colombe.colombe | grep -E "ScreenService|isForeground" | head -4 | sed 's/^/SERVICE /'
+adb shell am start -a android.settings.SETTINGS >/dev/null
+sleep 25
+adb logcat -d | grep -E "ECRAN|FATAL|SecurityException" | head -20 | sed 's/^/JOURNAL /'

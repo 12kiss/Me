@@ -6,11 +6,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/colombe_ai_service.dart';
+import '../services/course.dart';
 import '../services/lesson.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/lesson_drawing.dart';
 import '../widgets/nuit.dart';
 import 'ai_assistant_page.dart';
+import 'course_page.dart';
 
 typedef _Subject = ({IconData icon, String name, List<String> ideas});
 
@@ -79,9 +81,85 @@ const _subjects = <_Subject>[
     name: 'Philosophie',
     ideas: ['La liberté', 'La vérité', 'Socrate'],
   ),
+  (
+    icon: Icons.memory_rounded,
+    name: 'Intelligence artificielle',
+    ideas: [
+      'Comment apprend une IA',
+      'Créer un modèle simple',
+      'Bien parler à une IA',
+    ],
+  ),
+  (
+    icon: Icons.bar_chart_rounded,
+    name: 'Statistiques',
+    ideas: ['La moyenne et l’écart', 'Lire un graphique', 'Les probabilités'],
+  ),
+  (
+    icon: Icons.gavel_rounded,
+    name: 'Droit',
+    ideas: ['Les branches du droit', 'Le contrat', 'Les droits humains'],
+  ),
+  (
+    icon: Icons.receipt_long_rounded,
+    name: 'Comptabilité',
+    ideas: ['Le bilan', 'Débit et crédit', 'Le compte de résultat'],
+  ),
+  (
+    icon: Icons.storefront_rounded,
+    name: 'Entreprise',
+    ideas: ['Le plan d’affaires', 'Fixer un prix', 'Trouver des clients'],
+  ),
+  (
+    icon: Icons.health_and_safety_rounded,
+    name: 'Santé',
+    ideas: ['Le paludisme', 'L’hygiène', 'Le corps humain'],
+  ),
+  (
+    icon: Icons.agriculture_rounded,
+    name: 'Agriculture',
+    ideas: ['Un sol fertile', 'La rotation des cultures', 'Le compost'],
+  ),
+  (
+    icon: Icons.build_rounded,
+    name: 'Mécanique',
+    ideas: ['Le moteur à essence', 'Les engrenages', 'L’entretien d’une moto'],
+  ),
+  (
+    icon: Icons.foundation_rounded,
+    name: 'Construction',
+    ideas: ['Le béton armé', 'Lire un plan', 'L’électricité d’une maison'],
+  ),
+  (
+    icon: Icons.cast_for_education_rounded,
+    name: 'Pédagogie',
+    ideas: ['Préparer une leçon', 'Évaluer les élèves', 'Motiver une classe'],
+  ),
+  (
+    icon: Icons.palette_rounded,
+    name: 'Arts et musique',
+    ideas: ['Les couleurs', 'Lire une partition', 'La perspective'],
+  ),
+  (
+    icon: Icons.campaign_rounded,
+    name: 'Communication',
+    ideas: ['Parler en public', 'Écrire un rapport', 'Négocier'],
+  ),
 ];
 
-const _levels = ['Primaire', 'Secondaire', 'Humanités', 'Université'];
+const _Subject _other = (
+  icon: Icons.travel_explore_rounded,
+  name: 'Autre sujet',
+  ideas: ['La couture', 'La photographie', 'L’astronomie'],
+);
+
+const _levels = [
+  'Primaire',
+  'Secondaire',
+  'Humanités',
+  'Université',
+  'Professionnel',
+];
 
 /// Choisir une matière, puis recevoir une leçon en écrans avec des dessins.
 class LessonPage extends StatefulWidget {
@@ -93,6 +171,7 @@ class LessonPage extends StatefulWidget {
 
 class _LessonPageState extends State<LessonPage> {
   List<Lesson> _saved = const [];
+  List<Course> _courses = const [];
   String get _user => supabase.auth.currentUser?.id ?? '';
 
   @override
@@ -103,7 +182,13 @@ class _LessonPageState extends State<LessonPage> {
 
   Future<void> _read() async {
     final saved = await Lesson.saved(_user);
-    if (mounted) setState(() => _saved = saved);
+    final courses = await Course.saved(_user);
+    if (mounted) {
+      setState(() {
+        _saved = saved;
+        _courses = courses;
+      });
+    }
   }
 
   Future<void> _go(Widget page) async {
@@ -121,7 +206,7 @@ class _LessonPageState extends State<LessonPage> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
       children: [
         const Text(
-          'Choisis une matière. COLOMBE IA te l’explique en quelques écrans, avec des dessins et une question.',
+          'Choisis une matière. COLOMBE IA te l’explique en images, ou te prépare un cours complet, comme à l’université.',
           style: TextStyle(color: Nuit.soft, height: 1.4),
         ),
         const SizedBox(height: 16),
@@ -137,6 +222,28 @@ class _LessonPageState extends State<LessonPage> {
               ),
           ],
         ),
+        const SizedBox(height: 12),
+        GlowRow(
+          icon: _other.icon,
+          color: Nuit.cyan,
+          title: 'Un autre sujet',
+          subtitle: 'Un métier, une science, une passion…',
+          onTap: () => _go(const _TopicPage(_other, Nuit.cyan)),
+        ),
+        if (_courses.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          const GlowTitle('Mes cours', size: 19),
+          const SizedBox(height: 6),
+          for (final (i, course) in _courses.indexed)
+            GlowRow(
+              icon: Icons.school_rounded,
+              color: Nuit.at(i + 3),
+              title: course.title,
+              subtitle:
+                  '${course.done.length} sur ${course.chapters.length} chapitres',
+              onTap: () => _go(CoursePage(course)),
+            ),
+        ],
         if (_saved.isNotEmpty) ...[
           const SizedBox(height: 24),
           const GlowTitle('Mes leçons', size: 19),
@@ -189,7 +296,8 @@ class _TopicPageState extends State<_TopicPage> {
     super.dispose();
   }
 
-  Future<void> _start() async {
+  /// [complete] : un cours en plusieurs chapitres, sinon une seule leçon.
+  Future<void> _start({bool complete = false}) async {
     final topic = _topic.text.trim();
     if (topic.isEmpty || _busy) return;
     FocusScope.of(context).unfocus();
@@ -200,6 +308,24 @@ class _TopicPageState extends State<_TopicPage> {
           (prefs) => prefs.setString(_levelKey, _level),
         ),
       );
+      if (complete) {
+        final course = Course.read(
+          widget.subject.name,
+          _level,
+          await ColombeAiService.plan(
+            subject: widget.subject.name,
+            topic: topic,
+            level: _level,
+          ),
+        );
+        await course.keep(supabase.auth.currentUser?.id ?? '');
+        if (!mounted) return;
+        await Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => CoursePage(course)),
+        );
+        return;
+      }
       final lesson = Lesson.read(
         widget.subject.name,
         await ColombeAiService.lesson(
@@ -294,11 +420,19 @@ class _TopicPageState extends State<_TopicPage> {
           busy: _busy,
           onPressed: _topic.text.trim().isEmpty ? null : _start,
         ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _busy || _topic.text.trim().isEmpty
+              ? null
+              : () => _start(complete: true),
+          icon: const Icon(Icons.school_rounded),
+          label: const Text('Cours complet, chapitre par chapitre'),
+        ),
         if (_busy)
           const Padding(
             padding: EdgeInsets.only(top: 14),
             child: Text(
-              'COLOMBE prépare tes écrans…',
+              'COLOMBE prépare ton cours…',
               textAlign: TextAlign.center,
               style: TextStyle(color: Nuit.soft),
             ),
@@ -333,7 +467,8 @@ class _LessonViewState extends State<LessonView> {
 
   void _go(int page) {
     if (page >= _count) {
-      Navigator.pop(context);
+      // Vrai : la leçon est suivie jusqu'au bout.
+      Navigator.pop(context, true);
       return;
     }
     _pages.animateToPage(

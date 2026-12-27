@@ -21,6 +21,10 @@ permissions = [
     '<uses-permission android:name="android.permission.READ_CONTACTS" />',
     # Enregistrer une photo dans la galerie, seulement avant Android 10.
     '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />',
+    # Garder le partage d'écran et la voix quand on ouvre une autre application.
+    '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+    '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />',
+    '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />',
 ]
 for entry in permissions:
     permission_name = re.search(r'android:name="([^"]+)"', entry).group(1)
@@ -51,6 +55,9 @@ if "android.speech.RecognitionService" not in text:
         text = text.replace("</queries>", f"    {entry}\n    </queries>", 1)
     else:
         text = text.replace("</manifest>", f"    <queries>{entry}</queries>\n</manifest>", 1)
+if ".ScreenService" not in text:
+    service = '<service android:name=".ScreenService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />'
+    text = text.replace("</application>", f"    {service}\n    </application>", 1)
 manifest.write_text(text, encoding="utf-8")
 
 activity_file = next(Path("android/app/src/main").rglob("MainActivity.kt"), None)

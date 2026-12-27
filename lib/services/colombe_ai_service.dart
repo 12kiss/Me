@@ -40,7 +40,8 @@ class AiFile {
 }
 
 /// Un bout de la réponse. [question] : ce que l'assistant a compris d'un message audio.
-typedef AiPiece = ({String? question, String text});
+/// [chat] : la discussion gardée, pour y revenir.
+typedef AiPiece = ({String? question, String text, String? chat});
 
 class ColombeAiService {
   /// Réveille le serveur dès que la page s'ouvre : la première réponse arrive plus vite.
@@ -58,6 +59,7 @@ class ColombeAiService {
     String prompt, {
     List<Map<String, String>> history = const [],
     AiFile? file,
+    String? chat,
     ({Uint8List bytes, String type})? audio,
   }) async* {
     final response = await supabase.functions.invoke(
@@ -67,6 +69,8 @@ class ColombeAiService {
         'history': history,
         'stream': true,
         'pictures': true,
+        'keep': true,
+        'chat': ?chat,
         if (file != null) 'file': file.toJson(),
         if (audio != null)
           'audio': {'type': audio.type, 'data': base64Encode(audio.bytes)},
@@ -77,6 +81,7 @@ class ColombeAiService {
       yield (
         question: data['question']?.toString(),
         text: (data['answer'] as String).trim(),
+        chat: data['chat']?.toString(),
       );
       return;
     }
@@ -102,11 +107,37 @@ class ColombeAiService {
     required String subject,
     required String topic,
     required String level,
+    String? course,
   }) async {
     final response = await supabase.functions.invoke(
       'colombe-ai',
       body: {
-        'lesson': {'subject': subject, 'topic': topic, 'level': level},
+        'lesson': {
+          'subject': subject,
+          'topic': topic,
+          'level': level,
+          'course': ?course,
+        },
+      },
+    );
+    return Map<String, dynamic>.from((response.data as Map)['lesson'] as Map);
+  }
+
+  /// Le plan d'un cours complet, chapitre par chapitre.
+  static Future<Map<String, dynamic>> plan({
+    required String subject,
+    required String topic,
+    required String level,
+  }) async {
+    final response = await supabase.functions.invoke(
+      'colombe-ai',
+      body: {
+        'lesson': {
+          'subject': subject,
+          'topic': topic,
+          'level': level,
+          'plan': true,
+        },
       },
     );
     return Map<String, dynamic>.from((response.data as Map)['lesson'] as Map);
@@ -122,6 +153,7 @@ class ColombeAiService {
       yield (
         question: event['question']?.toString(),
         text: event['t']?.toString() ?? '',
+        chat: event['chat']?.toString(),
       );
     }
   }
@@ -173,7 +205,7 @@ class AiVoiceService {
   ) async {
     final response = await supabase.functions.invoke(
       'colombe-ai',
-      body: {'sdp': offer, 'voice': voice.id},
+      body: {'sdp': offer, 'voice': voice.id, 'keep': true},
     );
     final data = response.data as Map;
     return (

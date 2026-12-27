@@ -62,6 +62,8 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Mat
 const session = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: me, exp, aal: 'aal1', role: 'authenticated', amr: [] })}.exemple`, token_type: 'bearer', expires_in: 36000, expires_at: exp, refresh_token: 'exemple', user };
 
 const exemple = (await readFile('site/assets/colombe_icon.png')).toString('base64');
+// Une fausse COLOMBE à qui parler, quand un essai en a besoin.
+const voix = {};
 const answer = route => {
   const q = route.request(), url = new URL(q.url()), name = url.pathname.split('/').pop();
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -76,6 +78,7 @@ const answer = route => {
     if (url.searchParams.get('order')?.includes('desc')) data.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
     if (url.searchParams.get('limit')) data = data.slice(0, +url.searchParams.get('limit'));
   }
+  if (url.pathname.endsWith('/colombe-ai') && q.postDataJSON()?.sdp && voix.repond) return voix.repond(q.postDataJSON().sdp).then(sdp => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ sdp, seconds: 300 }) }));
   if (url.pathname.endsWith('/colombe-ai') && q.postDataJSON()?.sdp) return new Promise(r => setTimeout(r, 60000));
   if (url.pathname.endsWith('/colombe-ai') && q.postDataJSON()?.image) data = { image: exemple, remaining: 2 };
   else if (url.pathname.endsWith('/colombe-ai') && /^Crée/.test(q.postDataJSON()?.prompt ?? '')) data = { answer: 'Voici ta colombe dorée.\n[[image: une colombe dorée]]' };
@@ -98,4 +101,4 @@ const open = async (w, h, signedIn, scale = 1) => {
   return page;
 };
 
-export { exp, server, me, ago, people, conv, msg, messages, feed, school, tables, rpc, user, b64, session, answer, browser, open, base, uid, chromium };
+export { voix, exp, server, me, ago, people, conv, msg, messages, feed, school, tables, rpc, user, b64, session, answer, browser, open, base, uid, chromium };

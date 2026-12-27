@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/ai_memory.dart';
 import '../services/colombe_ai_service.dart';
 import '../services/guides.dart';
 import '../services/media_service.dart';
@@ -15,6 +16,7 @@ import '../widgets/chat_motion.dart';
 import '../widgets/guide_card.dart';
 import '../widgets/media_content.dart';
 import '../widgets/nuit.dart';
+import 'ai_history_page.dart';
 import 'ai_voice_page.dart';
 import 'lesson_page.dart';
 
@@ -38,6 +40,11 @@ class _AiAssistantPageState extends State<AiAssistantPage>
   bool _preparing = false;
   AiFile? _file;
 
+  /// La discussion en cours, gardée si la personne le veut bien.
+  String? _chat;
+  AiChat? _last;
+  bool _reading = false;
+
   StreamSubscription<AiPiece>? _answer;
   bool _recording = false;
   bool _inFront = true;
@@ -59,12 +66,73 @@ class _AiAssistantPageState extends State<AiAssistantPage>
     _prompt.addListener(_typed);
     unawaited(_wakeIfWanted());
     unawaited(ColombeAiService.warm());
+    unawaited(_findLast());
     final question = widget.question?.trim() ?? '';
     if (question.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _ask(question);
       });
     }
+  }
+
+  Future<void> _findLast() async {
+    try {
+      final last = (await AiMemory.chats(limit: 1)).firstOrNull;
+      if (mounted) setState(() => _last = last);
+    } catch (_) {
+      // Sans réseau, on commence une nouvelle discussion.
+    }
+  }
+
+  Future<void> _history() async {
+    final chat = await Navigator.push<AiChat>(
+      context,
+      MaterialPageRoute(builder: (_) => const AiHistoryPage()),
+    );
+    if (!mounted) return;
+    if (chat != null) return _resume(chat);
+    await _findLast();
+  }
+
+  /// Reprendre une discussion là où elle s'est arrêtée.
+  Future<void> _resume(AiChat chat) async {
+    if (_reading || _sending) return;
+    setState(() => _reading = true);
+    try {
+      final lines = await AiMemory.lines(chat.id);
+      if (!mounted || _sending) return;
+      setState(() {
+        _chat = chat.id;
+        _file = null;
+        _messages
+          ..clear()
+          ..addAll([
+            for (final line in lines)
+              _AiMessage(line.text, isUser: line.mine, spoken: line.spoken),
+          ]);
+      });
+      _down();
+    } catch (_) {
+      if (mounted) {
+        showMsg(
+          context,
+          'Cette discussion ne s’ouvre pas. Vérifie Internet.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _reading = false);
+    }
+  }
+
+  void _fresh() {
+    if (_sending) return;
+    setState(() {
+      _messages.clear();
+      _chat = null;
+      _file = null;
+    });
+    unawaited(_findLast());
   }
 
   void _typed() {
@@ -136,6 +204,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
     );
     // Après « au revoir », elle attend qu'on la rappelle.
     if (mounted && _wanted) await _wake.start();
+    if (mounted && _messages.isEmpty) await _findLast();
   }
 
   Future<void> _record() async {
@@ -210,7 +279,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
               ),
               const SizedBox(height: 12),
               const Text(
-                'Photo, PDF ou texte, 4 Mo maximum. Le fichier part chez l’assistant IA ; COLOMBE ne le garde pas. N’envoie pas la photo d’une personne.',
+                'Photo, PDF ou texte, 4 Mo maximum. Le fichier part chez l’assistant IA ; COLOMBE ne le garde pas, seulement ce que vous en dites. N’envoie pas la photo d’une personne.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: Nuit.soft),
               ),
@@ -355,6 +424,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
         ColombeAiService.ask(
           text,
           file: shown,
+          chat: _chat,
           audio: audio == null
               ? null
               : (bytes: audio.bytes, type: audio.contentType),
@@ -365,6 +435,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
           (piece) {
             if (!mounted) return;
             setState(() {
+              if (piece.chat != null) _chat = piece.chat;
               if (piece.question != null) question.text = piece.question!;
               answer.text += piece.text;
             });
@@ -432,6 +503,17 @@ class _AiAssistantPageState extends State<AiAssistantPage>
     appBar: AppBar(
       title: const GlowTitle('COLOMBE IA'),
       actions: [
+        if (_messages.isNotEmpty)
+          IconButton(
+            tooltip: 'Nouvelle discussion',
+            onPressed: _sending ? null : _fresh,
+            icon: const Icon(Icons.add_comment_rounded),
+          ),
+        IconButton(
+          tooltip: 'Mes discussions',
+          onPressed: _sending ? null : _history,
+          icon: const Icon(Icons.history_rounded),
+        ),
         IconButton(
           tooltip: 'Choisir la voix',
           onPressed: () => pickAiVoice(context),
@@ -502,7 +584,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                           icon: Icons.auto_awesome_rounded,
                           color: Nuit.violet,
                           title: 'Comprendre une matière',
-                          subtitle: 'Une leçon en écrans, avec des dessins',
+                          subtitle: 'Une leçon en images, ou un cours complet',
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute<void>(
@@ -510,6 +592,14 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                             ),
                           ),
                         ),
+                        if (_last case final last?)
+                          GlowRow(
+                            icon: Icons.history_rounded,
+                            color: Nuit.cyan,
+                            title: 'Reprendre : ${last.title}',
+                            subtitle: sinceDay(last.at, DateTime.now()),
+                            onTap: _reading ? null : () => _resume(last),
+                          ),
                         const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,

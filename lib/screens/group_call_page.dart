@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../widgets/colombe_avatar.dart';
 import '../widgets/nuit.dart';
+import '../services/screen_share.dart';
 import '../services/ring_service.dart';
 import 'call_pages.dart' show isAudioOffer;
 
@@ -523,13 +524,15 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
         await _restoreCamera();
         return;
       }
-      final stream = await navigator.mediaDevices.getDisplayMedia({
-        'video': {'frameRate': 15},
-        'audio': false,
-      });
+      final stream = await ScreenShare.open(context);
+      if (stream == null) return;
+      if (!mounted) {
+        await ScreenShare.close(stream);
+        return;
+      }
       final tracks = stream.getVideoTracks();
       if (tracks.isEmpty) {
-        await stream.dispose();
+        await ScreenShare.close(stream);
         return;
       }
       final screenTrack = tracks.first;
@@ -545,9 +548,8 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
       if (mounted) setState(() => _sharingScreen = true);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Partage d’écran indisponible : $error')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(screenProblem(error))));
       }
     }
   }
@@ -563,7 +565,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
         }
       }
     }
-    await _screenStream?.dispose();
+    await ScreenShare.close(_screenStream);
     _screenStream = null;
     _localRenderer.srcObject = _cameraStream;
     if (mounted) setState(() => _sharingScreen = false);
@@ -626,7 +628,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
     _remoteRenderers.clear();
     _rendererInitializations.clear();
     try {
-      await _screenStream?.dispose();
+      await ScreenShare.close(_screenStream);
       await _cameraStream?.dispose();
     } catch (_) {}
     _screenStream = null;

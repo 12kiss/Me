@@ -9,6 +9,7 @@ import '../config/supabase_config.dart';
 import '../widgets/colombe_avatar.dart';
 import '../widgets/nuit.dart';
 import '../utils/ui_helpers.dart';
+import '../services/screen_share.dart';
 import '../services/call_history.dart';
 import '../services/ring_service.dart';
 import 'group_call_page.dart';
@@ -1091,14 +1092,16 @@ class _CallSessionPageState extends State<CallSessionPage> {
         await _restoreCamera();
         return;
       }
-      final stream = await navigator.mediaDevices.getDisplayMedia({
-        'video': {'frameRate': 15},
-        'audio': false,
-      });
+      final stream = await ScreenShare.open(context);
+      if (stream == null) return;
+      if (!mounted) {
+        await ScreenShare.close(stream);
+        return;
+      }
       final screenTracks = stream.getVideoTracks();
       final screenTrack = screenTracks.isEmpty ? null : screenTracks.first;
       if (screenTrack == null) {
-        await stream.dispose();
+        await ScreenShare.close(stream);
         return;
       }
       RTCRtpSender? videoSender;
@@ -1111,7 +1114,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
         }
       }
       if (videoSender == null) {
-        await stream.dispose();
+        await ScreenShare.close(stream);
         throw StateError('Piste vidéo WebRTC introuvable.');
       }
       await videoSender.replaceTrack(screenTrack);
@@ -1120,11 +1123,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
       if (mounted) setState(() => _sharingScreen = true);
     } catch (error) {
       if (mounted) {
-        showMsg(
-          context,
-          'Partage d’écran indisponible : $error',
-          isError: true,
-        );
+        showMsg(context, screenProblem(error), isError: true);
       }
     }
   }
@@ -1144,7 +1143,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
       }
       await videoSender?.replaceTrack(cameraTrack);
     }
-    await _screenStream?.dispose();
+    await ScreenShare.close(_screenStream);
     _screenStream = null;
     _localRenderer.srcObject = _cameraStream;
     if (mounted) {
@@ -1182,7 +1181,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
       await _peer?.close();
     } catch (_) {}
     try {
-      await _screenStream?.dispose();
+      await ScreenShare.close(_screenStream);
     } catch (_) {}
     try {
       await _cameraStream?.dispose();

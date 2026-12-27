@@ -247,3 +247,10 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Mois avec cours, devoirs, événements et tâches privées, détails complets, retards et jours à venir, lisible sans réseau.
 - Tâches privées : catégorie, répétition, rappel, à cocher. Chacun ne voit que les siennes.
+
+## Mise à jour 48 : COLOMBE IA se souvient, regarde et enseigne
+
+- Mémoire : discussions gardées et reprises plus tard, essentiel retenu ; effacer une discussion, tout oublier ou couper la mémoire.
+- À voix haute, montrer son écran, un PDF page par page ou une photo. L'écran est regardé quand la personne parle.
+- Partage d'écran réparé sur Windows (choix de l'écran ou d'une fenêtre) et sur Android (avis visible pendant le partage).
+- Vingt-quatre matières et tout autre sujet, niveau professionnel, cours complets de 6 à 10 chapitres.

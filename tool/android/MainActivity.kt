@@ -1,10 +1,18 @@
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
 import android.content.ContentValues
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.MediaStore
@@ -49,6 +57,24 @@ class MainActivity : FlutterActivity() {
                 } else {
                     waitingFile = Pair(call, result)
                     requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), filesRequest)
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "colombe/screen")
+            .setMethodCallHandler { call, result ->
+                val service = Intent(this, ScreenService::class.java)
+                when (call.method) {
+                    "start" -> try {
+                        ScreenService.ready = { ok -> result.success(ok) }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service) else startService(service)
+                    } catch (error: Exception) {
+                        ScreenService.ready = null
+                        result.success(false)
+                    }
+                    "stop" -> {
+                        stopService(service)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
                 }
             }
     }
@@ -147,4 +173,60 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
+}
+
+/** Pendant un partage d'écran, Android demande un avis toujours visible. Toucher l'avis ramène à COLOMBE. */
+class ScreenService : Service() {
+    companion object {
+        var ready: ((Boolean) -> Unit)? = null
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val answer = ready
+        ready = null
+        try {
+            val back = PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                getSystemService(NotificationManager::class.java).createNotificationChannel(
+                    NotificationChannel("colombe_screen", "Partage d’écran", NotificationManager.IMPORTANCE_LOW),
+                )
+                Notification.Builder(this, "colombe_screen")
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+            }
+            val notice = builder
+                .setSmallIcon(applicationInfo.icon)
+                .setContentTitle("Ton écran est partagé")
+                .setContentText("Touche ici pour revenir à COLOMBE et arrêter.")
+                .setContentIntent(back)
+                .setOngoing(true)
+                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                }
+                startForeground(7343, notice, types)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(7343, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            } else {
+                startForeground(7343, notice)
+            }
+            answer?.invoke(true)
+        } catch (error: Exception) {
+            answer?.invoke(false)
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) = stopSelf()
 }
