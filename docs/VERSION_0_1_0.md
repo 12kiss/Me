@@ -270,3 +270,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Fond blanc, avec un mélange de couleurs propre à chaque scène.
 - « COLOMBE, expliquée simplement » : huit sujets, trois étapes chacun, un vrai écran, et une lecture à voix haute quand l'appareil a une voix française. Six questions simples.
 - Moins de travail pour le téléphone : plus d'effets coûteux au défilement, animations arrêtées hors de l'écran.
+
+## Site : bleu futuriste par endroits (27 décembre 2026)
+
+- Bleu futuriste : accueil, thèmes, COLOMBE IA, haut de la page « Pour les écoles » et pied de page (classe `.bf`).
+- Rouge : l’essai de messagerie. Blanc entre les scènes fortes. Dégradé de plusieurs couleurs à la fin.
+- Règles tirées de 20 sites professionnels : titre court, un bouton principal par scène, même espacement, pied de page en colonnes.
