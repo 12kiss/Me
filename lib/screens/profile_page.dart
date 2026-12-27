@@ -26,6 +26,7 @@ import 'ai_assistant_page.dart';
 import 'ai_voice_page.dart';
 import 'notices_page.dart';
 import 'pro_page.dart';
+import 'themes_page.dart';
 import 'tools_page.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -514,6 +515,13 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: _openAccount,
                 ),
                 GlowRow(
+                  icon: Icons.palette_rounded,
+                  color: Nuit.violet,
+                  title: 'Thèmes',
+                  subtitle: NuitTheme.now.name,
+                  onTap: () => _go(const ThemesPage()),
+                ),
+                GlowRow(
                   icon: Icons.devices_rounded,
                   color: Nuit.rose,
                   title: 'Appareils connectés',
@@ -540,7 +548,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   icon: Icons.record_voice_over_rounded,
                   color: Nuit.violet,
                   title: 'Voix de l’assistant',
-                  subtitle: 'Trois voix au choix',
+                  subtitle: 'Homme, femme, jeune fille ou enfant',
                   onTap: () => pickAiVoice(context),
                 ),
                 GlowRow(
@@ -596,17 +604,14 @@ class _ProfilePageState extends State<ProfilePage> {
                         children: [
                           const Row(
                             children: [
-                              Icon(
-                                Icons.system_update_alt,
-                                color: Color(0xFF5CE1F2),
-                              ),
+                              Icon(Icons.system_update_alt, color: Nuit.aqua),
                               SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   'Mise à jour de COLOMBE',
                                   style: TextStyle(
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF5CE1F2),
+                                    color: Nuit.aqua,
                                   ),
                                 ),
                               ),
@@ -620,7 +625,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               child: Text(
                                 'Une mise à jour est prête.',
                                 style: TextStyle(
-                                  color: Color(0xFF5CE1F2),
+                                  color: Nuit.aqua,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -675,7 +680,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                   ? null
                                   : _downloadAndInstallUpdate,
                               style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF5CE1F2),
+                                backgroundColor: Nuit.aqua,
                               ),
                               icon: const Icon(Icons.download),
                               label: Text(

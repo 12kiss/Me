@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../widgets/guide_card.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_spaces.dart';
 
@@ -108,6 +109,16 @@ class HelpPage extends StatelessWidget {
           ),
         ),
         for (final (title, text) in _questions) _fold(title, text),
+        GlowRow(
+          icon: Icons.play_circle_rounded,
+          color: Nuit.bleu,
+          title: 'Guides en images et en vidéo',
+          subtitle: 'Chaque geste, étape par étape',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const GuidesPage()),
+          ),
+        ),
         GlowRow(
           icon: Icons.account_tree_rounded,
           color: Nuit.violet,

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'fee_list.dart';
+import 'nuit.dart';
 
 typedef ParentRow = Map<String, dynamic>;
 
@@ -99,7 +100,7 @@ class ParentOverview extends StatefulWidget {
 class _ParentOverviewState extends State<ParentOverview> {
   String? _child;
 
-  static const _accent = Color(0xFF5CE1F2);
+  static const _accent = Nuit.aqua;
 
   Widget _title(String text) => Padding(
     padding: const EdgeInsets.only(top: 18, bottom: 8),

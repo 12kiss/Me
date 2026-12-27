@@ -9,9 +9,9 @@ import '../config/supabase_config.dart';
 import '../widgets/colombe_avatar.dart';
 import '../widgets/nuit.dart';
 import '../utils/ui_helpers.dart';
+import '../services/call_history.dart';
 import '../services/ring_service.dart';
 import 'group_call_page.dart';
-import 'home_page.dart';
 
 class CallContact {
   final String conversationId;
@@ -31,6 +31,71 @@ class CallContact {
   });
 }
 
+/// Une ligne du journal : qui, quand, et si l'appel a été pris.
+class CallRow extends StatelessWidget {
+  const CallRow(this.call, {super.key, this.times = 1, required this.onCall});
+  final CallEntry call;
+  final int times;
+  final VoidCallback onCall;
+
+  @override
+  Widget build(BuildContext context) {
+    final missed = !call.mine && call.status == 'missed';
+    final color = missed ? const Color(0xFFFF8A8A) : Nuit.soft;
+    final word = call.mine
+        ? (call.status == 'answered' ? 'Appel passé' : 'Sans réponse')
+        : switch (call.status) {
+            'missed' => 'Appel manqué',
+            'refused' => 'Appel refusé',
+            _ => 'Appel reçu',
+          };
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      leading: ColombeAvatar(name: call.title, radius: 24, group: call.group),
+      title: Text(
+        times > 1 ? '${call.title} ($times)' : call.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: missed ? color : Nuit.text,
+        ),
+      ),
+      subtitle: Row(
+        children: [
+          Icon(
+            missed
+                ? Icons.call_missed_rounded
+                : call.mine
+                ? Icons.call_made_rounded
+                : Icons.call_received_rounded,
+            size: 16,
+            color: missed ? color : Nuit.vert,
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              '$word · ${formatChatListTime(call.at)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Nuit.soft, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+      trailing: IconButton(
+        tooltip: 'Rappeler',
+        onPressed: onCall,
+        icon: Icon(
+          call.video ? Icons.videocam_rounded : Icons.call_rounded,
+          color: Nuit.aqua,
+        ),
+      ),
+      onTap: onCall,
+    );
+  }
+}
+
 class CallLauncherPage extends StatefulWidget {
   final bool startWithScreenShare;
 
@@ -47,6 +112,9 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
   void initState() {
     super.initState();
     _contacts = _loadContacts();
+    if (!widget.startWithScreenShare) {
+      unawaited(CallHistory.load().then((_) => CallHistory.seen()));
+    }
   }
 
   Future<List<CallContact>> _loadContacts() async {
@@ -167,73 +235,348 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
     );
   }
 
+  /// Comme une salle de réunion : on choisit les personnes, tout le monde sonne.
+  Future<void> _meeting() async {
+    final contacts = await _contacts.catchError((_) => const <CallContact>[]);
+    if (!mounted) return;
+    final people = {
+      for (final contact in contacts)
+        if (!contact.isGroup) contact.userId: contact.title,
+    };
+    if (people.isEmpty) {
+      return showMsg(
+        context,
+        'Commence d’abord une discussion avec quelqu’un.',
+      );
+    }
+    final chosen = await showModalBottomSheet<List<String>>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => GroupCallPicker(
+        members: people,
+        audio: false,
+        title: 'Nouvelle réunion',
+        action: 'Commencer la réunion',
+        everyone: false,
+      ),
+    );
+    if (chosen == null || chosen.isEmpty || !mounted) return;
+    if (chosen.length == 1) {
+      return _call(contacts.firstWhere((c) => c.userId == chosen.single));
+    }
+    var room = contacts
+        .where(
+          (c) =>
+              c.isGroup &&
+              c.memberIds.length == chosen.length &&
+              c.memberIds.toSet().containsAll(chosen),
+        )
+        .map((c) => (id: c.conversationId, title: c.title))
+        .firstOrNull;
+    if (room == null) {
+      final names = [for (final id in chosen) people[id]!.split(' ').first];
+      var title = 'Réunion · ${names.join(', ')}';
+      if (title.length > 60) title = title.substring(0, 60).trim();
+      try {
+        final id = await supabase.rpc(
+          'colombe_create_group',
+          params: {'p_title': title, 'p_members': chosen},
+        );
+        room = (id: id.toString(), title: title);
+      } catch (_) {
+        if (mounted) {
+          showMsg(context, 'La réunion n’a pas pu commencer.', isError: true);
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GroupCallSessionPage(
+          conversationId: room!.id,
+          conversationTitle: room.title,
+          callId: _newCallId(),
+          outgoing: true,
+          targetUserIds: chosen,
+        ),
+      ),
+    );
+    _refresh();
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    setState(() => _contacts = _loadContacts());
+    unawaited(CallHistory.load());
+  }
+
+  /// Choisir une personne ou un groupe, puis appeler.
+  Future<void> _pick({required bool audio}) async {
+    final contacts = await _contacts.catchError((_) => const <CallContact>[]);
+    if (!mounted) return;
+    if (contacts.isEmpty) {
+      return showMsg(
+        context,
+        'Commence d’abord une discussion avec quelqu’un.',
+      );
+    }
+    final contact = await showModalBottomSheet<CallContact>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: GlowTitle(audio ? 'Appel audio' : 'Appel vidéo'),
+              ),
+              for (final contact in contacts)
+                ListTile(
+                  leading: ColombeAvatar(
+                    name: contact.title,
+                    radius: 21,
+                    group: contact.isGroup,
+                  ),
+                  title: Text(contact.title),
+                  onTap: () => Navigator.pop(context, contact),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (contact == null || !mounted) return;
+    await _call(contact, audio: audio);
+    _refresh();
+  }
+
+  /// Rappeler depuis le journal.
+  Future<void> _again(CallEntry entry) async {
+    final contacts = await _contacts.catchError((_) => const <CallContact>[]);
+    final contact = contacts
+        .where((c) => c.conversationId == entry.conversation)
+        .firstOrNull;
+    if (!mounted) return;
+    if (contact == null) {
+      return showMsg(context, 'Cette discussion n’existe plus.');
+    }
+    await _call(contact, audio: !entry.video);
+    _refresh();
+  }
+
+  bool _missedOnly = false;
+
+  Widget _actions() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final (icon, label, gradient, action) in [
+        (Icons.videocam_rounded, 'Nouvelle réunion', true, _meeting),
+        (Icons.call_rounded, 'Appel audio', false, () => _pick(audio: true)),
+        (
+          Icons.video_call_rounded,
+          'Appel vidéo',
+          false,
+          () => _pick(audio: false),
+        ),
+        (
+          Icons.screen_share_rounded,
+          'Partager l’écran',
+          false,
+          () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  const CallLauncherPage(startWithScreenShare: true),
+            ),
+          ),
+        ),
+      ])
+        Expanded(
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(22),
+              onTap: action,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 62,
+                      height: 62,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(21),
+                        gradient: gradient ? Nuit.bulle : null,
+                        color: gradient ? null : Nuit.raised,
+                        border: gradient ? null : Border.all(color: Nuit.line),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 29,
+                        color: gradient ? Colors.white : Nuit.aqua,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        height: 1.2,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _journal() => ValueListenableBuilder<List<CallEntry>?>(
+    valueListenable: CallHistory.entries,
+    builder: (context, all, _) {
+      final calls = [
+        for (final call in all ?? const <CallEntry>[])
+          if (!_missedOnly || (!call.mine && call.status == 'missed')) call,
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: GlowTitle('Récents', size: 19)),
+              for (final (label, missed) in const [
+                ('Tous', false),
+                ('Manqués', true),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: ChoiceChip(
+                    label: Text(label),
+                    selected: _missedOnly == missed,
+                    onSelected: (_) => setState(() => _missedOnly = missed),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (all == null)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (calls.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Text(
+                _missedOnly
+                    ? 'Aucun appel manqué.'
+                    : 'Tes appels reçus, passés et manqués seront ici.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Nuit.soft),
+              ),
+            )
+          else
+            for (final row in CallHistory.grouped(calls).take(30))
+              CallRow(
+                row.call,
+                times: row.times,
+                onCall: () => unawaited(_again(row.call)),
+              ),
+        ],
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: GlowTitle(
-        widget.startWithScreenShare
-            ? 'Partager mon écran'
-            : 'Appels et réunions',
+        widget.startWithScreenShare ? 'Partager mon écran' : 'Appels',
+        size: 26,
       ),
     ),
-    body: FutureBuilder<List<CallContact>>(
-      future: _contacts,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return const _CallMessage('Impossible de charger vos discussions.');
-        }
-        final contacts = snapshot.data ?? const <CallContact>[];
-        final groups = contacts.where((c) => c.isGroup).toList();
-        final people = contacts.where((c) => !c.isGroup).toList();
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-          children: [
-            if (widget.startWithScreenShare)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: Text(
-                  'Choisis une personne ou un groupe. Le partage d’écran sera proposé une fois l’appel lancé.',
-                ),
-              ),
-            const GlowTitle('Réunions de groupe', size: 19),
-            const Text(
-              'Jusqu’à 4 personnes, toi compris',
-              style: TextStyle(fontSize: 12, color: Nuit.soft),
-            ),
-            const SizedBox(height: 6),
-            for (final group in groups) _row(group),
-            GlowRow(
-              icon: Icons.group_add_rounded,
-              color: Nuit.cyan,
-              title: 'Nouveau groupe',
-              subtitle: 'Choisis des personnes, puis un nom',
-              onTap: () async {
-                await Navigator.push<void>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const HomePage(section: HomeSection.groups),
-                  ),
-                );
-                if (mounted) setState(() => _contacts = _loadContacts());
-              },
-            ),
-            const SizedBox(height: 18),
-            const GlowTitle('Appels privés', size: 19),
-            const SizedBox(height: 6),
-            for (final person in people) _row(person),
-            if (people.isEmpty)
-              const GlowRow(
-                icon: Icons.chat_bubble_rounded,
-                color: Nuit.violet,
-                title: 'Personne à appeler pour le moment',
-                subtitle: 'Commence d’abord une discussion',
-              ),
-          ],
-        );
+    body: RefreshIndicator(
+      onRefresh: () async {
+        _refresh();
+        await CallHistory.seen();
       },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        children: [
+          if (widget.startWithScreenShare)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Choisis une personne ou un groupe. Le partage d’écran sera proposé une fois l’appel lancé.',
+              ),
+            )
+          else ...[
+            _actions(),
+            const Padding(
+              padding: EdgeInsets.only(top: 6, bottom: 18),
+              child: Text(
+                'Une réunion réunit jusqu’à 4 personnes, toi compris.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Nuit.soft),
+              ),
+            ),
+            _journal(),
+            const SizedBox(height: 22),
+          ],
+          FutureBuilder<List<CallContact>>(
+            future: _contacts,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return const _CallMessage(
+                  'Impossible de charger vos discussions.',
+                );
+              }
+              final contacts = snapshot.data ?? const <CallContact>[];
+              final groups = contacts.where((c) => c.isGroup).toList();
+              final people = contacts.where((c) => !c.isGroup).toList();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (groups.isNotEmpty) ...[
+                    const GlowTitle('Mes groupes', size: 19),
+                    const SizedBox(height: 6),
+                    for (final group in groups) _row(group),
+                    const SizedBox(height: 18),
+                  ],
+                  const GlowTitle('Appels privés', size: 19),
+                  const SizedBox(height: 6),
+                  for (final person in people) _row(person),
+                  if (people.isEmpty)
+                    const GlowRow(
+                      icon: Icons.chat_bubble_rounded,
+                      color: Nuit.violet,
+                      title: 'Personne à appeler pour le moment',
+                      subtitle: 'Commence d’abord une discussion',
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     ),
   );
 
@@ -328,9 +671,17 @@ class GroupCallPicker extends StatefulWidget {
     super.key,
     required this.members,
     required this.audio,
+    this.title,
+    this.action = 'Appeler',
+    this.everyone = true,
   });
   final Map<String, String> members;
   final bool audio;
+  final String? title;
+  final String action;
+
+  /// Tout le monde est choisi d'avance dans un petit groupe.
+  final bool everyone;
 
   @override
   State<GroupCallPicker> createState() => _GroupCallPickerState();
@@ -338,7 +689,7 @@ class GroupCallPicker extends StatefulWidget {
 
 class _GroupCallPickerState extends State<GroupCallPicker> {
   late final _chosen = <String>{
-    if (widget.members.length <= 3) ...widget.members.keys,
+    if (widget.everyone && widget.members.length <= 3) ...widget.members.keys,
   };
 
   @override
@@ -349,7 +700,10 @@ class _GroupCallPickerState extends State<GroupCallPicker> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GlowTitle(widget.audio ? 'Appel de groupe' : 'Appel vidéo de groupe'),
+          GlowTitle(
+            widget.title ??
+                (widget.audio ? 'Appel de groupe' : 'Appel vidéo de groupe'),
+          ),
           const SizedBox(height: 4),
           Text(
             '${_chosen.length} sur 3 invités au maximum',
@@ -382,7 +736,7 @@ class _GroupCallPickerState extends State<GroupCallPicker> {
           ),
           const SizedBox(height: 12),
           EnvolButton(
-            label: 'Appeler',
+            label: widget.action,
             onPressed: _chosen.isEmpty
                 ? null
                 : () => Navigator.pop(context, _chosen.toList()),

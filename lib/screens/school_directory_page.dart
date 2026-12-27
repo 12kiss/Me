@@ -179,19 +179,14 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                       children: [
                         const Icon(
                           Icons.check_circle_rounded,
-                          color: Color(0xFF5CE1F2),
+                          color: Nuit.aqua,
                         ),
-                        Expanded(
-                          child: Container(
-                            height: 2,
-                            color: const Color(0xFF5CE1F2),
-                          ),
-                        ),
+                        Expanded(child: Container(height: 2, color: Nuit.aqua)),
                         Icon(
                           _status == 'Validée'
                               ? Icons.check_circle_rounded
                               : Icons.radio_button_checked,
-                          color: const Color(0xFF5CE1F2),
+                          color: Nuit.aqua,
                         ),
                         Expanded(
                           child: Container(
@@ -211,10 +206,7 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                       style: TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      _status!,
-                      style: const TextStyle(color: Color(0xFF5CE1F2)),
-                    ),
+                    Text(_status!, style: const TextStyle(color: Nuit.aqua)),
                     const SizedBox(height: 20),
                     FilledButton.icon(
                       onPressed: () => Navigator.pop(context),

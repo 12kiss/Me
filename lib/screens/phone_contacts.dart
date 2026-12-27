@@ -587,7 +587,7 @@ class SuggestionCard extends StatelessWidget {
       width: 152,
       margin: const EdgeInsets.symmetric(horizontal: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFF141B2B),
+        color: Nuit.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Nuit.line),
       ),

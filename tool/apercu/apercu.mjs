@@ -1,94 +1,6 @@
 // Photographie la vraie application web avec des données d'exemple.
-// Aucun appel ne part vers le vrai serveur : toutes les réponses sont inventées ici.
-import http from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { chromium } from 'playwright';
+import { server, me, ago, people, conv, msg, messages, feed, school, tables, rpc, user, b64, session, answer, browser, open, base, uid, chromium } from './scene.mjs';
 
-const root = 'build/web', base = '/Me/app/';
-const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', wasm: 'application/wasm', png: 'image/png', otf: 'font/otf', ttf: 'font/ttf' };
-const server = http.createServer(async (q, r) => {
-  const path = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(base, '') || 'index.html';
-  try { const body = await readFile(`${root}/${path}`); r.writeHead(200, { 'content-type': types[path.split('.').pop()] ?? 'application/octet-stream' }).end(body); } catch { r.writeHead(404).end(); }
-}).listen(8099);
-
-const me = '00000000-0000-0000-0000-000000000001', uid = n => `00000000-0000-0000-0000-0000000000${n}`;
-const ago = m => new Date(Date.now() - m * 6e4).toISOString();
-const people = [[me, 'David Exemple'], [uid(11), 'Amina'], [uid(12), 'Samuel'], [uid(13), 'Nadia']].map(([id, display_name], i) => ({ id, display_name, avatar_url: null, avatar_design: null, status_text: i === 1 ? 'Au jardin' : null, presence_status: i === 3 ? 'away' : 'available', username: `ex${i}`, app_role: 'student' }));
-const conv = [[uid(21), 'direct', null], [uid(22), 'direct', null], [uid(23), 'direct', null], [uid(24), 'group', '6e A']].map(([id, kind, title]) => ({ id, kind, title, created_at: ago(9000) }));
-const msg = (c, n, from, body, m, extra = {}) => ({ id: uid(n), client_message_id: uid(n), conversation_id: c, sender_id: from, body, created_at: ago(m), edited_at: null, deleted_at: null, reply_to: null, media: null, ...extra });
-const messages = [
-  msg(uid(21), 31, uid(11), 'Bonjour ! Le cours commence à 10 h.', 50), msg(uid(21), 32, me, 'J’arrive 👍', 45), msg(uid(21), 33, uid(11), 'N’oublie pas l’exercice 3.', 40, { reply_to: uid(32) }), msg(uid(21), 34, uid(11), 'D’accord 😂', 5),
-  msg(uid(22), 35, uid(12), 'On révise ce soir ?', 90), msg(uid(23), 36, me, 'À demain', 1500), msg(uid(24), 37, uid(12), 'Qui a fait l’exercice 3 ?', 1600),
-];
-const feed = [[41, uid(11), 'Amina', 'text', 'Sortie au jardin botanique 🌿', 30], [42, uid(12), 'Samuel', 'music', 'Ma chanson du matin', 80], [43, me, 'David Exemple', 'text', 'Bonne chance pour l’interro !', 20]]
-  .map(([n, user_id, name, kind, body, m]) => ({ id: uid(n), user_id, mine: user_id === me, name, kind, body, path: kind === 'text' ? null : 'x/y.mp3', created_at: ago(m), expires_at: ago(m - 1440), seen: user_id === me, views: 2, avatar_url: null, avatar_design: null, duration_ms: 3000, reaction: null }));
-feed.push({ ...feed[0], id: uid(44), body: 'Mon dessin', seen: true, created_at: ago(300) }, { ...feed[0], id: uid(45), body: 'Bonne journée', created_at: ago(20) });
-const school = uid(51);
-const tables = {
-  profiles: people, messages, schools: [{ id: school, name: 'Institut Exemple', country_code: 'CD', city: 'Goma', levels: ['primary', 'secondary'] }], countries: [{ code: 'CD', name: 'RD Congo', dial_code: '+243' }, { code: 'RW', name: 'Rwanda' }, { code: 'FR', name: 'France' }, { code: 'KE', name: 'Kenya' }],
-  school_memberships: [{ school_id: school, user_id: me, role: 'student' }],
-  school_classes: [{ id: uid(52), school_id: school, name: '6e A' }],
-  school_items: [{ id: uid(53), school_id: school, class_id: uid(52), kind: 'assignment', title: 'Fractions', published: true, created_at: ago(100), due_at: ago(-2000), subject_id: uid(61), max_points: 20 }, { id: uid(55), school_id: school, class_id: uid(52), subject_id: uid(62), kind: 'assignment', title: 'Rédaction', published: true, created_at: ago(9000), due_at: ago(3000), max_points: 20 }, { id: uid(56), school_id: school, class_id: uid(52), subject_id: uid(61), kind: 'assignment', title: 'Page 12', published: true, created_at: ago(9000), due_at: ago(5000), max_points: 20 }, { id: uid(54), school_id: school, class_id: uid(52), kind: 'timetable', title: 'Les fractions', subject_id: uid(61), published: true, starts_at: ago(-300), created_at: ago(100) }],
-};
-tables.school_subjects = [{ id: uid(61), school_id: school, name: 'Maths' }, { id: uid(62), school_id: school, name: 'Français' }];
-tables.school_submissions = [{ id: uid(63), school_id: school, item_id: uid(56), student_id: me, answer: 'x', score: 14, graded_at: ago(100) }];
-tables.school_attendance = Array.from({ length: 16 }, (_, i) => ({ school_id: school, class_id: uid(52), student_id: me, day: ago(1440 * i).slice(0, 10), status: i === 4 ? 'absent' : i === 7 ? 'late' : 'present' }));
-messages.push(
-  msg(uid(24), 38, me, '📊 On révise quel jour ?', 1590, { media: { kind: 'poll', options: ['Samedi', 'Dimanche'] } }),
-  msg(uid(23), 39, uid(13), 'Tu viens quand ?', 1520), msg(uid(23), 40, me, 'Le cours est à 9 h', 1510, { edited_at: ago(1505) }),
-  msg(uid(23), 45, uid(13), '🎤 Message vocal', 1504, { media: { kind: 'voice', path: 'x/y/z.m4a', size: 9e6, duration_ms: 8000, wave: Array.from({ length: 40 }, (_, i) => 20 + (i * 37) % 70) } }));
-tables.poll_votes = [[me, 0], [uid(11), 0], [uid(13), 0], [uid(12), 1]].map(([user_id, choice]) => ({ message_id: uid(38), user_id, conversation_id: uid(24), choice }));
-tables.conversation_deliveries = [{ conversation_id: uid(23), user_id: uid(13), last_delivered_at: ago(1) }];
-tables.conversation_reads = [{ conversation_id: uid(21), user_id: me, last_read_at: ago(42) }];
-const rpc = {
-  colombe_suggestions: [{ id: uid(18), display_name: 'Junior Exemple', reason: 'Même classe', relation: 'school' }, { id: uid(19), display_name: 'Merveille Exemple', reason: 'Dans le groupe 6e A', relation: 'stranger' }, { id: uid(20), display_name: 'Dieu Exemple', reason: '2 amis en commun', relation: 'stranger' }],
-  colombe_my_phone: '+243810000000', colombe_phone_contacts: [{ name: 'Tante Rose', phone: '+243810000001', people: [{ id: uid(17), display_name: 'Rose Exemple', username: 'rose77889', relation: 'stranger' }] }, { name: 'Oncle Jean', phone: '+243810000002', people: [] }],
-  colombe_my_listing: { decided: true, visible: true, by_name: true, pupil: false, city: 'Bunia', country: 'CD' },
-  colombe_people_near: [{ id: uid(14), display_name: 'Grâce Exemple', username: 'grace11223', city: 'Bunia', relation: 'near' }, { id: uid(15), display_name: 'Patrick Exemple', username: 'patrick33445', city: 'Bunia', relation: 'near' }, { id: uid(16), display_name: 'Esther Exemple', username: 'esther55667', city: 'Goma', relation: 'near' }],
-  colombe_find_people: [{ id: uid(11), display_name: 'Amina', username: 'amina48213', relation: 'contact' }, { id: uid(12), display_name: 'Samuel', username: 'samuel70552', relation: 'school' }, { id: uid(21), display_name: 'Rose Exemple', username: 'rose77889', relation: 'stranger' }],
-  colombe_dashboard: { online: 3, today: 8, accounts: 12, countries: [{ name: 'RD Congo', online: 2, accounts: 9 }, { name: 'Rwanda', online: 1, accounts: 3 }], teachers: [{ rank: 1, name: 'Prof. Exemple', school: 'Institut Exemple', published: 6, graded: 9, points: 21 }] },
-  colombe_platform_console: { counts: { schools: 1, pending_reports: 0 }, schools: [{ name: 'Institut Exemple', country_code: 'CD', status: 'trial' }], reports: [], audit: [] },
-  colombe_message_history: [{ body: 'Le cours est à 8 h', at: ago(1510) }], colombe_transcript: null, colombe_mark_delivered: null, colombe_notice_prefs: { off: [], muted: [] },
-  colombe_my_account: { state: 'active', delete_after: null, show_presence: true, read_receipts: true, accept_requests: true },
-  colombe_status_feed: feed, colombe_status_to_clean: [], colombe_status_cleaned: 0, colombe_contact_requests: [], colombe_media_to_clean: [], colombe_see_status: null,
-};
-const user = { id: me, aud: 'authenticated', role: 'authenticated', email: 'david@example.com', app_metadata: { provider: 'email' }, user_metadata: { display_name: 'David Exemple' }, created_at: ago(9e4), factors: [] };
-const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Math.floor(Date.now() / 1000) + 36000;
-const session = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: me, exp, aal: 'aal1', role: 'authenticated', amr: [] })}.exemple`, token_type: 'bearer', expires_in: 36000, expires_at: exp, refresh_token: 'exemple', user };
-
-const answer = route => {
-  const q = route.request(), url = new URL(q.url()), name = url.pathname.split('/').pop();
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-  if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
-  let data;
-  if (url.pathname.startsWith('/auth/')) data = name === 'user' ? user : session;
-  else if (url.pathname.includes('/rpc/')) data = name === 'colombe_send_message' ? q.postDataJSON().p_client_message_id : name in rpc ? rpc[name] : [];
-  else if (name === 'conversation_members') data = url.searchParams.get('select')?.includes('conversations') ? conv.map(c => ({ conversation_id: c.id, conversations: c })) : [[21, 11], [22, 12], [23, 13], [24, 12]].map(([c, u]) => ({ conversation_id: uid(c), user_id: uid(u) }));
-  else {
-    data = [...(tables[name] ?? [])];
-    for (const [k, v] of url.searchParams) if (v.startsWith('eq.')) data = data.filter(x => !(k in x) || String(x[k]) === v.slice(3));
-    if (url.searchParams.get('order')?.includes('desc')) data.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
-    if (url.searchParams.get('limit')) data = data.slice(0, +url.searchParams.get('limit'));
-  }
-  if (url.pathname.endsWith('/colombe-ai') && q.postDataJSON()?.sdp) return new Promise(r => setTimeout(r, 60000));
-  if (url.pathname.endsWith('/colombe-ai')) data = { answer: 'Regarde les deux chiffres du bas : 2 et 4. Comment écrire 1/2 avec 4 en bas ?' };
-  if (url.pathname.endsWith('/colombe-transcrire')) data = { text: 'Bonjour ! N’oublie pas ton cahier de maths demain matin.' };
-  if (q.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'access-control-expose-headers': 'content-range', 'content-range': `0-1/2` } });
-  if (q.headers().accept?.includes('object+json') && Array.isArray(data)) data = data[0] ?? null;
-  return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) });
-};
-
-const browser = await chromium.launch();
-const open = async (w, h, signedIn) => {
-  const page = await browser.newPage({ viewport: { width: w, height: h }, locale: 'fr-FR' });
-  page.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
-  page.on('console', m => m.type() === 'error' && !/WebSocket|ERR_/.test(m.text()) && console.log('CONSOLE', m.text().slice(0, 400)));
-  await page.route(/supabase\.co/, answer);
-  await page.routeWebSocket(/supabase\.co/, () => {});
-  if (signedIn) await page.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
-  await page.goto(`http://localhost:8099${base}`); await page.waitForTimeout(9000);
-  return page;
-};
 const shot = async (page, name, wait = 1800) => {
   await page.waitForTimeout(wait);
   const data = (await page.screenshot({ type: 'jpeg', quality: 55 })).toString('base64');
@@ -96,7 +8,7 @@ const shot = async (page, name, wait = 1800) => {
 };
 const tel = await open(430, 900, false); await shot(tel, 'tel_connexion'); await tel.close();
 const p = await open(430, 900, true); const dock = x => p.mouse.click(x, 850);
-await shot(p, 'tel_messages'); await p.mouse.click(215, 840); await shot(p, 'tel_constellation'); await p.mouse.click(28, 28); await p.waitForTimeout(900); await dock(130); await shot(p, 'tel_statuts'); await p.mouse.click(215, 420); await shot(p, 'tel_voir_statut'); await p.close();
+await shot(p, 'tel_messages'); await p.mouse.click(215, 840); await shot(p, 'tel_constellation'); await p.mouse.click(28, 28); await p.waitForTimeout(900); await dock(48); await p.mouse.click(49, 95); await shot(p, 'tel_statuts'); await p.mouse.click(215, 420); await shot(p, 'tel_voir_statut'); await p.close();
 const p2 = await open(430, 900, true); const dock2 = x => p2.mouse.click(x, 850);
 await dock2(300); await shot(p2, 'tel_ecole'); await p2.mouse.click(110, 217); await shot(p2, 'tel_devoirs'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(320, 217); await shot(p2, 'tel_cours'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(110, 352); await shot(p2, 'tel_presences'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900);
 await dock2(380); await shot(p2, 'tel_profil'); await p2.mouse.move(215, 600); await p2.mouse.wheel(0, 300); await p2.waitForTimeout(900); await p2.mouse.click(215, 558); await shot(p2, 'tel_appareils'); await p2.mouse.click(215, 109); await shot(p2, 'tel_ajouter_appareil'); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.click(28, 28); await p2.waitForTimeout(900); await p2.mouse.move(215, 500); await p2.mouse.wheel(0, 520); await shot(p2, 'tel_profil_bas'); await p2.mouse.move(215, 500); await p2.mouse.wheel(0, -900); await p2.waitForTimeout(900); await p2.mouse.click(320, 632); await shot(p2, 'tel_outils'); const ret = async () => { await p2.mouse.click(28, 28); await p2.waitForTimeout(900); }; await p2.mouse.click(317, 530); await shot(p2, 'tel_paiement'); await p2.mouse.click(215, 410); await shot(p2, 'tel_mpesa'); await p2.mouse.click(215, 40); await p2.waitForTimeout(900); await ret(); await p2.mouse.click(110, 395); await shot(p2, 'tel_appels'); await ret(); await p2.mouse.click(317, 395); await shot(p2, 'tel_groupes'); await p2.mouse.click(215, 207); await shot(p2, 'tel_nouveau_groupe'); await ret(); await ret(); await ret(); await dock2(300); await p2.waitForTimeout(900); await p2.mouse.click(215, 602); await shot(p2, "tel_niveaux"); await p2.mouse.click(215, 190); await shot(p2, 'tel_primaire'); await ret(); await p2.mouse.click(215, 440); await shot(p2, 'tel_outils_cours'); await p2.mouse.click(215, 320); await p2.waitForTimeout(900); await p2.mouse.move(80, 300); await p2.mouse.down(); await p2.mouse.move(200, 420, { steps: 9 }); await p2.mouse.move(340, 260, { steps: 9 }); await p2.mouse.up(); await shot(p2, 'tel_tableau'); await ret(); await ret(); await ret(); await dock2(215); await shot(p2, 'tel_ia'); await p2.close();
@@ -114,6 +26,14 @@ const pq = await open(430, 900, true); await pq.mouse.click(386, 768); await sho
 rpc.colombe_my_listing = { decided: false, visible: false, pupil: false }; const pv0 = await open(430, 900, true); await shot(pv0, 'tel_ville'); await pv0.close(); rpc.colombe_my_listing = { decided: true, visible: true, by_name: true, pupil: false, city: 'Bunia', country: 'CD' };
 const pr = await open(430, 900, true); await pr.mouse.click(215, 188); await pr.waitForTimeout(600); await pr.keyboard.type('Rose'); await shot(pr, 'tel_recherche'); await pr.close();
 const pa = await open(430, 900, true); await pa.mouse.move(215, 449); await pa.mouse.down(); await pa.waitForTimeout(800); await pa.mouse.up(); await pa.waitForTimeout(900); await pa.mouse.click(215, 868); await shot(pa, 'tel_archive'); await pa.close();
+// Appels, thèmes et leçon
+const pt = await open(430, 900, true); await pt.mouse.click(130, 850); await shot(pt, 'tel_appels_onglet'); await pt.mouse.click(64, 110); await shot(pt, 'tel_reunion'); await pt.mouse.click(215, 40); await pt.waitForTimeout(900);
+await pt.mouse.click(48, 850); await pt.waitForTimeout(900); await pt.mouse.click(408, 28); await pt.waitForTimeout(900); await pt.mouse.click(330, 328); await pt.waitForTimeout(900); await pt.mouse.click(320, 170); await shot(pt, 'tel_themes'); await pt.mouse.click(215, 860); await pt.waitForTimeout(3000); await shot(pt, 'tel_theme_profil');
+const theme = async (id, then) => { await pt.evaluate(t => localStorage.setItem('flutter.colombe_theme', JSON.stringify(t)), id); await pt.reload(); await pt.waitForTimeout(8000); await shot(pt, 'tel_theme_' + id); if (then) { await pt.mouse.click(215, 372); await shot(pt, 'tel_theme_' + id + '_chat'); } };
+await theme('galaxie', true); await theme('aurore'); await theme('neon', true); await theme('ocean'); await theme('braise'); await theme('or', true); await theme('emeraude'); await theme('noir');
+const lecon = { title: 'Le cycle de l’eau', intro: 'L’eau du fleuve Congo voyage sans arrêt.', screens: [{ title: 'L’eau fait un tour', text: 'Le soleil chauffe l’eau. Elle monte dans le ciel, forme des nuages, puis retombe en pluie.', kind: 'cycle', items: [['Évaporation', 'Le soleil chauffe l’eau, elle devient vapeur.'], ['Nuages', 'La vapeur se refroidit et forme des gouttes.'], ['Pluie', 'Les gouttes tombent sur la terre.'], ['Fleuve', 'L’eau coule vers le fleuve et l’océan.']].map(([label, detail]) => ({ label, detail, value: 0 })) }, { title: 'La formule de l’eau', text: 'Une molécule d’eau est très petite.', kind: 'formule', items: [{ label: 'H₂O', detail: 'La molécule d’eau', value: 0 }, { label: 'H', detail: 'Deux atomes d’hydrogène', value: 0 }, { label: 'O', detail: 'Un atome d’oxygène', value: 0 }] }], question: { ask: 'Qui chauffe l’eau ?', choices: ['La lune', 'Le soleil', 'Le vent'], right: 1, why: 'Le soleil donne la chaleur.' } };
+await pt.evaluate(([k, v]) => { localStorage.setItem('flutter.colombe_theme', '"nuit"'); localStorage.setItem(k, JSON.stringify([v])); }, ['flutter.colombe_lessons_' + me, JSON.stringify({ subject: 'Géographie', lesson: lecon })]);
+await pt.reload(); await pt.waitForTimeout(8000); await pt.mouse.click(386, 709); await shot(pt, 'tel_ia_accueil'); await pt.mouse.click(215, 520); await shot(pt, 'tel_lecons'); await pt.mouse.move(215, 600); await pt.mouse.wheel(0, 900); await pt.waitForTimeout(900); await shot(pt, 'tel_lecons_bas'); await pt.mouse.click(215, 830); await pt.waitForTimeout(1500); await shot(pt, 'tel_lecon'); await pt.close();
 const pn = await open(430, 900, true); await pn.mouse.click(386, 768); await pn.waitForTimeout(900); await pn.mouse.click(215, 748); await shot(pn, 'tel_nouveau_contact'); await pn.mouse.click(215, 60); await pn.waitForTimeout(900); await pn.mouse.click(408, 28); await pn.waitForTimeout(900); await pn.mouse.click(330, 136); await shot(pn, 'tel_contacts'); await pn.close();
 const ps = await open(430, 900, true); await ps.mouse.move(215, 600); await ps.mouse.wheel(0, 420); await shot(ps, 'tel_suggestions'); await ps.close();
 const p7 = await open(430, 900, true); await p7.mouse.click(215, 448); await shot(p7, 'tel_coche'); await p7.close();

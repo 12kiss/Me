@@ -7,6 +7,7 @@ import 'call_pages.dart';
 import 'content_pages.dart';
 import 'help_page.dart';
 import 'home_page.dart';
+import 'lesson_page.dart';
 import 'payment_page.dart';
 import 'school_workspace_page.dart';
 
@@ -51,6 +52,12 @@ class ToolsPage extends StatelessWidget {
                   Nuit.vert,
                   'Agenda',
                   const SchoolAgendaPage(),
+                ),
+                (
+                  Icons.auto_awesome_rounded,
+                  Nuit.violet,
+                  'Comprendre une matière',
+                  const LessonPage(),
                 ),
                 (
                   Icons.call_rounded,

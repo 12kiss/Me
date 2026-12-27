@@ -10,6 +10,7 @@ import '../config/supabase_config.dart';
 import '../services/notice_service.dart';
 import '../services/product_content_service.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/nuit.dart';
 
 class LearningResourcesPage extends StatefulWidget {
   const LearningResourcesPage({super.key});
@@ -164,7 +165,7 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
                         backgroundColor: Color(0xFF26307A),
                         child: Icon(
                           Icons.picture_as_pdf_outlined,
-                          color: Color(0xFF5CE1F2),
+                          color: Nuit.aqua,
                         ),
                       ),
                       title: Text(resource.title),
@@ -383,7 +384,7 @@ class _SchoolAgendaPageState extends State<SchoolAgendaPage> {
                       backgroundColor: Color(0xFF26307A),
                       child: Icon(
                         Icons.event_outlined,
-                        color: Color(0xFF5CE1F2),
+                        color: Nuit.aqua,
                       ),
                     ),
                     title: Text(event.title),

@@ -170,7 +170,7 @@ class SchoolOverview extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: rate,
                       minHeight: 10,
-                      color: const Color(0xFF5CE1F2),
+                      color: Nuit.aqua,
                     ),
                   ),
                   const SizedBox(height: 6),

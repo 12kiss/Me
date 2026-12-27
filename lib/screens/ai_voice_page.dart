@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/colombe_ai_service.dart';
 import '../services/voice_player.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/guide_card.dart';
 import '../widgets/nuit.dart';
 import '../widgets/voice_orb.dart';
 
@@ -27,7 +28,18 @@ Future<AiVoice?> pickAiVoice(BuildContext context) async {
           children: [
             const GlowTitle('Voix de l’assistant', size: 20),
             const SizedBox(height: 10),
-            for (final (i, voice) in AiVoiceService.voices.indexed)
+            for (final (i, voice) in AiVoiceService.voices.indexed) ...[
+              if (i == 0 || AiVoiceService.voices[i - 1].group != voice.group)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 8, 0, 6),
+                    child: Text(
+                      voice.group,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
               GlowRow(
                 icon: Icons.graphic_eq_rounded,
                 color: Nuit.at(i * 2),
@@ -41,8 +53,9 @@ Future<AiVoice?> pickAiVoice(BuildContext context) async {
                 ),
                 onTap: () => Navigator.pop(context, voice),
               ),
+            ],
             const Text(
-              'Ce sont des voix d’intelligence artificielle.',
+              'Ce sont des voix d’intelligence artificielle, en français de France. Aucune n’est celle d’une vraie personne ou d’un vrai enfant.',
               style: TextStyle(fontSize: 12, color: Nuit.soft),
             ),
           ],
@@ -62,6 +75,25 @@ bool saysGoodbye(Map<String, dynamic> event) {
       output.any(
         (item) => item is Map && item['name'] == 'terminer_conversation',
       );
+}
+
+/// Les guides que COLOMBE veut montrer pendant qu'elle parle.
+List<({String call, String guide})> guidesAsked(Map<String, dynamic> event) {
+  final response = event['response'];
+  final output = response is Map ? response['output'] : null;
+  return [
+    if (output is List)
+      for (final item in output)
+        if (item is Map && item['name'] == 'montrer_guide')
+          (
+            call: item['call_id'].toString(),
+            guide:
+                RegExp(r'"guide"\s*:\s*"([a-z]+)"')
+                    .firstMatch('${item['arguments']}')
+                    ?.group(1) ??
+                '',
+          ),
+  ];
 }
 
 /// Parler avec COLOMBE à voix haute, en direct. On peut la couper à tout moment,
@@ -86,6 +118,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
   AiVoice _voice = AiVoiceService.voices.first;
   Duration _left = const Duration(minutes: 5);
   String _words = '';
+  String? _guide;
   String? _problem;
   bool _muted = false;
   bool _started = false;
@@ -138,6 +171,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
       _started = true;
       _problem = null;
       _words = '';
+      _guide = null;
       _muted = false;
       _goodbye = false;
       _mood = VoiceMood.connecting;
@@ -271,6 +305,29 @@ class _AiVoicePageState extends State<AiVoicePage> {
     });
   }
 
+  /// Affiche le guide. Si COLOMBE n'a rien dit, elle commente ce qu'on voit.
+  void _show(Map<String, dynamic> event) {
+    final asked = guidesAsked(event);
+    if (asked.isEmpty) return;
+    setState(() => _guide = asked.last.guide);
+    void send(Map<String, dynamic> message) =>
+        _events?.send(RTCDataChannelMessage(jsonEncode(message)));
+    for (final item in asked) {
+      send({
+        'type': 'conversation.item.create',
+        'item': {
+          'type': 'function_call_output',
+          'call_id': item.call,
+          'output': 'Le guide est affiché sous les yeux de la personne.',
+        },
+      });
+    }
+    final output = (event['response'] as Map)['output'] as List;
+    if (!output.any((item) => item is Map && item['type'] == 'message')) {
+      send({'type': 'response.create'});
+    }
+  }
+
   void _setMood(VoiceMood mood) {
     if (mounted && _mood != mood) setState(() => _mood = mood);
   }
@@ -300,6 +357,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
         _setMood(_muted ? VoiceMood.paused : VoiceMood.listening);
         if (_goodbye) _leave(const Duration(milliseconds: 500));
       case 'response.done':
+        _show(event);
         if (saysGoodbye(event)) {
           _goodbye = true;
           _leave(Duration(seconds: _mood == VoiceMood.speaking ? 7 : 2));
@@ -403,6 +461,8 @@ class _AiVoicePageState extends State<AiVoicePage> {
                           ),
                         ),
                       ),
+                      if (_guide case final guide?)
+                        GuideCard(guide, key: ValueKey(guide), height: 260),
                       const SizedBox(height: 10),
                       Text(
                         status,

@@ -11,7 +11,9 @@ import 'services/language_service.dart';
 import 'services/notice_service.dart';
 import 'services/theme_service.dart';
 import 'widgets/account_gate.dart';
+import 'widgets/colombe_brand.dart';
 import 'widgets/lock_gate.dart';
+import 'widgets/nuit.dart';
 import 'widgets/water_ripple.dart';
 
 Future<void> main() async {
@@ -21,6 +23,7 @@ Future<void> main() async {
     publishableKey: supabasePublishableKey,
   );
   await LanguageService.load();
+  await NuitTheme.load();
   runApp(const ColombeApp());
 }
 
@@ -35,10 +38,12 @@ class _ColombeAppState extends State<ColombeApp> {
   StreamSubscription<AuthState>? _authSubscription;
   bool _recovering = false;
   int _initialSection = 0;
+  Timer? _dressing;
 
   @override
   void initState() {
     super.initState();
+    NuitTheme.choice.addListener(_dress);
     _authSubscription = supabase.auth.onAuthStateChange.listen(
       (event) {
         if (event.event == AuthChangeEvent.signedOut) {
@@ -63,14 +68,28 @@ class _ColombeAppState extends State<ColombeApp> {
     );
   }
 
+  /// Un nouveau thème : tout l'écran est repeint, puis on revient au profil.
+  void _dress() {
+    _dressing?.cancel();
+    setState(() {
+      _initialSection = 3;
+      _dressing = Timer(const Duration(milliseconds: 700), () {
+        if (mounted) setState(() => _dressing = null);
+      });
+    });
+  }
+
   @override
   void dispose() {
+    NuitTheme.choice.removeListener(_dress);
+    _dressing?.cancel();
     _authSubscription?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_dressing != null) return const _Dressing();
     return ValueListenableBuilder<String>(
       valueListenable: LanguageService.code,
       builder: (context, code, _) => MaterialApp(
@@ -79,7 +98,7 @@ class _ColombeAppState extends State<ColombeApp> {
         supportedLocales: LanguageService.supportedLocales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
-        theme: colombeTheme,
+        theme: colombeTheme(),
         builder: (context, child) => LanguageScope(
           code: code,
           child: WaterRipple(
@@ -113,6 +132,31 @@ class _ColombeAppState extends State<ColombeApp> {
       ),
     );
   }
+}
+
+/// La colombe, le temps de changer de thème.
+class _Dressing extends StatelessWidget {
+  const _Dressing();
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: NuitBackground(
+      child: Center(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: .7, end: 1),
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeOutBack,
+          builder: (_, scale, child) =>
+              Transform.scale(scale: scale, child: child),
+          child: ShaderMask(
+            shaderCallback: Nuit.anneau.createShader,
+            child: const ColombeDove(size: 96),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _RecoveryPage extends StatefulWidget {

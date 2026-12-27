@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/account_service.dart';
+import '../services/call_history.dart';
 import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
 import '../services/contact_service.dart';
@@ -25,7 +26,6 @@ import '../services/status_service.dart';
 import '../utils/ui_helpers.dart';
 import 'account_page.dart';
 import 'ai_assistant_page.dart';
-import 'call_pages.dart';
 import 'chat_page.dart';
 import 'contact_pages.dart';
 import 'group_pages.dart';
@@ -36,6 +36,7 @@ import 'phone_contacts.dart';
 import 'private_chat.dart';
 import 'profile_page.dart';
 import 'status_page.dart';
+import 'themes_page.dart';
 
 class _ChatSummary {
   final String id;
@@ -147,6 +148,18 @@ class _HomePageState extends State<HomePage> {
 
   void _prefsChanged() {
     if (mounted) setState(() {});
+    _countUnread();
+  }
+
+  /// Le nombre de la barre du bas : tous les messages non lus.
+  void _countUnread() {
+    var total = 0;
+    for (final chat in [..._directChats, ..._groupChats]) {
+      if (_isUnread(chat) && !_prefs.isHidden(chat.id, chat.lastAt)) {
+        total += chat.unread > 0 ? chat.unread : 1;
+      }
+    }
+    CallHistory.unreadMessages.value = total;
   }
 
   bool _isUnread(_ChatSummary chat) =>
@@ -481,6 +494,7 @@ class _HomePageState extends State<HomePage> {
           _directChats = directs;
           _loading = false;
         });
+        _countUnread();
         unawaited(ChatService.markDelivered());
         unawaited(_loadTicks());
       }
@@ -1338,7 +1352,7 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        color: const Color(0xFF141B2B),
+        color: Nuit.card,
         border: Border.all(color: Nuit.line),
       ),
       child: Column(
@@ -1604,12 +1618,6 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
         actions: [
-          if (!groups)
-            IconButton(
-              tooltip: 'Appels et réunions',
-              icon: const Icon(Icons.call_outlined),
-              onPressed: () => _push(const CallLauncherPage()),
-            ),
           const NoticeBell(),
           if (!groups)
             PopupMenuButton<VoidCallback>(
@@ -1639,6 +1647,7 @@ class _HomePageState extends State<HomePage> {
                     () =>
                         _push(AccountPage(displayName: _profiles[_myId] ?? '')),
                   ),
+                  ('Thèmes', () => _push(const ThemesPage())),
                 ])
                   PopupMenuItem(value: action, child: Text(label)),
               ],

@@ -6,13 +6,16 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/colombe_ai_service.dart';
+import '../services/guides.dart';
 import '../services/media_service.dart';
 import '../services/wake_word.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/chat_motion.dart';
+import '../widgets/guide_card.dart';
 import '../widgets/media_content.dart';
 import '../widgets/nuit.dart';
 import 'ai_voice_page.dart';
+import 'lesson_page.dart';
 
 class AiAssistantPage extends StatefulWidget {
   const AiAssistantPage({super.key, this.question});
@@ -426,7 +429,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
           width: double.infinity,
           padding: const EdgeInsets.all(12),
           child: const Text(
-            'Assistant pédagogique. Évitez d’envoyer des informations personnelles ou confidentielles.',
+            'Je t’aide pour l’école, la vie de tous les jours et COLOMBE. Évitez d’envoyer des informations personnelles ou confidentielles.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: Nuit.soft),
           ),
@@ -478,16 +481,30 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                           'Je ne fais pas les devoirs à ta place : je t’aide à trouver.',
                           textAlign: TextAlign.center,
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 14),
+                        GlowRow(
+                          icon: Icons.auto_awesome_rounded,
+                          color: Nuit.violet,
+                          title: 'Comprendre une matière',
+                          subtitle: 'Une leçon en écrans, avec des dessins',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => const LessonPage(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           alignment: WrapAlignment.center,
                           children: [
                             for (final idea in const [
+                              'Montre-moi comment ajouter un contact',
+                              'Que peut faire COLOMBE ?',
                               'Explique-moi les fractions',
                               'Interroge-moi en géographie',
-                              'Aide-moi à organiser mes révisions',
                             ])
                               ActionChip(
                                 label: Text(idea),
@@ -554,11 +571,21 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                               ),
                             if (message.text.isEmpty && !message.failed)
                               const TypingDots()
-                            else if (message.text.isNotEmpty)
+                            else if (message.isUser)
                               SelectableText(
                                 message.text,
                                 style: const TextStyle(color: Colors.white),
-                              ),
+                              )
+                            else ...[
+                              if (Guide.read(message.text) case final answer
+                                  when answer.text.isNotEmpty)
+                                SelectableText(
+                                  answer.text,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                              for (final id in Guide.read(message.text).guides)
+                                GuideCard(id, key: ValueKey(id)),
+                            ],
                           ],
                         ),
                       ),

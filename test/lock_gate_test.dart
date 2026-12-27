@@ -16,7 +16,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: navigator,
-        theme: colombeTheme,
+        theme: colombeTheme(),
         builder: (_, child) => LockGate(user: 'u', child: child!),
         home: const Scaffold(body: Text('Accueil')),
       ),

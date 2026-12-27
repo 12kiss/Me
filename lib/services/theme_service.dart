@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/nuit.dart';
 
-/// Un seul style : celui de la simulation COLOMBE.
-final ThemeData colombeTheme = () {
+/// Le style de l'application, avec les couleurs du thème choisi.
+ThemeData colombeTheme() {
   final scheme =
       ColorScheme.fromSeed(
         seedColor: Nuit.violet,
@@ -51,7 +51,7 @@ final ThemeData colombeTheme = () {
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: const Color(0xFF141B2B),
+      color: Nuit.card,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
@@ -147,7 +147,7 @@ final ThemeData colombeTheme = () {
       shape: round(18),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: const Color(0xFF27314B),
+      backgroundColor: Nuit.raised,
       contentTextStyle: const TextStyle(
         fontFamily: 'Figtree',
         fontSize: 15,
@@ -158,4 +158,4 @@ final ThemeData colombeTheme = () {
       shape: round(16),
     ),
   );
-}();
+}

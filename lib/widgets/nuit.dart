@@ -5,18 +5,22 @@ import '../services/language_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'colombe_brand.dart';
+import 'nuit_themes.dart';
+
+export 'nuit_themes.dart';
 
 /// Couleurs de la simulation COLOMBE.
 abstract final class Nuit {
-  static const ink = Color(0xFF090D18);
-  static const panel = Color(0xFF121827);
+  static const ink = NuitTone(_ink, 0xFF090D18);
+  static const panel = NuitTone(_panel, 0xFF121827);
+  static const card = NuitTone(_card, 0xFF141B2B);
 
   /// Une surface posée sur le fond : champ, bulle reçue, carte.
-  static const raised = Color(0xFF1B2336);
+  static const raised = NuitTone(_raised, 0xFF1B2336);
   static const line = Color(0x14FFFFFF);
   static const text = Color(0xFFF3F6FC);
-  static const soft = Color(0xFF9AA6C0);
-  static const aqua = Color(0xFF5CE1F2);
+  static const soft = NuitTone(_soft, 0xFF9AA6C0);
+  static const aqua = NuitTone(_accent, 0xFF5CE1F2);
   static const cyan = Color(0xFF0FA3B8);
   static const rose = Color(0xFFE0528C);
   static const vert = Color(0xFF1FAE72);
@@ -24,6 +28,21 @@ abstract final class Nuit {
   static const violet = Color(0xFF8B5CF6);
   static const bleu = Color(0xFF3478F6);
   static const rouge = Color(0xFFE5484D);
+
+  // Ces couleurs suivent le thème choisi (voir nuit_themes.dart).
+  static Color _ink(NuitPalette p) => p.ink;
+  static Color _panel(NuitPalette p) => p.panel;
+  static Color _card(NuitPalette p) => p.card;
+  static Color _raised(NuitPalette p) => p.raised;
+  static Color _soft(NuitPalette p) => p.soft;
+  static Color _accent(NuitPalette p) => p.accent;
+  static Color _main(NuitPalette p) => p.main;
+  static Color _main2(NuitPalette p) => p.main2;
+  static Color _ring(NuitPalette p) => p.ring;
+  static Color _ring2(NuitPalette p) => p.ring2;
+
+  static const main = NuitTone(_main, 0xFF2B6BE6);
+  static const main2 = NuitTone(_main2, 0xFF6C4DE6);
 
   static const cycle = [cyan, rose, vert, orange, violet, bleu];
   static Color at(int index) => cycle[index % cycle.length];
@@ -45,17 +64,17 @@ abstract final class Nuit {
   static const bulle = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF2B6BE6), Color(0xFF6C4DE6)],
+    colors: [main, main2],
   );
   static const anneau = LinearGradient(
     begin: Alignment.topRight,
     end: Alignment.bottomLeft,
-    colors: [aqua, Color(0xFF5B8CFF), Color(0xFFA06BFF)],
+    colors: [aqua, NuitTone(_ring, 0xFF5B8CFF), NuitTone(_ring2, 0xFFA06BFF)],
   );
   static const carte = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF2257D0), Color(0xFF5A41D6), Color(0xFF8A3DC0)],
+    colors: [main, main2, NuitTone(_ring2, 0xFFA06BFF)],
   );
 }
 
@@ -68,37 +87,10 @@ class NuitBackground extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      const RepaintBoundary(child: CustomPaint(painter: _SkyPainter())),
+      const RepaintBoundary(child: CustomPaint(painter: NuitSky())),
       child,
     ],
   );
-}
-
-class _SkyPainter extends CustomPainter {
-  const _SkyPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final area = Offset.zero & size;
-    canvas.drawRect(area, Paint()..color = Nuit.ink);
-    void glow(double x, double y, double radius, Color color) {
-      canvas.drawRect(
-        area,
-        Paint()
-          ..shader = RadialGradient(
-            center: Alignment(x * 2 - 1, y * 2 - 1),
-            radius: radius,
-            colors: [color, color.withValues(alpha: 0)],
-          ).createShader(area),
-      );
-    }
-
-    glow(.9, -.05, .8, const Color(0x1F5B4BE0));
-    glow(.05, -.05, .7, const Color(0x140E8FB0));
-  }
-
-  @override
-  bool shouldRepaint(_SkyPainter oldDelegate) => false;
 }
 
 /// Chaque page glisse doucement avec son propre ciel.
@@ -158,7 +150,7 @@ class GlowCard extends StatelessWidget {
       child: Material(
         color: selected
             ? Color.alphaBlend(color.withValues(alpha: .28), Nuit.raised)
-            : const Color(0xFF141B2B),
+            : Nuit.card,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(corner),
@@ -565,11 +557,11 @@ class NuitDock extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     required this.onDove,
-    this.dot,
+    this.counts = const {},
   });
 
-  /// Un point sur la deuxième place : il y a de nouveaux statuts.
-  final ValueListenable<bool>? dot;
+  /// Les nombres sur les icônes : messages non lus, appels manqués.
+  final Map<int, ValueListenable<int>> counts;
   final List<NuitDestination> items;
   final int selected;
   final ValueChanged<int> onSelected;
@@ -613,7 +605,7 @@ class NuitDock extends StatelessWidget {
                 ),
               Expanded(
                 child: _DockItem(
-                  dot: i == 1 ? dot : null,
+                  count: counts[i],
                   item: items[i],
                   selected: selected == i,
                   onTap: () => onSelected(i),
@@ -627,17 +619,17 @@ class NuitDock extends StatelessWidget {
   );
 }
 
-final _noDot = ValueNotifier(false);
+final _none = ValueNotifier(0);
 
 class _DockItem extends StatelessWidget {
   const _DockItem({
-    this.dot,
+    this.count,
     required this.item,
     required this.selected,
     required this.onTap,
   });
   final NuitDestination item;
-  final ValueListenable<bool>? dot;
+  final ValueListenable<int>? count;
   final bool selected;
   final VoidCallback onTap;
 
@@ -661,24 +653,17 @@ class _DockItem extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 color: selected
-                    ? const Color(0x335C8DFF)
-                    : const Color(0x005C8DFF),
+                    ? Nuit.aqua.withValues(alpha: .2)
+                    : Nuit.aqua.withValues(alpha: 0),
               ),
-              child: ValueListenableBuilder<bool>(
-                valueListenable: dot ?? _noDot,
-                builder: (_, fresh, icon) => Stack(
+              child: ValueListenableBuilder<int>(
+                valueListenable: count ?? _none,
+                builder: (_, number, icon) => Stack(
                   alignment: Alignment.center,
                   children: [
                     icon!,
-                    if (fresh)
-                      const Positioned(
-                        top: 2,
-                        right: 13,
-                        child: CircleAvatar(
-                          radius: 5,
-                          backgroundColor: Nuit.aqua,
-                        ),
-                      ),
+                    if (number > 0)
+                      Positioned(top: 0, left: 30, child: CountBadge(number)),
                   ],
                 ),
                 child: Icon(
@@ -706,6 +691,34 @@ class _DockItem extends StatelessWidget {
   );
 }
 
+/// Un nombre dans une pastille : messages non lus, appels manqués.
+class CountBadge extends StatelessWidget {
+  const CountBadge(this.count, {super.key, this.color = Nuit.rouge});
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 18,
+    constraints: const BoxConstraints(minWidth: 18),
+    padding: const EdgeInsets.symmetric(horizontal: 5),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(9),
+    ),
+    child: Text(
+      count > 99 ? '99+' : '$count',
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 11,
+        height: 1.1,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+}
+
 /// Colonne d'icônes de l'ordinateur.
 class NuitRail extends StatelessWidget {
   const NuitRail({
@@ -713,10 +726,12 @@ class NuitRail extends StatelessWidget {
     required this.items,
     required this.selected,
     required this.onSelected,
+    this.counts = const {},
   });
   final List<NuitDestination> items;
   final int selected;
   final ValueChanged<int> onSelected;
+  final Map<int, ValueListenable<int>> counts;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -746,6 +761,7 @@ class NuitRail extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: _DockItem(
+                count: counts[i],
                 item: items[i],
                 selected: selected == i,
                 onTap: () => onSelected(i),
@@ -795,10 +811,14 @@ class _WallpaperPainter extends CustomPainter {
     canvas.drawRect(
       Offset.zero & size,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: [Color(0x2E4F46E5), Color(0x000B1020), Color(0x1F0E8FB0)],
+          colors: [
+            NuitTheme.now.glow.withValues(alpha: .18),
+            NuitTheme.now.glow.withValues(alpha: 0),
+            NuitTheme.now.glow2.withValues(alpha: .13),
+          ],
         ).createShader(Offset.zero & size),
     );
     final drawings = [
@@ -811,7 +831,11 @@ class _WallpaperPainter extends CustomPainter {
               fontFamily: icon.fontFamily,
               package: icon.fontPackage,
               fontSize: 23,
-              color: const Color(0x12C9D6FF),
+              color: Color.lerp(
+                NuitTheme.now.accent,
+                Colors.white,
+                .6,
+              )!.withValues(alpha: .07),
             ),
           ),
         )..layout(),

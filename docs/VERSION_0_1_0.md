@@ -225,3 +225,11 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 ## Mise à jour 43 : recherche par nom
 
 - Chercher une personne par son nom ou prénom, depuis la barre de recherche. Réservé aux 18 ans et plus qui l'acceptent, dans les deux sens.
+
+## Mise à jour 44 : COLOMBE IA explique l'application
+
+- Guides en images et en vidéo, refaits à chaque publication, montrés par l'assistant et dans l'Aide.
+- Huit voix : femmes, hommes, jeunes filles et une petite voix d'enfant imitée ; français de France.
+- Onglet Appels : réunion, appel audio ou vidéo, partage d'écran, journal des appels et nombre d'appels manqués.
+- Neuf thèmes futuristes, à choisir dans Profil.
+- « Comprendre une matière » : une leçon en écrans, avec des dessins et une question.

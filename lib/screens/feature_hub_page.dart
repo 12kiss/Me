@@ -14,9 +14,9 @@ import 'notices_page.dart';
 import 'profile_page.dart';
 import 'school_workspace_page.dart';
 import 'status_page.dart';
+import '../services/call_history.dart';
 import '../services/notice_service.dart';
 import '../services/ring_service.dart';
-import '../services/status_service.dart';
 import '../widgets/colombe_brand.dart';
 import '../widgets/constellation.dart';
 import '../widgets/nuit.dart';
@@ -36,7 +36,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   final Set<String> _handledCalls = {};
   late final AppLifecycleListener _lifecycle;
   bool _showingCallInvite = false;
-  Timer? _updateTimer;
+  Timer? _updateTimer, _callTimer;
 
   @override
   void initState() {
@@ -45,9 +45,21 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     _visited.add(_section);
     unawaited(_listenForCallInvitations());
     unawaited(_checkCalls());
-    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_checkCalls()));
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        unawaited(_checkCalls());
+        unawaited(CallHistory.count());
+      },
+    );
+    unawaited(CallHistory.count());
     NoticeService.opened.addListener(_openNotice);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openNotice());
+    // Un groupe créé à l'instant n'a pas encore de ligne directe.
+    _callTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(_checkCalls());
+      }
+    });
     _updateTimer = Timer(const Duration(seconds: 6), () {
       if (mounted && !_showingCallInvite) unawaited(offerUpdate(context));
     });
@@ -262,7 +274,12 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       ),
     );
     NoticeService.silence(callId);
-    unawaited(RingService.done(callId));
+    unawaited(
+      RingService.done(callId).then((_) async {
+        if (accept != true) await CallHistory.refused(callId);
+        await CallHistory.load();
+      }),
+    );
     if (accept == true && mounted) {
       await Navigator.push(
         context,
@@ -344,6 +361,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   @override
   void dispose() {
     _updateTimer?.cancel();
+    _callTimer?.cancel();
     _lifecycle.dispose();
     NoticeService.opened.removeListener(_openNotice);
     for (final channel in _callInvitations) {
@@ -362,6 +380,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       // On relit l'école : elle a pu être rejointe entre-temps.
       if (index >= 4 && index <= 6) _shortcut++;
       _section = index;
+      if (index == 9) unawaited(CallHistory.load());
       _visited.add(index);
     });
   }
@@ -408,7 +427,8 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     );
   }
 
-  static const _dock = 4;
+  /// Ordre de la barre du téléphone. Les statuts sont en haut des messages.
+  static const _dock = [0, 9, 2, 3];
   static const List<NuitDestination> _destinations = [
     (icon: Icons.chat_bubble_rounded, color: Nuit.vert, label: 'Messages'),
     (icon: Icons.track_changes_rounded, color: Nuit.violet, label: 'Statuts'),
@@ -419,10 +439,11 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     (icon: Icons.bar_chart_rounded, color: Nuit.vert, label: 'Tableau'),
     (icon: Icons.smart_toy_rounded, color: Nuit.violet, label: 'Assistant'),
     (icon: Icons.help_rounded, color: Nuit.bleu, label: 'Aide'),
+    (icon: Icons.call_rounded, color: Nuit.vert, label: 'Appels'),
   ];
 
   /// Sur ordinateur, le profil est en bas, comme dans la simulation.
-  static const _railOrder = [0, 1, 2, 4, 5, 6, 7, 8, 3];
+  static const _railOrder = [0, 9, 1, 2, 4, 5, 6, 7, 8, 3];
 
   Widget _sectionPage(int index) {
     if (!_visited.contains(index)) return const SizedBox.shrink();
@@ -452,7 +473,8 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
         onSchool: school,
       ),
       7 => const AiAssistantPage(),
-      _ => const HelpPage(),
+      8 => const HelpPage(),
+      _ => const CallLauncherPage(),
     };
   }
 
@@ -460,7 +482,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final wide = constraints.maxWidth >= 900;
-      final section = wide || _section < _dock ? _section : 0;
+      final section = wide || _dock.contains(_section) ? _section : 0;
       return Scaffold(
         body: Row(
           children: [
@@ -469,6 +491,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
                 items: [for (final i in _railOrder) _destinations[i]],
                 selected: _railOrder.indexOf(section),
                 onSelected: (i) => _selectSection(_railOrder[i]),
+                counts: {0: CallHistory.unreadMessages, 1: CallHistory.missed},
               ),
             Expanded(
               child: IndexedStack(
@@ -484,11 +507,11 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
         bottomNavigationBar: wide
             ? null
             : NuitDock(
-                items: _destinations.sublist(0, _dock),
-                selected: section,
-                onSelected: _selectSection,
+                items: [for (final i in _dock) _destinations[i]],
+                selected: _dock.indexOf(section),
+                onSelected: (i) => _selectSection(_dock[i]),
                 onDove: _openConstellation,
-                dot: StatusService.fresh,
+                counts: {0: CallHistory.unreadMessages, 1: CallHistory.missed},
               ),
       );
     },

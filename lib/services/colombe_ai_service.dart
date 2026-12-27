@@ -83,6 +83,21 @@ class ColombeAiService {
     yield* readAnswer(data);
   }
 
+  /// Une leçon en écrans, avec des dessins et une question.
+  static Future<Map<String, dynamic>> lesson({
+    required String subject,
+    required String topic,
+    required String level,
+  }) async {
+    final response = await supabase.functions.invoke(
+      'colombe-ai',
+      body: {
+        'lesson': {'subject': subject, 'topic': topic, 'level': level},
+      },
+    );
+    return Map<String, dynamic>.from((response.data as Map)['lesson'] as Map);
+  }
+
   static Stream<AiPiece> readAnswer(Stream<List<int>> bytes) async* {
     await for (final line
         in bytes.transform(utf8.decoder).transform(const LineSplitter())) {
@@ -99,13 +114,33 @@ class ColombeAiService {
 }
 
 /// Une voix de l'assistant, au choix de la personne.
-typedef AiVoice = ({String id, String name, String about});
+typedef AiVoice = ({String id, String name, String about, String group});
 
 class AiVoiceService {
   static const voices = <AiVoice>[
-    (id: 'marin', name: 'Claire', about: 'Douce et naturelle'),
-    (id: 'cedar', name: 'Horizon', about: 'Grave et posée'),
-    (id: 'coral', name: 'Soleil', about: 'Vive et joyeuse'),
+    (id: 'marin', name: 'Claire', about: 'Douce et naturelle', group: 'Femmes'),
+    (id: 'coral', name: 'Soleil', about: 'Vive et joyeuse', group: 'Femmes'),
+    (id: 'cedar', name: 'Horizon', about: 'Grave et posée', group: 'Hommes'),
+    (id: 'ash', name: 'Gabriel', about: 'Chaleureuse et sûre', group: 'Hommes'),
+    (id: 'echo', name: 'Félix', about: 'Claire et calme', group: 'Hommes'),
+    (
+      id: 'shimmer',
+      name: 'Léa',
+      about: 'Légère et souriante',
+      group: 'Jeunes filles',
+    ),
+    (
+      id: 'sage',
+      name: 'Inès',
+      about: 'Fraîche et tranquille',
+      group: 'Jeunes filles',
+    ),
+    (
+      id: 'enfant',
+      name: 'Petit Oiseau',
+      about: 'Une petite voix d’enfant, imitée par l’IA',
+      group: 'Enfant',
+    ),
   ];
   static const _key = 'colombe_ai_voice';
 

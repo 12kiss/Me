@@ -1,0 +1,95 @@
+// La vraie application web, ouverte avec des données d'exemple.
+// Aucun appel ne part vers le vrai serveur : toutes les réponses sont inventées ici.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const root = 'build/web', base = process.env.COLOMBE_BASE ?? '/Me/app/';
+const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', wasm: 'application/wasm', png: 'image/png', otf: 'font/otf', ttf: 'font/ttf' };
+const server = http.createServer(async (q, r) => {
+  const path = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(base, '') || 'index.html';
+  try { const body = await readFile(`${root}/${path}`); r.writeHead(200, { 'content-type': types[path.split('.').pop()] ?? 'application/octet-stream' }).end(body); } catch { r.writeHead(404).end(); }
+}).listen(8099);
+
+const me = '00000000-0000-0000-0000-000000000001', uid = n => `00000000-0000-0000-0000-0000000000${n}`;
+const ago = m => new Date(Date.now() - m * 6e4).toISOString();
+const people = [[me, 'David Exemple'], [uid(11), 'Amina'], [uid(12), 'Samuel'], [uid(13), 'Nadia']].map(([id, display_name], i) => ({ id, display_name, avatar_url: null, avatar_design: null, status_text: i === 1 ? 'Au jardin' : null, presence_status: i === 3 ? 'away' : 'available', username: `ex${i}`, app_role: 'student' }));
+const conv = [[uid(21), 'direct', null], [uid(22), 'direct', null], [uid(23), 'direct', null], [uid(24), 'group', '6e A']].map(([id, kind, title]) => ({ id, kind, title, created_at: ago(9000) }));
+const msg = (c, n, from, body, m, extra = {}) => ({ id: uid(n), client_message_id: uid(n), conversation_id: c, sender_id: from, body, created_at: ago(m), edited_at: null, deleted_at: null, reply_to: null, media: null, ...extra });
+const messages = [
+  msg(uid(21), 31, uid(11), 'Bonjour ! Le cours commence à 10 h.', 50), msg(uid(21), 32, me, 'J’arrive 👍', 45), msg(uid(21), 33, uid(11), 'N’oublie pas l’exercice 3.', 40, { reply_to: uid(32) }), msg(uid(21), 34, uid(11), 'D’accord 😂', 5),
+  msg(uid(22), 35, uid(12), 'On révise ce soir ?', 90), msg(uid(23), 36, me, 'À demain', 1500), msg(uid(24), 37, uid(12), 'Qui a fait l’exercice 3 ?', 1600),
+];
+const feed = [[41, uid(11), 'Amina', 'text', 'Sortie au jardin botanique 🌿', 30], [42, uid(12), 'Samuel', 'music', 'Ma chanson du matin', 80], [43, me, 'David Exemple', 'text', 'Bonne chance pour l’interro !', 20]]
+  .map(([n, user_id, name, kind, body, m]) => ({ id: uid(n), user_id, mine: user_id === me, name, kind, body, path: kind === 'text' ? null : 'x/y.mp3', created_at: ago(m), expires_at: ago(m - 1440), seen: user_id === me, views: 2, avatar_url: null, avatar_design: null, duration_ms: 3000, reaction: null }));
+feed.push({ ...feed[0], id: uid(44), body: 'Mon dessin', seen: true, created_at: ago(300) }, { ...feed[0], id: uid(45), body: 'Bonne journée', created_at: ago(20) });
+const school = uid(51);
+const tables = {
+  profiles: people, messages, schools: [{ id: school, name: 'Institut Exemple', country_code: 'CD', city: 'Goma', levels: ['primary', 'secondary'] }], countries: [{ code: 'CD', name: 'RD Congo', dial_code: '+243' }, { code: 'RW', name: 'Rwanda' }, { code: 'FR', name: 'France' }, { code: 'KE', name: 'Kenya' }],
+  school_memberships: [{ school_id: school, user_id: me, role: 'student' }],
+  school_classes: [{ id: uid(52), school_id: school, name: '6e A' }],
+  school_items: [{ id: uid(53), school_id: school, class_id: uid(52), kind: 'assignment', title: 'Fractions', published: true, created_at: ago(100), due_at: ago(-2000), subject_id: uid(61), max_points: 20 }, { id: uid(55), school_id: school, class_id: uid(52), subject_id: uid(62), kind: 'assignment', title: 'Rédaction', published: true, created_at: ago(9000), due_at: ago(3000), max_points: 20 }, { id: uid(56), school_id: school, class_id: uid(52), subject_id: uid(61), kind: 'assignment', title: 'Page 12', published: true, created_at: ago(9000), due_at: ago(5000), max_points: 20 }, { id: uid(54), school_id: school, class_id: uid(52), kind: 'timetable', title: 'Les fractions', subject_id: uid(61), published: true, starts_at: ago(-300), created_at: ago(100) }],
+};
+tables.school_subjects = [{ id: uid(61), school_id: school, name: 'Maths' }, { id: uid(62), school_id: school, name: 'Français' }];
+tables.school_submissions = [{ id: uid(63), school_id: school, item_id: uid(56), student_id: me, answer: 'x', score: 14, graded_at: ago(100) }];
+tables.school_attendance = Array.from({ length: 16 }, (_, i) => ({ school_id: school, class_id: uid(52), student_id: me, day: ago(1440 * i).slice(0, 10), status: i === 4 ? 'absent' : i === 7 ? 'late' : 'present' }));
+messages.push(
+  msg(uid(24), 38, me, '📊 On révise quel jour ?', 1590, { media: { kind: 'poll', options: ['Samedi', 'Dimanche'] } }),
+  msg(uid(23), 39, uid(13), 'Tu viens quand ?', 1520), msg(uid(23), 40, me, 'Le cours est à 9 h', 1510, { edited_at: ago(1505) }),
+  msg(uid(23), 45, uid(13), '🎤 Message vocal', 1504, { media: { kind: 'voice', path: 'x/y/z.m4a', size: 9e6, duration_ms: 8000, wave: Array.from({ length: 40 }, (_, i) => 20 + (i * 37) % 70) } }));
+tables.poll_votes = [[me, 0], [uid(11), 0], [uid(13), 0], [uid(12), 1]].map(([user_id, choice]) => ({ message_id: uid(38), user_id, conversation_id: uid(24), choice }));
+tables.conversation_deliveries = [{ conversation_id: uid(23), user_id: uid(13), last_delivered_at: ago(1) }];
+tables.conversation_reads = [{ conversation_id: uid(21), user_id: me, last_read_at: ago(42) }];
+const appel = (n, title, status, minutes, more = {}) => ({ call_id: 'c' + n, conversation: uid({ Amina: 21, Samuel: 22, Nadia: 23, '6e A': 24 }[title]), title, person: null, group: false, video: false, mine: false, status, fresh: status === 'missed', at: ago(minutes), ...more });
+const rpc = {
+  colombe_missed_calls: 3, colombe_calls_seen: null, colombe_call_history: [appel(1, 'Amina', 'missed', 12), appel(2, 'Amina', 'missed', 14), appel(3, 'Samuel', 'answered', 95, { video: true }), appel(4, '6e A', 'answered', 260, { group: true, video: true, mine: true }), appel(5, 'Nadia', 'missed', 1500), appel(6, 'Samuel', 'missed', 1700, { mine: true })],
+  colombe_suggestions: [{ id: uid(18), display_name: 'Junior Exemple', reason: 'Même classe', relation: 'school' }, { id: uid(19), display_name: 'Merveille Exemple', reason: 'Dans le groupe 6e A', relation: 'stranger' }, { id: uid(20), display_name: 'Dieu Exemple', reason: '2 amis en commun', relation: 'stranger' }],
+  colombe_my_phone: '+243810000000', colombe_phone_contacts: [{ name: 'Tante Rose', phone: '+243810000001', people: [{ id: uid(17), display_name: 'Rose Exemple', username: 'rose77889', relation: 'stranger' }] }, { name: 'Oncle Jean', phone: '+243810000002', people: [] }],
+  colombe_my_listing: { decided: true, visible: true, by_name: true, pupil: false, city: 'Bunia', country: 'CD' },
+  colombe_people_near: [{ id: uid(14), display_name: 'Grâce Exemple', username: 'grace11223', city: 'Bunia', relation: 'near' }, { id: uid(15), display_name: 'Patrick Exemple', username: 'patrick33445', city: 'Bunia', relation: 'near' }, { id: uid(16), display_name: 'Esther Exemple', username: 'esther55667', city: 'Goma', relation: 'near' }],
+  colombe_find_people: [{ id: uid(11), display_name: 'Amina', username: 'amina48213', relation: 'contact' }, { id: uid(12), display_name: 'Samuel', username: 'samuel70552', relation: 'school' }, { id: uid(21), display_name: 'Rose Exemple', username: 'rose77889', relation: 'stranger' }],
+  colombe_dashboard: { online: 3, today: 8, accounts: 12, countries: [{ name: 'RD Congo', online: 2, accounts: 9 }, { name: 'Rwanda', online: 1, accounts: 3 }], teachers: [{ rank: 1, name: 'Prof. Exemple', school: 'Institut Exemple', published: 6, graded: 9, points: 21 }] },
+  colombe_platform_console: { counts: { schools: 1, pending_reports: 0 }, schools: [{ name: 'Institut Exemple', country_code: 'CD', status: 'trial' }], reports: [], audit: [] },
+  colombe_message_history: [{ body: 'Le cours est à 8 h', at: ago(1510) }], colombe_transcript: null, colombe_mark_delivered: null, colombe_notice_prefs: { off: [], muted: [] },
+  colombe_my_account: { state: 'active', delete_after: null, show_presence: true, read_receipts: true, accept_requests: true },
+  colombe_status_feed: feed, colombe_status_to_clean: [], colombe_status_cleaned: 0, colombe_contact_requests: [], colombe_media_to_clean: [], colombe_see_status: null,
+};
+const user = { id: me, aud: 'authenticated', role: 'authenticated', email: 'david@example.com', app_metadata: { provider: 'email' }, user_metadata: { display_name: 'David Exemple' }, created_at: ago(9e4), factors: [] };
+const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Math.floor(Date.now() / 1000) + 36000;
+const session = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: me, exp, aal: 'aal1', role: 'authenticated', amr: [] })}.exemple`, token_type: 'bearer', expires_in: 36000, expires_at: exp, refresh_token: 'exemple', user };
+
+const answer = route => {
+  const q = route.request(), url = new URL(q.url()), name = url.pathname.split('/').pop();
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+  let data;
+  if (url.pathname.startsWith('/auth/')) data = name === 'user' ? user : session;
+  else if (url.pathname.includes('/rpc/')) data = name === 'colombe_send_message' ? q.postDataJSON().p_client_message_id : name in rpc ? rpc[name] : [];
+  else if (name === 'conversation_members') data = url.searchParams.get('select')?.includes('conversations') ? conv.map(c => ({ conversation_id: c.id, conversations: c })) : [[21, 11], [22, 12], [23, 13], [24, 12]].map(([c, u]) => ({ conversation_id: uid(c), user_id: uid(u) }));
+  else {
+    data = [...(tables[name] ?? [])];
+    for (const [k, v] of url.searchParams) if (v.startsWith('eq.')) data = data.filter(x => !(k in x) || String(x[k]) === v.slice(3));
+    if (url.searchParams.get('order')?.includes('desc')) data.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+    if (url.searchParams.get('limit')) data = data.slice(0, +url.searchParams.get('limit'));
+  }
+  if (url.pathname.endsWith('/colombe-ai') && q.postDataJSON()?.sdp) return new Promise(r => setTimeout(r, 60000));
+  if (url.pathname.endsWith('/colombe-ai')) data = { answer: 'Regarde les deux chiffres du bas : 2 et 4. Comment écrire 1/2 avec 4 en bas ?' };
+  if (url.pathname.endsWith('/colombe-transcrire')) data = { text: 'Bonjour ! N’oublie pas ton cahier de maths demain matin.' };
+  if (q.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'access-control-expose-headers': 'content-range', 'content-range': `0-1/2` } });
+  if (q.headers().accept?.includes('object+json') && Array.isArray(data)) data = data[0] ?? null;
+  return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) });
+};
+
+const browser = await chromium.launch();
+const open = async (w, h, signedIn, scale = 1) => {
+  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale, locale: 'fr-FR' });
+  page.on('pageerror', e => console.log('ERREUR PAGE', String(e).slice(0, 400)));
+  page.on('console', m => m.type() === 'error' && !/WebSocket|ERR_/.test(m.text()) && console.log('CONSOLE', m.text().slice(0, 400)));
+  await page.route(/supabase\.co/, answer);
+  await page.routeWebSocket(/supabase\.co/, () => {});
+  if (signedIn) await page.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
+  await page.goto(`http://localhost:8099${base}`); await page.waitForTimeout(9000);
+  return page;
+};
+
+export { server, me, ago, people, conv, msg, messages, feed, school, tables, rpc, user, b64, session, answer, browser, open, base, uid, chromium };
