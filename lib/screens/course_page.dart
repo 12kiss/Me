@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -71,11 +72,11 @@ class _CoursePageState extends State<CoursePage> {
   Widget build(BuildContext context) {
     final next = _course.next;
     return Scaffold(
-      appBar: AppBar(title: Text(_course.subject)),
+      appBar: AppBar(title: Text.user(_course.subject)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
         children: [
-          Text(
+          Text.user(
             _course.title,
             style: const TextStyle(
               fontSize: 27,
@@ -84,7 +85,7 @@ class _CoursePageState extends State<CoursePage> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
+          Text.user(
             _course.aim,
             style: const TextStyle(color: Nuit.aqua, fontSize: 16, height: 1.4),
           ),

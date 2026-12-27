@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../services/chat_service.dart';
@@ -60,8 +60,8 @@ class _PeoplePickerPageState extends State<PeoplePickerPage> {
           padding: const EdgeInsets.all(14),
           child: TextField(
             onChanged: (value) => setState(() => _query = value),
-            decoration: const InputDecoration(
-              hintText: 'Nom ou @nom d’utilisateur',
+            decoration: InputDecoration(
+              hintText: tr('Nom ou @nom d’utilisateur'),
               prefixIcon: Icon(Icons.search_rounded),
             ),
           ),
@@ -106,7 +106,7 @@ class _PeoplePickerPageState extends State<PeoplePickerPage> {
                       design: person['avatar_design'] as int?,
                       radius: 22,
                     ),
-                    title: Text(name),
+                    title: Text.user(name),
                     subtitle: username == null ? null : Text('@$username'),
                     trailing: widget.multiple
                         ? Checkbox(
@@ -160,7 +160,7 @@ Future<String?> askGroupName(
         autofocus: true,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(hintText: 'Exemple : Révisions 6e A'),
+        decoration: InputDecoration(hintText: tr('Exemple : Révisions 6e A')),
         onSubmitted: (value) => Navigator.pop(context, value),
       ),
       actions: [
@@ -328,7 +328,7 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
       actions: [
         if (_admin)
           IconButton(
-            tooltip: 'Renommer',
+            tooltip: tr('Renommer'),
             onPressed: _busy ? null : _rename,
             icon: const Icon(Icons.edit_outlined),
           ),
@@ -370,6 +370,7 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
                     photoUrl: member['avatar_url']?.toString(),
                     design: member['avatar_design'] as int?,
                     radius: 21,
+                    opens: true,
                   ),
                   title: Text(
                     member['id'] == _me

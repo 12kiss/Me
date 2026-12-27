@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../services/lock_service.dart';
@@ -208,7 +208,7 @@ class CodeField extends StatelessWidget {
     textAlign: TextAlign.center,
     style: const TextStyle(fontSize: 26, letterSpacing: 10),
     onSubmitted: (_) => onDone(),
-    decoration: InputDecoration(labelText: label, counterText: ''),
+    decoration: InputDecoration(labelText: tr(label), counterText: tr('')),
   );
 }
 

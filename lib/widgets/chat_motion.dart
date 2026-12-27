@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import 'nuit.dart';
 
@@ -110,7 +111,7 @@ class _TypingDotsState extends State<TypingDots>
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'écrit…',
+    label: tr('écrit…'),
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(

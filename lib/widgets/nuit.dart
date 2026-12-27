@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../services/language_service.dart';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import 'colombe_brand.dart';
 import 'nuit_themes.dart';
@@ -522,7 +522,7 @@ class RoundAction extends StatelessWidget {
         ? Nuit.fort
         : Nuit.tint(color, .4);
     return IconButton(
-      tooltip: tooltip,
+      tooltip: tr(tooltip),
       onPressed: busy ? null : onPressed,
       style: IconButton.styleFrom(
         backgroundColor: solid
@@ -580,7 +580,7 @@ class GradientAction extends StatelessWidget {
       ],
     ),
     child: IconButton(
-      tooltip: tooltip,
+      tooltip: tr(tooltip),
       onPressed: busy ? null : onPressed,
       style: IconButton.styleFrom(
         foregroundColor: Colors.white,

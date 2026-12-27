@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../widgets/colombe_brand.dart';
 import '../widgets/nuit.dart';
@@ -48,7 +48,7 @@ class _ThemesPageState extends State<ThemesPage> {
                 return Semantics(
                   button: true,
                   selected: on,
-                  label: 'Thème ${palette.name}',
+                  label: tr('Thème ${palette.name}'),
                   child: GestureDetector(
                     onTap: () => setState(() => _picked = palette),
                     child: Column(

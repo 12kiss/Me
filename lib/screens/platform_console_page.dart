@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../utils/ui_helpers.dart';
@@ -230,7 +230,7 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              tooltip: 'Refuser',
+                              tooltip: tr('Refuser'),
                               icon: const Icon(Icons.close_rounded),
                               onPressed: () => _act('colombe_review_pro', {
                                 'p_user': pro['user_id'],
@@ -238,7 +238,7 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
                               }),
                             ),
                             IconButton(
-                              tooltip: 'Identité vérifiée, accepter',
+                              tooltip: tr('Identité vérifiée, accepter'),
                               icon: const Icon(Icons.verified_rounded),
                               onPressed: () => _act('colombe_review_pro', {
                                 'p_user': pro['user_id'],

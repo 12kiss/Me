@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../services/notice_service.dart';
@@ -88,7 +89,7 @@ class NoticeBell extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
     valueListenable: NoticeService.unread,
     builder: (context, count, _) => IconButton(
-      tooltip: 'Notifications',
+      tooltip: tr('Notifications'),
       onPressed: () => Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const NoticesPage()),
@@ -172,12 +173,12 @@ class _NoticesPageState extends State<NoticesPage> {
         actions: [
           if (rows?.any((r) => r['read_at'] == null) ?? false)
             IconButton(
-              tooltip: 'Tout marquer comme lu',
+              tooltip: tr('Tout marquer comme lu'),
               onPressed: _read,
               icon: const Icon(Icons.done_all_rounded),
             ),
           IconButton(
-            tooltip: 'Réglages des notifications',
+            tooltip: tr('Réglages des notifications'),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const NoticeSettingsPage()),

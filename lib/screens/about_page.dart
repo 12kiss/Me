@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../utils/ui_helpers.dart';
@@ -31,7 +31,7 @@ class AboutPage extends StatelessWidget {
               children: [
                 ColombeAvatar(name: creatorName, radius: 56),
                 SizedBox(height: 14),
-                Text(
+                Text.user(
                   creatorName,
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
@@ -165,14 +165,14 @@ class _ContactPageState extends State<ContactPage> {
               TextField(
                 controller: _name,
                 maxLength: 80,
-                decoration: const InputDecoration(labelText: 'Ton nom'),
+                decoration: InputDecoration(labelText: tr('Ton nom')),
               ),
               TextField(
                 controller: _email,
                 maxLength: 160,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Ton adresse e-mail',
+                decoration: InputDecoration(
+                  labelText: tr('Ton adresse e-mail'),
                 ),
               ),
               TextField(
@@ -180,7 +180,7 @@ class _ContactPageState extends State<ContactPage> {
                 maxLength: 2000,
                 minLines: 4,
                 maxLines: 10,
-                decoration: const InputDecoration(labelText: 'Ton message'),
+                decoration: InputDecoration(labelText: tr('Ton message')),
               ),
               const SizedBox(height: 8),
               EnvolButton(

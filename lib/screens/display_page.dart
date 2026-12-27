@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../services/screen_service.dart';
 import '../widgets/nuit.dart';
@@ -123,7 +123,7 @@ class _SizeChoice extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    label: 'Taille ${size.label}',
+    label: tr('Taille ${size.label}'),
     excludeSemantics: true,
     child: GlowCard(
       selected: selected,

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../services/chat_service.dart';
@@ -33,8 +33,8 @@ class _ForwardPageState extends State<ForwardPage> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           child: TextField(
             onChanged: (value) => setState(() => _search = value),
-            decoration: const InputDecoration(
-              hintText: 'Rechercher',
+            decoration: InputDecoration(
+              hintText: tr('Rechercher'),
               prefixIcon: Icon(Icons.search_rounded),
             ),
           ),
@@ -77,7 +77,7 @@ class _ForwardPageState extends State<ForwardPage> {
                           radius: 22,
                           group: chat.group,
                         ),
-                        title: Text(chat.title),
+                        title: Text.user(chat.title),
                         trailing: const Icon(Icons.send_rounded),
                       ),
                     ),

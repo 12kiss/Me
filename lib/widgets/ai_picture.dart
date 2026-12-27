@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../services/colombe_ai_service.dart';
 import '../services/device_files.dart';
@@ -133,7 +134,7 @@ class AiPictureCard extends StatelessWidget {
                               bytes,
                               fit: BoxFit.cover,
                               gaplessPlayback: true,
-                              semanticLabel: picture.wish,
+                              semanticLabel: tr(picture.wish),
                             ),
                           ),
                   ),

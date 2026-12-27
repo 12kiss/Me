@@ -5,7 +5,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../services/ai_memory.dart';
 import '../services/colombe_ai_service.dart';
@@ -722,7 +723,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
                 picture,
                 fit: BoxFit.contain,
                 gaplessPlayback: true,
-                semanticLabel: 'Ce que tu montres à COLOMBE',
+                semanticLabel: tr('Ce que tu montres à COLOMBE'),
               ),
             ),
           ),
@@ -731,7 +732,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
             children: [
               if (pdf != null)
                 IconButton(
-                  tooltip: 'Page précédente',
+                  tooltip: tr('Page précédente'),
                   onPressed: _preparing || _page <= 1
                       ? null
                       : () => _turn(_page - 1),
@@ -749,7 +750,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
               ),
               if (pdf != null)
                 IconButton(
-                  tooltip: 'Page suivante',
+                  tooltip: tr('Page suivante'),
                   onPressed: _preparing || _page >= pdf.count
                       ? null
                       : () => _turn(_page + 1),
@@ -826,7 +827,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
         title: const GlowTitle('Parler à COLOMBE'),
         actions: [
           IconButton(
-            tooltip: 'Choisir la voix',
+            tooltip: tr('Choisir la voix'),
             onPressed: _changeVoice,
             icon: const Icon(Icons.record_voice_over_rounded),
           ),
@@ -846,7 +847,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
                     children: [
                       Semantics(
                         button: !live,
-                        label: live ? status : 'Commencer à parler',
+                        label: tr(live ? status : 'Commencer à parler'),
                         child: GestureDetector(
                           onTap: live ? null : _start,
                           child: VoiceOrb(
@@ -895,9 +896,9 @@ class _AiVoicePageState extends State<AiVoicePage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         RoundAction(
-                          tooltip: _muted
-                              ? 'Remettre le micro'
-                              : 'Couper le micro',
+                          tooltip: tr(
+                            _muted ? 'Remettre le micro' : 'Couper le micro',
+                          ),
                           icon: _muted
                               ? Icons.mic_off_rounded
                               : Icons.mic_rounded,
@@ -909,7 +910,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
                         ),
                         const SizedBox(width: 18),
                         RoundAction(
-                          tooltip: 'Montrer mon écran, un PDF ou une photo',
+                          tooltip: tr('Montrer mon écran, un PDF ou une photo'),
                           icon: Icons.screen_share_rounded,
                           color: Nuit.cyan,
                           size: 62,
@@ -927,7 +928,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
                           ),
                         ),
                         RoundAction(
-                          tooltip: 'Terminer',
+                          tooltip: tr('Terminer'),
                           icon: Icons.close_rounded,
                           color: Nuit.rouge,
                           size: 62,

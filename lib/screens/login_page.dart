@@ -1,12 +1,14 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/language_service.dart';
 import '../services/social_login.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/language_sheet.dart';
 import '../widgets/nuit.dart';
 
 class LoginPage extends StatefulWidget {
@@ -242,7 +244,7 @@ class _LoginPageState extends State<LoginPage> {
                             decoration: InputDecoration(
                               labelText: translate(context, 'Nom affiché'),
                               prefixIcon: const Icon(Icons.person_outline),
-                              counterText: '',
+                              counterText: tr(''),
                             ),
                             validator: (value) {
                               if (_creatingAccount &&
@@ -305,8 +307,8 @@ class _LoginPageState extends State<LoginPage> {
                             obscureText: _obscurePassword,
                             textInputAction: TextInputAction.done,
                             onFieldSubmitted: (_) => _submit(),
-                            decoration: const InputDecoration(
-                              labelText: 'Confirmer le mot de passe',
+                            decoration: InputDecoration(
+                              labelText: tr('Confirmer le mot de passe'),
                               prefixIcon: Icon(Icons.lock_outline),
                             ),
                             validator: (value) {
@@ -402,6 +404,13 @@ class _LoginPageState extends State<LoginPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () => showLanguages(context),
+                    icon: const Icon(Icons.language_rounded, size: 18),
+                    label: Text.user(
+                      LanguageService.languages[LanguageService.code.value]!,
+                    ),
+                  ),
                   TextButton(
                     onPressed: _busy
                         ? null

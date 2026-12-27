@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../services/emojis.dart';
 import 'emoji_tray.dart';
@@ -93,9 +94,11 @@ Future<MessageChoice?> showMessageActions(
                         myReaction,
                     ])
                       IconButton(
-                        tooltip: emoji == myReaction
-                            ? 'Retirer $emoji'
-                            : 'Réagir $emoji',
+                        tooltip: tr(
+                          emoji == myReaction
+                              ? 'Retirer $emoji'
+                              : 'Réagir $emoji',
+                        ),
                         isSelected: emoji == myReaction,
                         style: IconButton.styleFrom(
                           backgroundColor: emoji == myReaction
@@ -111,7 +114,7 @@ Future<MessageChoice?> showMessageActions(
                         icon: Text(emoji, style: const TextStyle(fontSize: 26)),
                       ),
                     IconButton(
-                      tooltip: 'Tous les emojis',
+                      tooltip: tr('Tous les emojis'),
                       onPressed: () async {
                         final emoji = await pickEmoji(context);
                         if (emoji != null && context.mounted) {
@@ -201,8 +204,11 @@ class MessageContent extends StatelessWidget {
             _ => null,
           }
         : null;
-    final text = Text(
-      deleted ? 'Message supprimé' : (message['body'] ?? '').toString(),
+    // On traduit nos mots (« Message vocal »), jamais ceux d'une personne.
+    final ours =
+        deleted || const ['📷 Photo', '🎤 Message vocal'].contains(body);
+    final text = Text.user(
+      ours ? tr(deleted ? 'Message supprimé' : body) : body,
       style: TextStyle(
         fontSize: big ?? 16,
         height: big == null ? 1.32 : 1.2,
@@ -260,15 +266,17 @@ class MessageContent extends StatelessWidget {
                       : Icons.check_rounded,
                   size: 14,
                   color: read && !pending ? const Color(0xFF8FF3FF) : soft,
-                  semanticLabel: failed
-                      ? 'Échec'
-                      : pending
-                      ? 'En attente'
-                      : read
-                      ? 'Lu'
-                      : delivered
-                      ? 'Reçu'
-                      : 'Envoyé',
+                  semanticLabel: tr(
+                    failed
+                        ? 'Échec'
+                        : pending
+                        ? 'En attente'
+                        : read
+                        ? 'Lu'
+                        : delivered
+                        ? 'Reçu'
+                        : 'Envoyé',
+                  ),
                 ),
               ],
               if (failed)
@@ -278,7 +286,7 @@ class MessageContent extends StatelessWidget {
                 ),
               if (pending && onDiscard != null)
                 IconButton(
-                  tooltip: 'Supprimer le message en attente',
+                  tooltip: tr('Supprimer le message en attente'),
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints.tightFor(
                     width: 32,
@@ -314,7 +322,7 @@ class MessageContent extends StatelessWidget {
                     color: ink,
                   ),
                 ),
-                Text(
+                Text.user(
                   quotedText!,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

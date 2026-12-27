@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../services/ai_memory.dart';
 import '../utils/ui_helpers.dart';
@@ -132,7 +132,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
                           style: TextStyle(fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 6),
-                        Text(_notes, style: const TextStyle(height: 1.45)),
+                        Text.user(_notes, style: const TextStyle(height: 1.45)),
                       ],
                     ),
                   ),
@@ -154,7 +154,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
                     title: chat.title,
                     subtitle: sinceDay(chat.at, DateTime.now()),
                     trailing: IconButton(
-                      tooltip: 'Effacer cette discussion',
+                      tooltip: tr('Effacer cette discussion'),
                       onPressed: () => _remove(chat),
                       icon: const Icon(Icons.delete_outline_rounded),
                     ),

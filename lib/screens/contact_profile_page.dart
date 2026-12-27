@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../services/status_service.dart';
 import '../utils/ui_helpers.dart';
@@ -73,9 +73,10 @@ class ContactProfilePage extends StatelessWidget {
                   photoUrl: photoUrl,
                   design: design,
                   radius: 56,
+                  opens: true,
                 ),
                 const SizedBox(height: 12),
-                Text(
+                Text.user(
                   name,
                   textAlign: TextAlign.center,
                   style: const TextStyle(

@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
+
 import 'package:record/record.dart';
 
 import '../services/device_files.dart';
@@ -84,7 +85,7 @@ class _PhotoContentState extends State<PhotoContent> {
     final height = (_media['height'] as num? ?? 3).toDouble();
     final bytes = _bytes;
     return Semantics(
-      label: 'Photo',
+      label: tr('Photo'),
       image: true,
       button: true,
       child: GestureDetector(
@@ -175,7 +176,7 @@ class PhotoViewer extends StatelessWidget {
       title: const Text('Photo'),
       actions: [
         IconButton(
-          tooltip: 'Enregistrer dans mon appareil',
+          tooltip: tr('Enregistrer dans mon appareil'),
           icon: const Icon(Icons.download_rounded),
           onPressed: () async {
             String? place;
@@ -250,15 +251,15 @@ class _PhotoPreviewPageState extends State<PhotoPreviewPage> {
                     minLines: 1,
                     maxLines: 3,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      hintText: 'Ajouter une légende',
-                      counterText: '',
+                    decoration: InputDecoration(
+                      hintText: tr('Ajouter une légende'),
+                      counterText: tr(''),
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 IconButton.filled(
-                  tooltip: 'Envoyer la photo',
+                  tooltip: tr('Envoyer la photo'),
                   onPressed: () => Navigator.pop(context, _caption.text.trim()),
                   icon: const Icon(Icons.send_rounded),
                 ),
@@ -344,7 +345,7 @@ class _VoiceContentState extends State<VoiceContent> {
           child: Row(
             children: [
               IconButton(
-                tooltip: active && _player.playing ? 'Pause' : 'Écouter',
+                tooltip: tr(active && _player.playing ? 'Pause' : 'Écouter'),
                 onPressed: _pending || (active && _player.loading)
                     ? null
                     : _toggle,
@@ -574,7 +575,7 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Annuler le vocal',
+            tooltip: tr('Annuler le vocal'),
             onPressed: _finishing ? null : () => widget.onCancel(null),
             icon: const Icon(Icons.delete_outline_rounded, color: Nuit.fort),
           ),
@@ -612,7 +613,7 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> {
             radius: 23,
             backgroundColor: const Color(0xFF0FA3B8),
             child: IconButton(
-              tooltip: 'Envoyer le vocal',
+              tooltip: tr('Envoyer le vocal'),
               onPressed: _started && !_finishing ? _finish : null,
               icon: const Icon(Icons.send, color: Colors.white, size: 20),
             ),

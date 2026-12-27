@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../widgets/nuit.dart';
 
@@ -54,7 +54,7 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
   Widget _dot(Color color, String name, [IconData? icon]) => Semantics(
     selected: _pen == color,
     child: IconButton(
-      tooltip: name,
+      tooltip: tr(name),
       onPressed: () => setState(() => _pen = color),
       icon: Container(
         width: 34,
@@ -78,14 +78,14 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
       title: const GlowTitle('Tableau blanc'),
       actions: [
         IconButton(
-          tooltip: 'Annuler le dernier trait',
+          tooltip: tr('Annuler le dernier trait'),
           onPressed: _strokes.isEmpty
               ? null
               : () => setState(_strokes.removeLast),
           icon: const Icon(Icons.undo_rounded),
         ),
         IconButton(
-          tooltip: 'Tout effacer',
+          tooltip: tr('Tout effacer'),
           onPressed: _strokes.isEmpty ? null : _clear,
           icon: const Icon(Icons.delete_sweep_rounded),
         ),

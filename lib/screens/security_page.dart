@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
+
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -208,8 +209,8 @@ class _SecurityPageState extends State<SecurityPage> {
                 TextField(
                   controller: _code,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Code à six chiffres',
+                  decoration: InputDecoration(
+                    labelText: tr('Code à six chiffres'),
                   ),
                 ),
                 const SizedBox(height: 12),

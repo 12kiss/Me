@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../services/guides.dart';
 import 'nuit.dart';
@@ -34,7 +34,7 @@ class GuideCard extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, step) => Semantics(
                 button: true,
-                label: 'Étape ${step + 1} : ${guide.steps[step]}',
+                label: tr('Étape ${step + 1} : ${guide.steps[step]}'),
                 child: GestureDetector(
                   onTap: () => Navigator.push(
                     context,
@@ -150,7 +150,7 @@ class _GuideStepsPageState extends State<GuideStepsPage> {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Étape précédente',
+                    tooltip: tr('Étape précédente'),
                     onPressed: _step == 0 ? null : () => _go(_step - 1),
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
@@ -162,7 +162,7 @@ class _GuideStepsPageState extends State<GuideStepsPage> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Étape suivante',
+                    tooltip: tr('Étape suivante'),
                     onPressed: _step == count - 1 ? null : () => _go(_step + 1),
                     icon: const Icon(Icons.arrow_forward_rounded),
                   ),

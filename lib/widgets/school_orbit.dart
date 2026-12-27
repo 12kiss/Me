@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../services/language_service.dart';
 import 'nuit.dart';

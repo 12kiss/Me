@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../widgets/colombe_avatar.dart';
 import '../widgets/nuit.dart';
@@ -387,16 +387,16 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
       controller: _name,
       textCapitalization: TextCapitalization.words,
       maxLength: 180,
-      decoration: const InputDecoration(
-        labelText: 'Nom officiel',
-        counterText: '',
+      decoration: InputDecoration(
+        labelText: tr('Nom officiel'),
+        counterText: tr(''),
       ),
     ),
     const SizedBox(height: 12),
     DropdownButtonFormField<String>(
       initialValue: _country,
       isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Pays'),
+      decoration: InputDecoration(labelText: tr('Pays')),
       items: [
         for (final c in widget.countries)
           DropdownMenuItem(
@@ -427,9 +427,9 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
     TextField(
       controller: _address,
       maxLength: 300,
-      decoration: const InputDecoration(
-        labelText: 'Ville et adresse (facultatif)',
-        counterText: '',
+      decoration: InputDecoration(
+        labelText: tr('Ville et adresse (facultatif)'),
+        counterText: tr(''),
       ),
     ),
     _heading('Niveaux'),
@@ -494,8 +494,8 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
     TextField(
       controller: _search,
       onChanged: _searchChanged,
-      decoration: const InputDecoration(
-        labelText: 'Chercher une autre personne par son nom',
+      decoration: InputDecoration(
+        labelText: tr('Chercher une autre personne par son nom'),
         prefixIcon: Icon(Icons.search),
       ),
     ),
@@ -539,10 +539,10 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
         maxLength: 80,
         onSubmitted: (_) => _add(input, list),
         decoration: InputDecoration(
-          labelText: label,
-          counterText: '',
+          labelText: tr(label),
+          counterText: tr(''),
           suffixIcon: IconButton(
-            tooltip: 'Ajouter',
+            tooltip: tr('Ajouter'),
             onPressed: () => _add(input, list),
             icon: const Icon(Icons.add_circle_outline),
           ),
@@ -707,7 +707,7 @@ class _Steps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Étape ${current + 1} sur 3',
+    label: tr('Étape ${current + 1} sur 3'),
     child: ExcludeSemantics(
       child: Row(
         children: [

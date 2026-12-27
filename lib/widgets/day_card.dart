@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -255,7 +256,7 @@ class DayCardState extends State<DayCard>
               ),
             if (entry.task != null)
               IconButton(
-                tooltip: entry.done ? 'Remettre à faire' : 'C’est fait',
+                tooltip: tr(entry.done ? 'Remettre à faire' : 'C’est fait'),
                 onPressed: () => _check(entry),
                 icon: Icon(
                   entry.done
@@ -285,8 +286,9 @@ class DayCardState extends State<DayCard>
     final range = weather.range(now), rain = weather.rain(now);
     return Semantics(
       button: true,
-      label:
-          'Dehors à ${weather.name} : ${hour.degrees.round()} degrés, ${sky.words}. Changer de ville.',
+      label: tr(
+        'Dehors à ${weather.name} : ${hour.degrees.round()} degrés, ${sky.words}. Changer de ville.',
+      ),
       excludeSemantics: true,
       child: InkWell(
         onTap: _chooseCity,
@@ -380,7 +382,7 @@ class DayCardState extends State<DayCard>
                 ),
               ),
               IconButton(
-                tooltip: 'Fermer jusqu’à demain',
+                tooltip: tr('Fermer jusqu’à demain'),
                 visualDensity: VisualDensity.compact,
                 onPressed: () => _set(false),
                 icon: const Icon(Icons.close_rounded, size: 20),
@@ -497,8 +499,8 @@ class _CitySheetState extends State<_CitySheet> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: TextField(
                   onChanged: (value) => setState(() => _search = value),
-                  decoration: const InputDecoration(
-                    labelText: 'Ta ville, ou la plus proche',
+                  decoration: InputDecoration(
+                    labelText: tr('Ta ville, ou la plus proche'),
                     prefixIcon: Icon(Icons.search_rounded),
                   ),
                 ),
@@ -509,7 +511,7 @@ class _CitySheetState extends State<_CitySheet> {
                     for (final place in found)
                       ListTile(
                         leading: const Icon(Icons.place_outlined),
-                        title: Text(place.name),
+                        title: Text.user(place.name),
                         trailing: Text(place.country),
                         onTap: () => Navigator.pop(context, place.id),
                       ),

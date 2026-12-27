@@ -9,7 +9,8 @@ import '../widgets/nuit.dart';
 import '../widgets/school_groups.dart';
 import '../services/avatar_design_service.dart';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -718,10 +719,11 @@ class _HomePageState extends State<HomePage> {
       leading: ColombeAvatar(
         name: name,
         radius: 28,
+        opens: true,
         photoUrl: person['avatar_url']?.toString(),
         design: person['avatar_design'] as int?,
       ),
-      title: Text(
+      title: Text.user(
         name,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -1101,6 +1103,14 @@ class _HomePageState extends State<HomePage> {
                   GestureDetector(
                     onTap: story == null ? null : () => _openStory(story),
                     child: ColombeAvatar(
+                      opens: story == null,
+                      actions: [
+                        (
+                          icon: Icons.chat_bubble_rounded,
+                          label: 'Message',
+                          onTap: () => _openChat(chat),
+                        ),
+                      ],
                       name: chat.title,
                       radius: 28,
                       group: isGroup,
@@ -1136,7 +1146,7 @@ class _HomePageState extends State<HomePage> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
+                            child: Text.user(
                               chat.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -1170,17 +1180,20 @@ class _HomePageState extends State<HomePage> {
                                     : Icons.done_rounded,
                                 size: 18,
                                 color: read ? Nuit.aqua : Nuit.soft,
-                                semanticLabel: read ? 'Lu' : 'Envoyé',
+                                semanticLabel: tr(read ? 'Lu' : 'Envoyé'),
                               ),
                             ),
                           Expanded(
                             child: Text.rich(
+                              user: true,
                               TextSpan(
                                 children: [
                                   if (draft.isNotEmpty)
-                                    const TextSpan(
-                                      text: 'Brouillon : ',
-                                      style: TextStyle(color: Nuit.alerte),
+                                    TextSpan(
+                                      text: tr('Brouillon : '),
+                                      style: const TextStyle(
+                                        color: Nuit.alerte,
+                                      ),
                                     ),
                                   if (author.isNotEmpty) TextSpan(text: author),
                                   if (kind != null)
@@ -1198,7 +1211,14 @@ class _HomePageState extends State<HomePage> {
                                       ),
                                     ),
                                   TextSpan(
-                                    text: draft.isNotEmpty ? draft : preview,
+                                    // Les mots d'une personne restent les siens.
+                                    text: draft.isNotEmpty
+                                        ? draft
+                                        : kind != null ||
+                                              (chat.lastBody ?? '').isEmpty ||
+                                              preview == 'Message supprimé'
+                                        ? tr(preview)
+                                        : preview,
                                   ),
                                 ],
                               ),
@@ -1252,7 +1272,7 @@ class _HomePageState extends State<HomePage> {
                                     : chat.unread > 0
                                     ? '${chat.unread}'
                                     : '•',
-                                semanticsLabel: 'Messages non lus',
+                                semanticsLabel: tr('Messages non lus'),
                                 style: const TextStyle(
                                   color: Nuit.ink,
                                   fontSize: 12.5,
@@ -1496,14 +1516,14 @@ class _HomePageState extends State<HomePage> {
         actions: [
           if (!groups)
             IconButton(
-              tooltip: 'Calendrier',
+              tooltip: tr('Calendrier'),
               icon: const Icon(Icons.calendar_month_outlined),
               onPressed: _openCalendar,
             ),
           const NoticeBell(),
           if (!groups)
             PopupMenuButton<VoidCallback>(
-              tooltip: 'Plus',
+              tooltip: tr('Plus'),
               onSelected: (action) => action(),
               itemBuilder: (_) => [
                 for (final (label, action) in <(String, VoidCallback)>[
@@ -1534,7 +1554,7 @@ class _HomePageState extends State<HomePage> {
             ),
           if (all)
             IconButton(
-              tooltip: 'Profil utilisateur',
+              tooltip: tr('Profil utilisateur'),
               icon: const Icon(Icons.person_outline),
               onPressed: () => Navigator.push(
                 context,
@@ -1543,7 +1563,7 @@ class _HomePageState extends State<HomePage> {
             ),
           if (all)
             IconButton(
-              tooltip: 'Déconnexion',
+              tooltip: tr('Déconnexion'),
               icon: const Icon(Icons.logout),
               onPressed: () => supabase.auth.signOut(),
             ),
@@ -1581,7 +1601,7 @@ class _HomePageState extends State<HomePage> {
             icon: groups ? Icons.group_add_rounded : Icons.add_comment_rounded,
             size: 58,
             radius: 19,
-            tooltip: groups ? 'Nouveau groupe' : 'Nouvelle discussion',
+            tooltip: tr(groups ? 'Nouveau groupe' : 'Nouvelle discussion'),
             onPressed: groups ? _createGroup : _newDiscussion,
           ),
         ],
@@ -1620,12 +1640,14 @@ class _HomePageState extends State<HomePage> {
                             controller: _searchField,
                             onChanged: _searchChanged,
                             decoration: InputDecoration(
-                              hintText: groups
-                                  ? translate(context, 'Rechercher')
-                                  : translate(
-                                      context,
-                                      'Demander à COLOMBE IA ou rechercher',
-                                    ),
+                              hintText: tr(
+                                groups
+                                    ? translate(context, 'Rechercher')
+                                    : translate(
+                                        context,
+                                        'Demander à COLOMBE IA ou rechercher',
+                                      ),
+                              ),
                               prefixIcon: const Icon(Icons.search_rounded),
                               border: _pill,
                               enabledBorder: _pill,
@@ -1643,7 +1665,7 @@ class _HomePageState extends State<HomePage> {
                               'Demander à COLOMBE IA',
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
-                            subtitle: Text(
+                            subtitle: Text.user(
                               _search.trim(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -1701,7 +1723,7 @@ class _HomePageState extends State<HomePage> {
                               ],
                               if (!groups)
                                 IconButton(
-                                  tooltip: 'Nouveau groupe',
+                                  tooltip: tr('Nouveau groupe'),
                                   style: IconButton.styleFrom(
                                     side: const BorderSide(color: Nuit.trait),
                                   ),
@@ -1721,7 +1743,7 @@ class _HomePageState extends State<HomePage> {
                             leading: const Icon(Icons.cloud_off_outlined),
                             title: Text(_loadError!),
                             trailing: IconButton(
-                              tooltip: 'Réessayer',
+                              tooltip: tr('Réessayer'),
                               onPressed: () => _loadChats(),
                               icon: const Icon(Icons.refresh),
                             ),

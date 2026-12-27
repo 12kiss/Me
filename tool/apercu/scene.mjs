@@ -106,6 +106,7 @@ const open = async (w, h, signedIn, scale = 1) => {
   await page.routeWebSocket(/supabase\.co/, () => {});
   if (signedIn) await page.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
   if (process.env.THEME) await page.addInitScript(t => localStorage.setItem('flutter.colombe_theme', JSON.stringify(t)), process.env.THEME);
+  if (process.env.LANGUE) await page.addInitScript(l => localStorage.setItem('flutter.colombe_language', JSON.stringify(l)), process.env.LANGUE);
   // « Belle journée » s'ouvre seule et décale la liste : fermée, sauf pour ses propres photos.
   if (!process.env.JOURNEE) await page.addInitScript(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), ['flutter.colombe_day_closed_' + me, jour(new Date())]);
   await page.goto(`http://localhost:8099${base}`); await page.waitForTimeout(9000);

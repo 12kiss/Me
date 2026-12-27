@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/contact_service.dart';
@@ -211,8 +213,8 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
             child: TextField(
               onChanged: _changed,
               autocorrect: false,
-              decoration: const InputDecoration(
-                hintText: 'Nom ou @nom d’utilisateur',
+              decoration: InputDecoration(
+                hintText: tr('Nom ou @nom d’utilisateur'),
                 prefixIcon: Icon(Icons.search_rounded),
               ),
             ),
@@ -266,8 +268,9 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
                           photoUrl: person['avatar_url']?.toString(),
                           design: person['avatar_design'] as int?,
                           radius: 22,
+                          opens: true,
                         ),
-                        title: Text(name),
+                        title: Text.user(name),
                         subtitle: Text(
                           [
                             if (username != null) '@$username',
@@ -352,8 +355,8 @@ class _RequestDialogState extends State<_RequestDialog> {
             if (_error != null) setState(() => _error = null);
           },
           decoration: InputDecoration(
-            labelText: 'Présentez-vous',
-            errorText: _error,
+            labelText: tr('Présentez-vous'),
+            errorText: tr(_error),
             errorMaxLines: 3,
           ),
         ),
@@ -469,7 +472,7 @@ class _ContactRequestsPageState extends State<ContactRequestsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      Text.user(
                         request.name,
                         style: const TextStyle(
                           fontSize: 17,
@@ -479,7 +482,7 @@ class _ContactRequestsPageState extends State<ContactRequestsPage> {
                       if (request.username != null)
                         Text('@${request.username}'),
                       const SizedBox(height: 8),
-                      Text(request.message),
+                      Text.user(request.message),
                       const SizedBox(height: 12),
                       Wrap(
                         spacing: 8,

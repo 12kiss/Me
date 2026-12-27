@@ -48,6 +48,11 @@ if "com.colombe.colombe" not in text or 'android:host="connexion"' not in text:
         </activity>"""
     end = activity.end()
     text = text[: end - len("</activity>")] + login + text[end:]
+# La petite fenêtre vidéo quand on sort de l'application pendant un appel.
+if "supportsPictureInPicture" not in text:
+    text, added = re.subn(r'(android:name="\.MainActivity")', r'\1\n            android:supportsPictureInPicture="true"', text, count=1)
+    if added == 0:
+        raise SystemExit("MainActivity not found in the manifest.")
 # Android 11 et plus : sans cette ligne, la reconnaissance vocale reste invisible.
 if "android.speech.RecognitionService" not in text:
     entry = '<intent><action android:name="android.speech.RecognitionService" /></intent>'

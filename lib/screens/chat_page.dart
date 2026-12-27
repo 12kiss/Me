@@ -10,7 +10,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -1319,7 +1321,7 @@ class _ChatPageState extends State<ChatPage> {
             content: TextField(
               controller: reason,
               maxLength: 1000,
-              decoration: const InputDecoration(labelText: 'Motif'),
+              decoration: InputDecoration(labelText: tr('Motif')),
             ),
             actions: [
               TextButton(
@@ -1348,7 +1350,7 @@ class _ChatPageState extends State<ChatPage> {
             title: const Text('Rechercher un message'),
             content: TextField(
               controller: query,
-              decoration: const InputDecoration(labelText: 'Texte'),
+              decoration: InputDecoration(labelText: tr('Texte')),
             ),
             actions: [
               FilledButton(
@@ -1588,12 +1590,12 @@ class _ChatPageState extends State<ChatPage> {
                       final file = files[index];
                       return ListTile(
                         leading: const Icon(Icons.attach_file),
-                        title: Text(file.fileName),
+                        title: Text.user(file.fileName),
                         subtitle: Text(
                           '${(file.sizeBytes / 1048576).toStringAsFixed(1)} Mo',
                         ),
                         trailing: IconButton(
-                          tooltip: 'Enregistrer dans mon appareil',
+                          tooltip: tr('Enregistrer dans mon appareil'),
                           icon: const Icon(Icons.download_for_offline_outlined),
                           onPressed: () async {
                             try {
@@ -1890,7 +1892,7 @@ class _ChatPageState extends State<ChatPage> {
                           if (!mine && widget.isGroup && !follows)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 4),
-                              child: Text(
+                              child: Text.user(
                                 senderName,
                                 style: TextStyle(
                                   fontSize: 13.5,
@@ -1953,13 +1955,13 @@ class _ChatPageState extends State<ChatPage> {
         actions: [
           if (widget.isGroup || widget.counterpartId != null)
             IconButton(
-              tooltip: 'Appel vidéo',
+              tooltip: tr('Appel vidéo'),
               icon: const Icon(Icons.videocam_rounded, size: 25),
               onPressed: () => _call(audio: false),
             ),
           if (widget.isGroup || widget.counterpartId != null)
             IconButton(
-              tooltip: 'Appel audio',
+              tooltip: tr('Appel audio'),
               icon: const Icon(Icons.call_rounded, size: 25),
               onPressed: () => _call(audio: true),
             ),
@@ -1997,6 +1999,24 @@ class _ChatPageState extends State<ChatPage> {
                 name: widget.title,
                 radius: 21,
                 group: widget.isGroup,
+                opens: true,
+                actions: [
+                  (
+                    icon: Icons.call_rounded,
+                    label: 'Audio',
+                    onTap: () => _call(audio: true),
+                  ),
+                  (
+                    icon: Icons.videocam_rounded,
+                    label: 'Vidéo',
+                    onTap: () => _call(audio: false),
+                  ),
+                  (
+                    icon: Icons.info_outline_rounded,
+                    label: 'Infos',
+                    onTap: _openProfile,
+                  ),
+                ],
                 photoUrl: _avatars[widget.counterpartId],
                 design: _avatarDesigns[widget.counterpartId],
               ),
@@ -2005,7 +2025,7 @@ class _ChatPageState extends State<ChatPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    Text.user(
                       widget.title,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -2165,9 +2185,11 @@ class _ChatPageState extends State<ChatPage> {
                             isLabelVisible: waiting > 0,
                             label: Text('$waiting'),
                             child: RoundAction(
-                              tooltip: waiting > 0
-                                  ? '$waiting nouveaux messages'
-                                  : 'Aller en bas',
+                              tooltip: tr(
+                                waiting > 0
+                                    ? '$waiting nouveaux messages'
+                                    : 'Aller en bas',
+                              ),
                               icon: Icons.arrow_downward_rounded,
                               color: Nuit.raised,
                               size: 42,
@@ -2216,7 +2238,7 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Annuler',
+                      tooltip: tr('Annuler'),
                       onPressed: _cancelCompose,
                       icon: const Icon(Icons.close, color: Nuit.fort),
                     ),
@@ -2270,14 +2292,14 @@ class _ChatPageState extends State<ChatPage> {
                             },
                             onSubmitted: (_) => _send(),
                             decoration: InputDecoration(
-                              hintText: 'Message',
+                              hintText: tr('Message'),
                               contentPadding: const EdgeInsets.symmetric(
                                 vertical: 13,
                               ),
                               prefixIcon: IconButton(
-                                tooltip: _emojiOpen
-                                    ? 'Clavier'
-                                    : 'Choisir un emoji',
+                                tooltip: tr(
+                                  _emojiOpen ? 'Clavier' : 'Choisir un emoji',
+                                ),
                                 icon: Icon(
                                   _emojiOpen
                                       ? Icons.keyboard_rounded
@@ -2292,7 +2314,7 @@ class _ChatPageState extends State<ChatPage> {
                                 },
                               ),
                               suffixIcon: IconButton(
-                                tooltip: 'Joindre',
+                                tooltip: tr('Joindre'),
                                 onPressed: _uploadingAttachment
                                     ? null
                                     : _attach,
@@ -2315,13 +2337,13 @@ class _ChatPageState extends State<ChatPage> {
                       const SizedBox(width: 8),
                       if (!_hasText && _editing == null && !_sending)
                         GradientAction(
-                          tooltip: 'Enregistrer un vocal',
+                          tooltip: tr('Enregistrer un vocal'),
                           icon: Icons.mic_rounded,
                           onPressed: () => setState(() => _recording = true),
                         )
                       else
                         GradientAction(
-                          tooltip: 'Envoyer',
+                          tooltip: tr('Envoyer'),
                           icon: Icons.send_rounded,
                           busy: _sending,
                           onPressed: _send,

@@ -3,6 +3,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.PictureInPictureParams
 import android.app.Service
 import android.content.ContentValues
 import android.content.Intent
@@ -26,6 +27,8 @@ import android.os.Looper
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.MediaStore
 import android.util.DisplayMetrics
+import android.util.Rational
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -44,6 +47,19 @@ class MainActivity : FlutterActivity() {
     private var eye: ScreenEye? = null
     private var waitingFile: Pair<MethodCall, MethodChannel.Result>? = null
 
+    private var videoCall = false
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Le partage d'écran ouvre lui aussi une autre fenêtre : on n'y touche pas.
+        if (!videoCall || eye != null || waitingScreen != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        try {
+            enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(3, 4)).build())
+        } catch (error: Exception) {
+            // Certains téléphones n'ont pas la petite fenêtre.
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "colombe/contacts")
@@ -57,6 +73,18 @@ class MainActivity : FlutterActivity() {
                 } else {
                     waiting = result
                     requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), contactsRequest)
+                }
+            }
+        // Pendant un appel : écran allumé, et petite fenêtre vidéo si on sort.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "colombe/appel")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "set") {
+                    result.notImplemented()
+                } else {
+                    val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                    if (call.argument<Boolean>("awake") == true) window.addFlags(flag) else window.clearFlags(flag)
+                    videoCall = call.argument<Boolean>("video") == true
+                    result.success(null)
                 }
             }
         // Les emojis que ce téléphone ne sait pas dessiner.

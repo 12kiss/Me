@@ -1,5 +1,6 @@
 import 'package:barcode/barcode.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 /// Un QR code dessiné dans l'application : la clé ne part sur aucun site.
 class QrCode extends StatelessWidget {
@@ -9,7 +10,7 @@ class QrCode extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'QR code à scanner',
+    label: tr('QR code à scanner'),
     child: Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(

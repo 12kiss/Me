@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../widgets/nuit.dart';
 
@@ -130,10 +130,10 @@ class _SchoolPlanPageState extends State<SchoolPlanPage> {
               maxLength: 60,
               textCapitalization: TextCapitalization.sentences,
               onChanged: (_) => setState(() => _problem = null),
-              decoration: const InputDecoration(
-                hintText: 'Exemple : École complète',
+              decoration: InputDecoration(
+                hintText: tr('Exemple : École complète'),
                 prefixIcon: Icon(Icons.sell_rounded),
-                counterText: '',
+                counterText: tr(''),
               ),
             ),
             _label('Prix'),
@@ -144,10 +144,10 @@ class _SchoolPlanPageState extends State<SchoolPlanPage> {
                 decimal: true,
               ),
               onChanged: (_) => setState(() => _problem = null),
-              decoration: const InputDecoration(
-                hintText: 'Exemple : 25',
+              decoration: InputDecoration(
+                hintText: tr('Exemple : 25'),
                 prefixIcon: Icon(Icons.payments_rounded),
-                counterText: '',
+                counterText: tr(''),
               ),
             ),
             const SizedBox(height: 10),

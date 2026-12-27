@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../utils/ui_helpers.dart';
 import 'nuit.dart';
+import 'profile_photo.dart';
 
 /// Les visages dessinés de la simulation.
 class AvatarDesign {
@@ -201,7 +203,13 @@ class ColombeAvatar extends StatelessWidget {
     this.radius = 24,
     this.group = false,
     this.story = const [],
+    this.opens = false,
+    this.actions = const [],
   });
+
+  /// Toucher la photo l'ouvre en grand.
+  final bool opens;
+  final List<PhotoAction> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +220,7 @@ class ColombeAvatar extends StatelessWidget {
     final photo =
         !group && style == null && (photoUrl?.startsWith('https://') ?? false);
     final tint = Nuit.of(name);
-    return CustomPaint(
+    final face = CustomPaint(
       painter: story.isEmpty ? null : StoryRingPainter(story),
       child: Container(
         width: radius * 2,
@@ -245,10 +253,27 @@ class ColombeAvatar extends StatelessWidget {
         ),
       ),
     );
+    if (!opens || group) return face;
+    return Semantics(
+      button: true,
+      label: tr('Voir la photo de $name'),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showProfilePhoto(
+          context,
+          name: name,
+          photoUrl: photoUrl,
+          design: design,
+          actions: actions,
+        ),
+        child: face,
+      ),
+    );
   }
 
   Widget _initials() => Center(
-    child: Text(
+    child: Text.user(
       initialsFor(name),
       style: TextStyle(
         color: Nuit.tint(Nuit.of(name), .58),

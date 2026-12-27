@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../services/ai_memory.dart';
 import '../services/colombe_ai_service.dart';
@@ -519,17 +520,17 @@ class _AiAssistantPageState extends State<AiAssistantPage>
       actions: [
         if (_messages.isNotEmpty)
           IconButton(
-            tooltip: 'Nouvelle discussion',
+            tooltip: tr('Nouvelle discussion'),
             onPressed: _sending ? null : _fresh,
             icon: const Icon(Icons.add_comment_rounded),
           ),
         IconButton(
-          tooltip: 'Mes discussions',
+          tooltip: tr('Mes discussions'),
           onPressed: _sending ? null : _history,
           icon: const Icon(Icons.history_rounded),
         ),
         IconButton(
-          tooltip: 'Choisir la voix',
+          tooltip: tr('Choisir la voix'),
           onPressed: () => pickAiVoice(context),
           icon: const Icon(Icons.record_voice_over_rounded),
         ),
@@ -767,7 +768,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                       child: _FilePreview(file, ink: Nuit.fort, small: true),
                     ),
                     IconButton(
-                      tooltip: 'Retirer le fichier',
+                      tooltip: tr('Retirer le fichier'),
                       onPressed: () => setState(() => _file = null),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -790,7 +791,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                     : Row(
                         children: [
                           RoundAction(
-                            tooltip: 'Joindre une photo ou un document',
+                            tooltip: tr('Joindre une photo ou un document'),
                             icon: Icons.add_rounded,
                             color: Nuit.violet,
                             size: 48,
@@ -806,9 +807,9 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                               maxLines: 4,
                               maxLength: 4000,
                               onSubmitted: (_) => _send(),
-                              decoration: const InputDecoration(
-                                hintText: 'Pose ta question…',
-                                counterText: '',
+                              decoration: InputDecoration(
+                                hintText: tr('Pose ta question…'),
+                                counterText: tr(''),
                               ),
                             ),
                           ),
@@ -819,7 +820,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                               icon: Icons.stop_rounded,
                               color: Nuit.rouge,
                               size: 48,
-                              tooltip: 'Arrêter la réponse',
+                              tooltip: tr('Arrêter la réponse'),
                             )
                           else if (_hasText || _file != null)
                             RoundAction(
@@ -827,11 +828,11 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                               icon: Icons.send_rounded,
                               color: Nuit.cyan,
                               size: 48,
-                              tooltip: 'Envoyer',
+                              tooltip: tr('Envoyer'),
                             )
                           else ...[
                             RoundAction(
-                              tooltip: 'Envoyer un message audio',
+                              tooltip: tr('Envoyer un message audio'),
                               icon: Icons.mic_rounded,
                               color: Nuit.orange,
                               size: 48,
@@ -839,7 +840,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                             ),
                             const SizedBox(width: 6),
                             RoundAction(
-                              tooltip: 'Parler à voix haute',
+                              tooltip: tr('Parler à voix haute'),
                               icon: Icons.graphic_eq_rounded,
                               color: Nuit.rose,
                               size: 48,
@@ -890,7 +891,7 @@ class _FilePreview extends StatelessWidget {
         width: small ? 48 : 230,
         height: small ? 48 : null,
         fit: BoxFit.cover,
-        semanticLabel: 'Photo jointe',
+        semanticLabel: tr('Photo jointe'),
       ),
     );
     if (photo && !small) return picture;
@@ -900,7 +901,7 @@ class _FilePreview extends StatelessWidget {
         photo ? picture : Icon(Icons.description_rounded, color: ink, size: 30),
         const SizedBox(width: 10),
         Flexible(
-          child: Text(
+          child: Text.user(
             file.name,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,

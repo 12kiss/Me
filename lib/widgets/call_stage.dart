@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import 'colombe_avatar.dart';
 
@@ -285,9 +285,11 @@ class CallSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: step == 0
-        ? 'Appel pas encore envoyé'
-        : 'Étape $step sur 3 : ${_names[step - 1]}',
+    label: tr(
+      step == 0
+          ? 'Appel pas encore envoyé'
+          : 'Étape $step sur 3 : ${_names[step - 1]}',
+    ),
     child: ExcludeSemantics(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
@@ -314,7 +316,7 @@ class CallSteps extends StatelessWidget {
                 color: Colors.white.withValues(alpha: step > i ? 1 : .55),
               ),
               const SizedBox(width: 4),
-              Text(
+              Text.user(
                 name,
                 style: TextStyle(
                   fontSize: 12.5,
@@ -404,7 +406,7 @@ class CallPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: b.label,
+            tooltip: tr(b.label),
             onPressed: b.onPressed,
             style: IconButton.styleFrom(
               fixedSize: Size.square(size),
@@ -477,7 +479,7 @@ class CallPerson extends StatelessWidget {
                 radius: radius,
                 waves: phase == CallPhase.calling || phase == CallPhase.ringing,
               ),
-              Text(
+              Text.user(
                 name,
                 textAlign: TextAlign.center,
                 maxLines: 2,

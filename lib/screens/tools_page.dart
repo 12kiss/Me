@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../widgets/nuit.dart';
 import '../widgets/school_spaces.dart';

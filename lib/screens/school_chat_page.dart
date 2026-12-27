@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../widgets/nuit.dart';
 
@@ -71,7 +71,7 @@ class _SchoolChatPageState extends State<SchoolChatPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title)),
+    appBar: AppBar(title: Text.user(widget.title)),
     body: Column(
       children: [
         Expanded(
@@ -125,9 +125,9 @@ class _SchoolChatPageState extends State<SchoolChatPage> {
                   child: TextField(
                     controller: _input,
                     maxLength: 5000,
-                    decoration: const InputDecoration(
-                      hintText: 'Message de classe',
-                      counterText: '',
+                    decoration: InputDecoration(
+                      hintText: tr('Message de classe'),
+                      counterText: tr(''),
                     ),
                   ),
                 ),

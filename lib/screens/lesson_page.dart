@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -377,8 +378,8 @@ class _TopicPageState extends State<_TopicPage> {
           enabled: !_busy,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
-            hintText: 'Exemple : ${widget.subject.ideas.first}',
-            counterText: '',
+            hintText: tr('Exemple : ${widget.subject.ideas.first}'),
+            counterText: tr(''),
           ),
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _start(),
@@ -495,12 +496,12 @@ class _LessonViewState extends State<LessonView> {
       if (index == 0 && _lesson.intro.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: Text(
+          child: Text.user(
             _lesson.intro,
             style: const TextStyle(color: Nuit.aqua, fontSize: 16, height: 1.4),
           ),
         ),
-      Text(
+      Text.user(
         screen.title,
         style: const TextStyle(
           fontSize: 27,
@@ -510,7 +511,7 @@ class _LessonViewState extends State<LessonView> {
         ),
       ),
       const SizedBox(height: 10),
-      Text(screen.text, style: const TextStyle(fontSize: 17, height: 1.5)),
+      Text.user(screen.text, style: const TextStyle(fontSize: 17, height: 1.5)),
       const SizedBox(height: 22),
       LessonDrawing(screen),
     ]);
@@ -526,7 +527,7 @@ class _LessonViewState extends State<LessonView> {
       ),
     ),
     const SizedBox(height: 6),
-    Text(
+    Text.user(
       _lesson.ask,
       style: const TextStyle(
         fontSize: 24,
@@ -544,7 +545,7 @@ class _LessonViewState extends State<LessonView> {
         child: Row(
           children: [
             Expanded(
-              child: Text(
+              child: Text.user(
                 choice,
                 style: const TextStyle(
                   fontSize: 16,
@@ -566,7 +567,10 @@ class _LessonViewState extends State<LessonView> {
         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
       ),
       const SizedBox(height: 4),
-      Text(_lesson.why, style: const TextStyle(fontSize: 16, height: 1.45)),
+      Text.user(
+        _lesson.why,
+        style: const TextStyle(fontSize: 16, height: 1.45),
+      ),
       const SizedBox(height: 18),
       OutlinedButton.icon(
         onPressed: () => Navigator.push(
@@ -600,7 +604,7 @@ class _LessonViewState extends State<LessonView> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_lesson.title)),
+    appBar: AppBar(title: Text.user(_lesson.title)),
     body: SafeArea(
       child: Column(
         children: [
@@ -637,7 +641,7 @@ class _LessonViewState extends State<LessonView> {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: 'Écran précédent',
+                  tooltip: tr('Écran précédent'),
                   onPressed: _page == 0 ? null : () => _go(_page - 1),
                   icon: const Icon(Icons.arrow_back_rounded),
                 ),

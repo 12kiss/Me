@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../services/school_hours.dart';
 import '../utils/ui_helpers.dart';
@@ -96,8 +96,8 @@ class _SchoolHoursPageState extends State<SchoolHoursPage> {
       context: context,
       firstDate: DateTime(now.year, now.month, now.day),
       lastDate: DateTime(now.year + 2),
-      helpText: 'Du premier au dernier jour sans cours',
-      saveText: 'Choisir',
+      helpText: tr('Du premier au dernier jour sans cours'),
+      saveText: tr('Choisir'),
     );
     if (range == null || !mounted) return;
     final field = TextEditingController();
@@ -110,7 +110,7 @@ class _SchoolHoursPageState extends State<SchoolHoursPage> {
           autofocus: true,
           maxLength: 80,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(hintText: 'Vacances de Pâques'),
+          decoration: InputDecoration(hintText: tr('Vacances de Pâques')),
           onSubmitted: (value) => Navigator.pop(context, value),
         ),
         actions: [
@@ -184,7 +184,7 @@ class _SchoolHoursPageState extends State<SchoolHoursPage> {
                         ].join(' · '),
                         onTap: () => _edit(rule),
                         trailing: IconButton(
-                          tooltip: 'Supprimer',
+                          tooltip: tr('Supprimer'),
                           icon: const Icon(Icons.delete_outline_rounded),
                           onPressed: () => _remove(
                             'school_hours',
@@ -216,7 +216,7 @@ class _SchoolHoursPageState extends State<SchoolHoursPage> {
                             ? words.formatMediumDate(off.from)
                             : '${words.formatMediumDate(off.from)} → ${words.formatMediumDate(off.to)}',
                         trailing: IconButton(
-                          tooltip: 'Supprimer',
+                          tooltip: tr('Supprimer'),
                           icon: const Icon(Icons.delete_outline_rounded),
                           onPressed: () =>
                               _remove('school_days_off', off.id, off.name),
@@ -344,7 +344,7 @@ class _HoursEditorPageState extends State<HoursEditorPage> {
             DropdownButtonFormField<String?>(
               initialValue: widget.classes.containsKey(_klass) ? _klass : null,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Pour qui ?'),
+              decoration: InputDecoration(labelText: tr('Pour qui ?')),
               items: [
                 const DropdownMenuItem(child: Text('Toute l’école')),
                 for (final entry in widget.classes.entries)

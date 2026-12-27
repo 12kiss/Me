@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../services/contact_service.dart';
@@ -165,10 +165,10 @@ class _ListingSheetState extends State<ListingSheet> {
             controller: _city,
             textCapitalization: TextCapitalization.words,
             maxLength: 60,
-            decoration: const InputDecoration(
-              labelText: 'Votre ville',
+            decoration: InputDecoration(
+              labelText: tr('Votre ville'),
               prefixIcon: Icon(Icons.location_city_rounded),
-              counterText: '',
+              counterText: tr(''),
             ),
           ),
           const SizedBox(height: 8),

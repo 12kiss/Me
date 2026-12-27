@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../widgets/language_sheet.dart';
 import '../widgets/update_prompt.dart';
 import '../widgets/colombe_avatar.dart';
 import '../services/avatar_design_service.dart';
@@ -10,7 +11,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
+
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -386,9 +389,10 @@ class _ProfilePageState extends State<ProfilePage> {
                             photoUrl: _avatarUrl,
                             design: _avatarDesign,
                             radius: 54,
+                            opens: true,
                           ),
                         const SizedBox(height: 10),
-                        Text(
+                        Text.user(
                           _displayName,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
@@ -396,7 +400,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        Text(_email, textAlign: TextAlign.center),
+                        Text.user(_email, textAlign: TextAlign.center),
                         const SizedBox(height: 4),
                         Text(
                           _statusController.text.trim().isEmpty
@@ -561,20 +565,11 @@ class _ProfilePageState extends State<ProfilePage> {
                   builder: (context, code, _) => ListTile(
                     leading: const Icon(Icons.language),
                     title: Text(translate(context, 'Langue')),
-                    trailing: DropdownButton<String>(
-                      value: code,
-                      items: [
-                        for (final language
-                            in LanguageService.languages.entries)
-                          DropdownMenuItem(
-                            value: language.key,
-                            child: Text(language.value),
-                          ),
-                      ],
-                      onChanged: (code) {
-                        if (code != null) LanguageService.setLanguage(code);
-                      },
+                    trailing: Text.user(
+                      LanguageService.languages[code]!,
+                      style: const TextStyle(fontSize: 15),
                     ),
+                    onTap: () => showLanguages(context),
                   ),
                 ),
                 const SizedBox(height: 14),

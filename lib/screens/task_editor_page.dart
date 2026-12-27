@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../services/calendar.dart';
 import '../utils/ui_helpers.dart';
@@ -160,9 +160,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                   autofocus: widget.task == null,
                   maxLength: 120,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'Que dois-tu faire ?',
-                    counterText: '',
+                  decoration: InputDecoration(
+                    hintText: tr('Que dois-tu faire ?'),
+                    counterText: tr(''),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -172,9 +172,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                   maxLines: 5,
                   maxLength: 1000,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'Détails, si tu veux',
-                    counterText: '',
+                  decoration: InputDecoration(
+                    hintText: tr('Détails, si tu veux'),
+                    counterText: tr(''),
                   ),
                 ),
                 const SizedBox(height: 16),

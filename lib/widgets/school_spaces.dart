@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../services/language_service.dart';
 import 'nuit.dart';
@@ -634,7 +634,7 @@ class _AttendanceViewState extends State<AttendanceView> {
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Mois précédent',
+                    tooltip: tr('Mois précédent'),
                     onPressed: () => move(-1),
                     icon: const Icon(Icons.chevron_left_rounded),
                   ),
@@ -649,7 +649,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Mois suivant',
+                    tooltip: tr('Mois suivant'),
                     onPressed: () => move(1),
                     icon: const Icon(Icons.chevron_right_rounded),
                   ),

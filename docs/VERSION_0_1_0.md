@@ -305,3 +305,10 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Réagir à un message avec n'importe quel emoji (`20261227_emojis.sql`). Un à trois emojis seuls s'affichent en grand.
 - Mise à jour : une application par processeur, bien plus légère que l'application complète (`tool/android/alleger.sh`), avec la même signature et le même numéro.
 - Le téléchargement continue pendant qu'on écrit, montre la vitesse et le temps restant, se met en pause, et reprend au même endroit après une coupure ou une fermeture. L'empreinte est toujours vérifiée avant l'installation.
+
+## Mise à jour 55 : toute l'application dans ta langue, photo de profil, appel vidéo
+
+- Langues : 2 100 textes en anglais, swahili et lingala (`assets/langues`). `lib/ui.dart` donne un `Text` qui traduit seul ; les mots des personnes passent par `Text.user` et ne sont jamais traduits. Les seize autres langues traduisent encore seulement les menus, et l'application le dit. Le lingala doit être relu par une personne qui le parle bien.
+- Pour trouver les textes à traduire : `python3 -I tool/langues/extraire.py`.
+- Toucher une photo l'ouvre en grand, avec zoom, puis Message, Audio, Vidéo, Infos.
+- Appel vidéo : image plein écran, petite image à glisser et à échanger, boutons qui s'effacent, état du réseau, image plus légère (seule si le réseau est faible), micro coupé de l'autre, écran toujours allumé, petite fenêtre quand on sort (Android 8 et plus), et un appel qui se relie tout seul quand le réseau change.

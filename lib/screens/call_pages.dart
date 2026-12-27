@@ -3,7 +3,9 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -11,6 +13,7 @@ import '../widgets/colombe_avatar.dart';
 import '../widgets/nuit.dart';
 import '../utils/ui_helpers.dart';
 import '../services/screen_share.dart';
+import '../services/call_quality.dart';
 import '../services/call_history.dart';
 import '../services/call_sounds.dart';
 import '../services/ring_service.dart';
@@ -88,7 +91,7 @@ class CallRow extends StatelessWidget {
         ],
       ),
       trailing: IconButton(
-        tooltip: 'Rappeler',
+        tooltip: tr('Rappeler'),
         onPressed: onCall,
         icon: Icon(
           call.video ? Icons.videocam_rounded : Icons.call_rounded,
@@ -353,7 +356,7 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
                     radius: 21,
                     group: contact.isGroup,
                   ),
-                  title: Text(contact.title),
+                  title: Text.user(contact.title),
                   onTap: () => Navigator.pop(context, contact),
                 ),
             ],
@@ -602,7 +605,7 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
           radius: 22,
           group: contact.isGroup,
         ),
-        title: Text(
+        title: Text.user(
           contact.title,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -617,7 +620,7 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
           children: [
             if (!widget.startWithScreenShare)
               RoundAction(
-                tooltip: 'Appel audio avec ${contact.title}',
+                tooltip: tr('Appel audio avec ${contact.title}'),
                 icon: Icons.call_rounded,
                 color: Nuit.vert,
                 size: 42,
@@ -625,7 +628,7 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
               ),
             const SizedBox(width: 8),
             RoundAction(
-              tooltip: 'Appel vidéo avec ${contact.title}',
+              tooltip: tr('Appel vidéo avec ${contact.title}'),
               icon: widget.startWithScreenShare
                   ? Icons.screen_share_rounded
                   : Icons.videocam_rounded,
@@ -733,7 +736,7 @@ class _GroupCallPickerState extends State<GroupCallPicker> {
                   CheckboxListTile(
                     value: _chosen.contains(id),
                     secondary: ColombeAvatar(name: name, radius: 19),
-                    title: Text(name),
+                    title: Text.user(name),
                     onChanged: !_chosen.contains(id) && _chosen.length >= 3
                         ? null
                         : (on) => setState(
@@ -818,6 +821,21 @@ class _CallSessionPageState extends State<CallSessionPage> {
   bool _leaving = false;
   bool _slow = false;
   bool _rang = false;
+
+  /// Mon image en grand, et l'autre dans le coin.
+  bool _swapped = false;
+
+  /// Null : l'image remplit l'écran quand elle a la même forme que lui.
+  bool? _fill;
+  bool _panelShown = true;
+  bool _light = false;
+  bool _rear = false;
+  bool _remoteMicrophone = true;
+  bool _restarting = false;
+  int _badTimes = 0;
+  Alignment _corner = Alignment.topRight;
+  CallNet? _net;
+  Timer? _watch, _retry, _hide;
   String? _problem;
   String? _photo;
   int? _design;
@@ -901,16 +919,30 @@ class _CallSessionPageState extends State<CallSessionPage> {
         _lost?.cancel();
         _since ??= DateTime.now();
         CallSessionPage.talking = true;
+        _retry?.cancel();
+        _watch ??= Timer.periodic(
+          const Duration(seconds: 4),
+          (_) => unawaited(_listenNetwork()),
+        );
+        unawaited(limitVideo(_videoSender, light: _light));
+        _window();
+        _showPanel();
       case CallPhase.weak:
+        // Le Wi-Fi devient réseau mobile, ou l'inverse : celui qui a appelé
+        // cherche un nouveau chemin, sans couper l'appel.
+        _retry = Timer(const Duration(seconds: 2), _reconnect);
         _lost = Timer(
-          const Duration(seconds: 25),
+          const Duration(seconds: 45),
           () =>
               _finish(CallPhase.failed, problem: 'La connexion a été coupée.'),
         );
       default:
         _stopWaiting();
         _lost?.cancel();
+        _retry?.cancel();
+        _watch?.cancel();
         CallSessionPage.talking = false;
+        _window();
         if (before != CallPhase.prepare) {
           unawaited(
             CallSounds.play(
@@ -926,6 +958,92 @@ class _CallSessionPageState extends State<CallSessionPage> {
         }
     }
     if (mounted) setState(() {});
+  }
+
+  void _window() => unawaited(
+    CallWindow.set(
+      awake: !_phase.done && !_leaving,
+      video: !_phase.done && !_leaving && _showsVideo,
+    ),
+  );
+
+  /// Sur un téléphone, les boutons s'effacent pour laisser voir la personne.
+  void _showPanel() {
+    _hide?.cancel();
+    if (!_panelShown && mounted) setState(() => _panelShown = true);
+    if (_android) {
+      _hide = Timer(const Duration(seconds: 6), () {
+        if (mounted && _showsVideo && _phase == CallPhase.connected) {
+          setState(() => _panelShown = false);
+        }
+      });
+    }
+  }
+
+  Future<void> _listenNetwork() async {
+    final peer = _peer;
+    if (peer == null || _phase != CallPhase.connected) return;
+    try {
+      final net = await measureCall(peer);
+      if (net == null || !mounted) return;
+      _badTimes = net == CallNet.bad ? _badTimes + 1 : 0;
+      if (net != _net) setState(() => _net = net);
+      if (_badTimes >= 3 && _cameraOn && !_light) {
+        await _setLight(true);
+        if (mounted) showMsg(context, 'Image réduite pour garder l’appel.');
+      }
+    } catch (_) {
+      // Sans mesure, l'appel continue.
+    }
+  }
+
+  Future<void> _setLight(bool light) async {
+    setState(() => _light = light);
+    await limitVideo(_videoSender, light: light);
+  }
+
+  Future<void> _reconnect() async {
+    final peer = _peer;
+    if (peer == null || _phase != CallPhase.weak || _restarting) return;
+    _retry = Timer(const Duration(seconds: 12), _reconnect);
+    if (!widget.outgoing || _videoAnswer != null) return;
+    _restarting = true;
+    final answer = _videoAnswer = Completer<void>();
+    try {
+      await peer.setLocalDescription(
+        await peer.createOffer({'iceRestart': true}),
+      );
+      await _freshPaths(peer);
+      await _sendSignal({
+        'type': 'renego',
+        'restart': true,
+        'sdp': (await peer.getLocalDescription())?.sdp,
+      });
+      await answer.future.timeout(const Duration(seconds: 9));
+    } catch (_) {
+      if (identical(_videoAnswer, answer)) {
+        _videoAnswer = null;
+        try {
+          await peer.setLocalDescription(RTCSessionDescription('', 'rollback'));
+        } catch (_) {
+          // L'appel vient de finir.
+        }
+      }
+    } finally {
+      _restarting = false;
+    }
+  }
+
+  /// Les nouveaux chemins arrivent un peu après la demande.
+  Future<void> _freshPaths(RTCPeerConnection peer) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    for (var i = 0; i < 12; i++) {
+      if (peer.iceGatheringState ==
+          RTCIceGatheringState.RTCIceGatheringStateComplete) {
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
   }
 
   void _stopWaiting() {
@@ -1020,6 +1138,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
           _remoteRenderer.srcObject = event.streams.first;
           if (event.track.kind == 'video') _remoteVideo = true;
         });
+        _window();
       };
       peer.onConnectionState = (state) {
         if (!mounted) return;
@@ -1029,11 +1148,14 @@ class _CallSessionPageState extends State<CallSessionPage> {
           case RTCPeerConnectionState.RTCPeerConnectionStateDisconnected:
             if (_phase == CallPhase.connected) _go(CallPhase.weak);
           case RTCPeerConnectionState.RTCPeerConnectionStateFailed:
+            // Déjà ensemble : on essaie encore de se retrouver.
+            if (_since != null) {
+              if (_phase == CallPhase.connected) _go(CallPhase.weak);
+              break;
+            }
             _finish(
               CallPhase.failed,
-              problem: _since == null
-                  ? 'Vous n’avez pas pu être reliés. Le réseau de l’un de vous bloque les appels : essaie le Wi-Fi.'
-                  : 'La connexion a été coupée.',
+              problem: 'Vous n’avez pas pu être reliés. Le réseau de l’un de vous bloque les appels : essaie le Wi-Fi.',
             );
           default:
         }
@@ -1204,6 +1326,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
         }
         await peer.setRemoteDescription(RTCSessionDescription(sdp, 'offer'));
         await peer.setLocalDescription(await peer.createAnswer({}));
+        if (signal['restart'] == true) await _freshPaths(peer);
         final local = await peer.getLocalDescription();
         await _sendSignal({'type': 'renego_answer', 'sdp': local?.sdp});
       case 'renego_answer':
@@ -1213,6 +1336,10 @@ class _CallSessionPageState extends State<CallSessionPage> {
         _videoAnswer = null;
       case 'video':
         if (mounted) setState(() => _remoteVideo = signal['on'] == true);
+        _window();
+        _showPanel();
+      case 'mic':
+        if (mounted) setState(() => _remoteMicrophone = signal['on'] != false);
       case 'hangup':
         _finish(
           _since == null && widget.outgoing
@@ -1248,6 +1375,10 @@ class _CallSessionPageState extends State<CallSessionPage> {
     if (track == null) return;
     track.enabled = !track.enabled;
     setState(() => _microphoneOn = track.enabled);
+    unawaited(
+      _sendSignal({'type': 'mic', 'on': _microphoneOn})
+          .then((_) {}, onError: (Object _) {}),
+    );
   }
 
   /// Sur un téléphone Android, l'oreille ou le haut-parleur. Ailleurs, on coupe
@@ -1294,6 +1425,8 @@ class _CallSessionPageState extends State<CallSessionPage> {
       }
       _videoSender = added;
     }
+    // Un écran partagé doit rester lisible ; un visage peut être allégé.
+    unawaited(limitVideo(_videoSender, light: _light));
     await _tellVideo(true);
   }
 
@@ -1360,6 +1493,8 @@ class _CallSessionPageState extends State<CallSessionPage> {
     if (camera == null) return;
     try {
       await Helper.switchCamera(camera);
+      // Seule la caméra de devant se regarde comme dans un miroir.
+      _rear = !_rear;
     } catch (_) {
       if (mounted) showMsg(context, 'Il n’y a pas d’autre caméra.');
     }
@@ -1487,7 +1622,17 @@ class _CallSessionPageState extends State<CallSessionPage> {
 
   @override
   void dispose() {
-    for (final timer in [_progress, _limit, _late, _lost, _leave]) {
+    unawaited(CallWindow.set(awake: false, video: false));
+    for (final timer in [
+      _progress,
+      _limit,
+      _late,
+      _lost,
+      _leave,
+      _watch,
+      _retry,
+      _hide,
+    ]) {
       timer?.cancel();
     }
     if (_since != null) CallSessionPage.talking = false;
@@ -1586,6 +1731,13 @@ class _CallSessionPageState extends State<CallSessionPage> {
             : null,
         on: _sharingScreen,
       ),
+      if (_mineShown)
+        CallButton(
+          Icons.data_saver_on_rounded,
+          _light ? 'Image normale' : 'Image plus légère',
+          () => unawaited(_setLight(!_light)),
+          on: _light,
+        ),
       CallButton(
         Icons.call_end_rounded,
         'Raccrocher',
@@ -1601,58 +1753,136 @@ class _CallSessionPageState extends State<CallSessionPage> {
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) unawaited(_endCall());
     },
-    child: CallStage(
-      // Le lecteur reste présent en audio : c'est lui qui joue le son.
-      behind: _remoteRenderer.srcObject == null
-          ? null
-          : Opacity(
-              opacity: _showsVideo ? 1 : 0,
-              child: RTCVideoView(
-                _remoteRenderer,
-                objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
-              ),
-            ),
-      top: _showsVideo ? _videoTop() : null,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (!_showsVideo)
-            CallPerson(
-              name: widget.conversationTitle,
-              phase: _phase,
-              hint: _hint,
-              since: _since,
-              photoUrl: _photo,
-              design: _design,
-              steps: widget.outgoing,
-            ),
-          if (_mineShown && _localRenderer.srcObject != null)
-            Positioned(
-              right: 16,
-              top: 10,
-              width: 104,
-              height: 146,
-              child: Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0B1230),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white70, width: 2),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        // La petite fenêtre d'Android : seulement la personne.
+        if (_showsVideo && box.maxWidth < 260 && box.maxHeight < 420) {
+          return ColoredBox(
+            color: Colors.black,
+            child: _view(_remoteRenderer, mirror: false, fill: true),
+          );
+        }
+        final both = _showsVideo && _mineShown;
+        final big = both && _swapped ? _localRenderer : _remoteRenderer;
+        final shown = _panelShown || !_showsVideo;
+        return CallStage(
+          // Le lecteur reste présent en audio : c'est lui qui joue le son.
+          behind: _remoteRenderer.srcObject == null
+              ? null
+              : Opacity(
+                  opacity: _showsVideo ? 1 : 0,
+                  child: _view(
+                    big,
+                    mirror: big == _localRenderer && !_sharingScreen && !_rear,
+                    fill: _fill ?? _sameShape(big, box.biggest),
+                  ),
                 ),
-                child: RTCVideoView(
-                  _localRenderer,
-                  mirror: !_sharingScreen,
-                  objectFit: _sharingScreen
-                      ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain
-                      : RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+          top: _showsVideo && shown ? _videoTop() : null,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (_showsVideo)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _panelShown && _android
+                      ? setState(() => _panelShown = false)
+                      : _showPanel(),
+                  onDoubleTap: () => setState(
+                    () => _fill = !(_fill ?? _sameShape(big, box.biggest)),
+                  ),
+                )
+              else
+                CallPerson(
+                  name: widget.conversationTitle,
+                  phase: _phase,
+                  hint: _hint ?? _remoteNote,
+                  since: _since,
+                  photoUrl: _photo,
+                  design: _design,
+                  steps: widget.outgoing,
                 ),
-              ),
-            ),
-        ],
-      ),
-      panel: _panel(),
+              if (_mineShown && _localRenderer.srcObject != null)
+                _cornerView(both, box),
+            ],
+          ),
+          panel: shown ? _panel() : const SizedBox.shrink(),
+        );
+      },
     ),
   );
+
+  static bool _sameShape(RTCVideoRenderer view, Size screen) =>
+      view.videoWidth == 0 ||
+      (view.videoWidth > view.videoHeight) == (screen.width > screen.height);
+
+  Widget _view(
+    RTCVideoRenderer renderer, {
+    required bool mirror,
+    required bool fill,
+  }) => RTCVideoView(
+    renderer,
+    mirror: mirror,
+    objectFit: fill
+        ? RTCVideoViewObjectFit.RTCVideoViewObjectFitCover
+        : RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
+  );
+
+  /// La petite image : on la glisse dans un coin, on la touche pour échanger.
+  Widget _cornerView(bool both, BoxConstraints box) {
+    final small = both && _swapped ? _remoteRenderer : _localRenderer;
+    final mine = small == _localRenderer;
+    return AnimatedAlign(
+      duration: const Duration(milliseconds: 180),
+      alignment: _corner,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Semantics(
+          button: both,
+          label: tr('Échanger les images'),
+          child: GestureDetector(
+            onTap: both ? () => setState(() => _swapped = !_swapped) : null,
+            onPanEnd: (drag) {
+              final speed = drag.velocity.pixelsPerSecond;
+              final at = drag.globalPosition;
+              setState(
+                () => _corner = Alignment(
+                  (speed.dx.abs() > 300
+                          ? speed.dx > 0
+                          : at.dx > box.maxWidth / 2)
+                      ? 1
+                      : -1,
+                  (speed.dy.abs() > 300
+                          ? speed.dy > 0
+                          : at.dy > box.maxHeight / 2)
+                      ? 1
+                      : -1,
+                ),
+              );
+            },
+            child: Container(
+              width: 104,
+              height: 146,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B1230),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white70, width: 2),
+              ),
+              child: _view(
+                small,
+                mirror: mine && !_sharingScreen && !_rear,
+                fill: !(mine && _sharingScreen),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String? get _remoteNote => _phase == CallPhase.connected && !_remoteMicrophone
+      ? 'Son micro est coupé'
+      : null;
 
   Widget _videoTop() => Padding(
     padding: const EdgeInsets.only(top: 10),
@@ -1665,16 +1895,36 @@ class _CallSessionPageState extends State<CallSessionPage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
+          Text.user(
             widget.conversationTitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
           ),
           if (_phase == CallPhase.connected && _since != null)
-            CallTimer(_since!)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_net case final net? when net != CallNet.good) ...[
+                  Icon(
+                    net == CallNet.bad
+                        ? Icons.signal_cellular_alt_1_bar_rounded
+                        : Icons.signal_cellular_alt_2_bar_rounded,
+                    size: 17,
+                    semanticLabel: tr(net.label),
+                    color: net == CallNet.bad
+                        ? const Color(0xFFFF8A93)
+                        : const Color(0xFFFFD48A),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                CallTimer(_since!),
+              ],
+            )
           else
             Text(_phase.words),
+          if (_remoteNote case final note?)
+            Text(note, style: const TextStyle(fontSize: 13)),
         ],
       ),
     ),

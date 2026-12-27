@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/supabase_config.dart';
@@ -223,12 +224,12 @@ class _RecoveryPageState extends State<_RecoveryPage> {
               TextField(
                 controller: _password,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Mot de passe'),
+                decoration: InputDecoration(labelText: tr('Mot de passe')),
               ),
               TextField(
                 controller: _confirm,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Confirmer'),
+                decoration: InputDecoration(labelText: tr('Confirmer')),
               ),
               if (_error != null) Text(_error!),
               FilledButton(

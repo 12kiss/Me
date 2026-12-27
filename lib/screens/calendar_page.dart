@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/calendar.dart';
@@ -238,7 +240,7 @@ class _CalendarPageState extends State<CalendarPage> {
             Row(
               children: [
                 IconButton(
-                  tooltip: 'Mois précédent',
+                  tooltip: tr('Mois précédent'),
                   onPressed: () => _move(-1),
                   icon: const Icon(Icons.chevron_left_rounded),
                 ),
@@ -253,7 +255,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Mois suivant',
+                  tooltip: tr('Mois suivant'),
                   onPressed: () => _move(1),
                   icon: const Icon(Icons.chevron_right_rounded),
                 ),
@@ -507,8 +509,9 @@ class _DayCell extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    label:
-        '${MaterialLocalizations.of(context).formatFullDate(day)}${marks.isEmpty ? '' : ', ${marks.map((k) => calendarLook(k).name).join(', ')}'}',
+    label: tr(
+      '${MaterialLocalizations.of(context).formatFullDate(day)}${marks.isEmpty ? '' : ', ${marks.map((k) => calendarLook(k).name).join(', ')}'}',
+    ),
     excludeSemantics: true,
     child: InkResponse(
       onTap: onTap,
@@ -649,7 +652,7 @@ class EntryRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    Text.user(
                       entry.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -678,7 +681,7 @@ class EntryRow extends StatelessWidget {
               ),
             if (onCheck != null)
               IconButton(
-                tooltip: entry.done ? 'Remettre à faire' : 'C’est fait',
+                tooltip: tr(entry.done ? 'Remettre à faire' : 'C’est fait'),
                 onPressed: onCheck,
                 icon: Icon(
                   entry.done
@@ -795,7 +798,7 @@ class _Details extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Text(
+                        Text.user(
                           entry.title,
                           style: const TextStyle(
                             fontSize: 21,

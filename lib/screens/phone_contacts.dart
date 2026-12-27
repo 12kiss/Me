@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/contact_service.dart';
@@ -141,10 +142,10 @@ class _PhoneSheetState extends State<PhoneSheet> {
               controller: _name,
               textCapitalization: TextCapitalization.words,
               maxLength: 60,
-              decoration: const InputDecoration(
-                labelText: 'Nom',
+              decoration: InputDecoration(
+                labelText: tr('Nom'),
                 prefixIcon: Icon(Icons.person_outline_rounded),
-                counterText: '',
+                counterText: tr(''),
               ),
             ),
             const SizedBox(height: 12),
@@ -170,10 +171,10 @@ class _PhoneSheetState extends State<PhoneSheet> {
                 : null,
             onSubmitted: (_) => _busy ? null : _save(),
             decoration: InputDecoration(
-              labelText: 'Numéro de téléphone',
-              hintText: '0812 345 678',
+              labelText: tr('Numéro de téléphone'),
+              hintText: tr('0812 345 678'),
               prefixIcon: const Icon(Icons.phone_outlined),
-              errorText: _error,
+              errorText: tr(_error),
               errorMaxLines: 2,
             ),
           ),
@@ -431,7 +432,7 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
         icon: Icons.person_add_alt_1_rounded,
         size: 58,
         radius: 19,
-        tooltip: 'Nouveau contact',
+        tooltip: tr('Nouveau contact'),
         onPressed: _add,
       ),
       body: _failed
@@ -492,7 +493,7 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
                     contentPadding: const EdgeInsets.only(left: 14, right: 10),
                     minVerticalPadding: 10,
                     leading: ColombeAvatar(name: contact.name, radius: 28),
-                    title: Text(
+                    title: Text.user(
                       contact.name,
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
@@ -538,10 +539,11 @@ class PhonePersonTile extends StatelessWidget {
       leading: ColombeAvatar(
         name: own,
         radius: 28,
+        opens: true,
         photoUrl: person['avatar_url']?.toString(),
         design: person['avatar_design'] as int?,
       ),
-      title: Text(
+      title: Text.user(
         contact.name,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -604,7 +606,7 @@ class SuggestionCard extends StatelessWidget {
                   design: person['avatar_design'] as int?,
                 ),
                 const SizedBox(height: 10),
-                Text(
+                Text.user(
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -636,7 +638,7 @@ class SuggestionCard extends StatelessWidget {
             top: 0,
             right: 0,
             child: IconButton(
-              tooltip: 'Ne plus proposer $name',
+              tooltip: tr('Ne plus proposer $name'),
               visualDensity: VisualDensity.compact,
               onPressed: onHide,
               icon: const Icon(Icons.close_rounded, size: 18, color: Nuit.soft),

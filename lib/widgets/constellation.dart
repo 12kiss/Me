@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import 'colombe_brand.dart';
 import 'nuit.dart';
@@ -57,7 +57,7 @@ class _Constellation extends StatelessWidget {
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip: 'Retour',
+                        tooltip: tr('Retour'),
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(
                           Icons.arrow_back_rounded,

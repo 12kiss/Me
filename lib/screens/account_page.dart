@@ -3,7 +3,8 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../services/account_service.dart';
 import '../utils/ui_helpers.dart';
@@ -586,14 +587,14 @@ class _AskDialogState extends State<_AskDialog> {
       },
       onSubmitted: (_) => _submit(),
       decoration: InputDecoration(
-        labelText: widget.label,
-        helperText: widget.help,
+        labelText: tr(widget.label),
+        helperText: tr(widget.help),
         helperMaxLines: 3,
-        errorText: _error,
+        errorText: tr(_error),
         errorMaxLines: 3,
         suffixIcon: widget.secret
             ? IconButton(
-                tooltip: _hidden ? 'Afficher' : 'Masquer',
+                tooltip: tr(_hidden ? 'Afficher' : 'Masquer'),
                 onPressed: () => setState(() => _hidden = !_hidden),
                 icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
               )
@@ -664,8 +665,8 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
             DropdownButtonFormField<String>(
               initialValue: _reason,
               isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Pourquoi partez-vous ? (facultatif)',
+              decoration: InputDecoration(
+                labelText: tr('Pourquoi partez-vous ? (facultatif)'),
               ),
               items: [
                 for (final reason in _reasons)

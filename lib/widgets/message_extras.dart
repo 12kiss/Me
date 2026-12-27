@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../services/chat_service.dart';
 import '../utils/ui_helpers.dart';
@@ -44,7 +45,7 @@ class PollContent extends StatelessWidget {
             for (var i = 0; i < options.length; i++) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 12, bottom: 4),
-                child: Text(
+                child: Text.user(
                   options[i],
                   style: const TextStyle(
                     color: Nuit.aqua,
@@ -91,8 +92,9 @@ class PollContent extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   selected: mine == i,
-                  label:
-                      '${options[i]}, $count vote${count > 1 ? 's' : ''}, $percent',
+                  label: tr(
+                    '${options[i]}, $count vote${count > 1 ? 's' : ''}, $percent',
+                  ),
                   excludeSemantics: true,
                   child: Material(
                     color: Colors.black.withValues(alpha: .14),
@@ -138,7 +140,7 @@ class PollContent extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
-                                    child: Text(
+                                    child: Text.user(
                                       options[i],
                                       style: TextStyle(
                                         color: ink,
@@ -234,7 +236,7 @@ class _PollPageState extends State<PollPage> {
           autofocus: true,
           maxLength: 300,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Ta question'),
+          decoration: InputDecoration(labelText: tr('Ta question')),
         ),
         for (var i = 0; i < _options.length; i++)
           Padding(
@@ -244,8 +246,8 @@ class _PollPageState extends State<PollPage> {
               maxLength: 80,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                labelText: 'Réponse ${i + 1}',
-                counterText: '',
+                labelText: tr('Réponse ${i + 1}'),
+                counterText: tr(''),
               ),
             ),
           ),
@@ -308,7 +310,7 @@ Future<void> showMessageHistory(
               fontWeight: FontWeight.w700,
             ),
           ),
-          Text(body, style: const TextStyle(fontSize: 16)),
+          Text.user(body, style: const TextStyle(fontSize: 16)),
         ],
       ),
     );

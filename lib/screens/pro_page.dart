@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../services/contact_service.dart';
@@ -109,13 +109,13 @@ class ProCard extends StatelessWidget {
                         ),
                       ),
                       if (!preview)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(left: 6),
                           child: Icon(
                             Icons.verified_rounded,
                             color: Nuit.aqua,
                             size: 19,
-                            semanticLabel: 'Vérifié',
+                            semanticLabel: tr('Vérifié'),
                           ),
                         ),
                     ],
@@ -251,30 +251,30 @@ class _ProFormState extends State<_ProForm> {
         TextField(
           controller: _title,
           maxLength: 80,
-          decoration: const InputDecoration(
-            labelText: 'Ton métier',
-            helperText: 'Exemple : professeur de mathématiques',
+          decoration: InputDecoration(
+            labelText: tr('Ton métier'),
+            helperText: tr('Exemple : professeur de mathématiques'),
           ),
         ),
         TextField(
           controller: _subjects,
           maxLength: 200,
-          decoration: const InputDecoration(
-            labelText: 'Matières',
-            helperText: 'Sépare-les par une virgule',
+          decoration: InputDecoration(
+            labelText: tr('Matières'),
+            helperText: tr('Sépare-les par une virgule'),
           ),
         ),
         TextField(
           controller: _city,
           maxLength: 80,
-          decoration: const InputDecoration(labelText: 'Ville'),
+          decoration: InputDecoration(labelText: tr('Ville')),
         ),
         TextField(
           controller: _bio,
           maxLength: 600,
           minLines: 3,
           maxLines: 8,
-          decoration: const InputDecoration(labelText: 'Présente-toi'),
+          decoration: InputDecoration(labelText: tr('Présente-toi')),
         ),
         const SizedBox(height: 8),
         EnvolButton(

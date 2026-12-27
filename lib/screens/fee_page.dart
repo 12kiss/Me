@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../widgets/fee_list.dart';
@@ -177,7 +177,7 @@ class _FeePageState extends State<FeePage> {
         title: Text(widget.fee['title'].toString()),
         actions: [
           IconButton(
-            tooltip: 'Annuler ce frais',
+            tooltip: tr('Annuler ce frais'),
             onPressed: _cancelFee,
             icon: const Icon(Icons.delete_outline_rounded),
           ),
@@ -310,15 +310,15 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            labelText: 'Montant reçu (${widget.currency})',
-            helperText: 'Reste ${money(widget.left, widget.currency)}',
-            errorText: _error,
+            labelText: tr('Montant reçu (${widget.currency})'),
+            helperText: tr('Reste ${money(widget.left, widget.currency)}'),
+            errorText: tr(_error),
           ),
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _method,
-          decoration: const InputDecoration(labelText: 'Payé par'),
+          decoration: InputDecoration(labelText: tr('Payé par')),
           items: [
             for (final m in _methods.entries)
               DropdownMenuItem(value: m.key, child: Text(m.value)),

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../screens/school_wizard_page.dart' show newSchoolId;
@@ -250,7 +250,7 @@ class StudentNotesPage extends StatelessWidget {
               ].join(' · '),
               trailing: staff && row['cancelled_at'] == null
                   ? IconButton(
-                      tooltip: 'Annuler',
+                      tooltip: tr('Annuler'),
                       icon: const Icon(Icons.undo_rounded),
                       onPressed: () => _cancel(context, row, refresh),
                     )
@@ -344,16 +344,17 @@ class _NoteFormState extends State<_NoteForm> {
           TextField(
             controller: _title,
             maxLength: 80,
-            decoration: InputDecoration(labelText: 'Titre', errorText: _error),
+            decoration: InputDecoration(
+              labelText: tr('Titre'),
+              errorText: tr(_error),
+            ),
           ),
           TextField(
             controller: _body,
             maxLength: 500,
             minLines: 2,
             maxLines: 5,
-            decoration: const InputDecoration(
-              labelText: 'Détails (facultatif)',
-            ),
+            decoration: InputDecoration(labelText: tr('Détails (facultatif)')),
           ),
           EnvolButton(
             label: 'Enregistrer',
@@ -650,8 +651,8 @@ class _NurseryFormState extends State<_NurseryForm> {
               TextField(
                 controller: _nap,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Sieste, en minutes',
+                decoration: InputDecoration(
+                  labelText: tr('Sieste, en minutes'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -659,7 +660,7 @@ class _NurseryFormState extends State<_NurseryForm> {
                 controller: _with,
                 maxLength: 80,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'Reparti avec'),
+                decoration: InputDecoration(labelText: tr('Reparti avec')),
               ),
               if (_allowed.isNotEmpty)
                 Wrap(
@@ -667,7 +668,7 @@ class _NurseryFormState extends State<_NurseryForm> {
                   children: [
                     for (final person in _allowed)
                       ActionChip(
-                        label: Text(person),
+                        label: Text.user(person),
                         onPressed: () => setState(() => _with.text = person),
                       ),
                   ],
@@ -686,8 +687,8 @@ class _NurseryFormState extends State<_NurseryForm> {
                 minLines: 2,
                 maxLines: 4,
                 decoration: InputDecoration(
-                  labelText: 'Un mot pour le parent',
-                  errorText: _error,
+                  labelText: tr('Un mot pour le parent'),
+                  errorText: tr(_error),
                 ),
               ),
               EnvolButton(
@@ -862,7 +863,10 @@ class _ChildCardFormState extends State<_ChildCardForm> {
           maxLength: 500,
           minLines: 2,
           maxLines: 6,
-          decoration: InputDecoration(labelText: label, helperText: help),
+          decoration: InputDecoration(
+            labelText: tr(label),
+            helperText: tr(help),
+          ),
         ),
       );
 

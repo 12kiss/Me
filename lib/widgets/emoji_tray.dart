@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../services/emojis.dart';
 import 'nuit.dart';
@@ -108,14 +108,16 @@ class _EmojiTrayState extends State<EmojiTray> {
             children: [
               for (final (i, char) in [emoji.char, ...emoji.skins].indexed)
                 IconButton(
-                  tooltip: const [
-                    'Jaune',
-                    'Claire',
-                    'Moyennement claire',
-                    'Mate',
-                    'Foncée',
-                    'Très foncée',
-                  ][i],
+                  tooltip: tr(
+                    const [
+                      'Jaune',
+                      'Claire',
+                      'Moyennement claire',
+                      'Mate',
+                      'Foncée',
+                      'Très foncée',
+                    ][i],
+                  ),
                   isSelected: i == EmojiBook.tone,
                   onPressed: () => Navigator.pop(context, i),
                   icon: Text(char, style: const TextStyle(fontSize: 30)),
@@ -134,7 +136,7 @@ class _EmojiTrayState extends State<EmojiTray> {
 
   Widget _button(String char, {Emoji? emoji}) => Semantics(
     button: true,
-    label: emoji?.label ?? char,
+    label: tr(emoji?.label ?? char),
     excludeSemantics: true,
     child: InkResponse(
       radius: 24,
@@ -241,7 +243,7 @@ class _EmojiTrayState extends State<EmojiTray> {
     return Row(
       children: [
         IconButton(
-          tooltip: 'Chercher un emoji',
+          tooltip: tr('Chercher un emoji'),
           onPressed: () => setState(() => _searching = true),
           icon: const Icon(Icons.search_rounded, size: 21),
         ),
@@ -264,7 +266,7 @@ class _EmojiTrayState extends State<EmojiTray> {
                   child: Icon(
                     _icons[name] ?? Icons.circle_outlined,
                     size: 20,
-                    semanticLabel: name,
+                    semanticLabel: tr(name),
                     color: i == _current ? Nuit.aqua : Nuit.soft,
                   ),
                 ),
@@ -273,7 +275,7 @@ class _EmojiTrayState extends State<EmojiTray> {
           ),
         if (widget.onErase != null)
           IconButton(
-            tooltip: 'Effacer',
+            tooltip: tr('Effacer'),
             onPressed: widget.onErase,
             icon: const Icon(Icons.backspace_outlined, size: 20),
           ),
@@ -303,10 +305,10 @@ class _EmojiTrayState extends State<EmojiTray> {
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
                         isDense: true,
-                        hintText: 'Cœur, fête, Congo…',
+                        hintText: tr('Cœur, fête, Congo…'),
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: IconButton(
-                          tooltip: 'Fermer la recherche',
+                          tooltip: tr('Fermer la recherche'),
                           onPressed: () => setState(() {
                             _searching = false;
                             _field.clear();

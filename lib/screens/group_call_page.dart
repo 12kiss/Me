@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -881,7 +883,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
     padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
     child: Column(
       children: [
-        Text(
+        Text.user(
           widget.conversationTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

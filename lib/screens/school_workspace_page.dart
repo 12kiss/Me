@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:pdf/widgets.dart' as pdf;
 import 'package:url_launcher/url_launcher.dart';
@@ -794,9 +795,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                 DropdownButtonFormField<String>(
                   initialValue: _country,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Choisir un pays',
-                  ),
+                  decoration: InputDecoration(labelText: tr('Choisir un pays')),
                   items: [
                     const DropdownMenuItem(
                       value: '',
@@ -812,8 +811,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                 ),
                 const SizedBox(height: 10),
                 TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Nom ou code pays',
+                  decoration: InputDecoration(
+                    hintText: tr('Nom ou code pays'),
                     prefixIcon: Icon(Icons.search_rounded),
                   ),
                   onChanged: (v) => setState(() => _search = v),
@@ -830,7 +829,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                     ].join(' · '),
                     trailing: _platform
                         ? IconButton(
-                            tooltip: 'Abonnement',
+                            tooltip: tr('Abonnement'),
                             onPressed: () => _subscription(_id(s)),
                             icon: const Icon(Icons.receipt_long),
                           )
@@ -1926,7 +1925,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       trailing: add == null
           ? null
           : IconButton(
-              tooltip: 'Ajouter',
+              tooltip: tr('Ajouter'),
               onPressed: add,
               icon: const Icon(Icons.add),
             ),
@@ -2452,7 +2451,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             }),
             actions: [
               IconButton(
-                tooltip: 'Actualiser',
+                tooltip: tr('Actualiser'),
                 onPressed: _load,
                 icon: const Icon(Icons.refresh_rounded),
               ),
@@ -2487,7 +2486,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       actions: [
         if (widget.onSchools != null)
           IconButton(
-            tooltip: 'Autres écoles',
+            tooltip: tr('Autres écoles'),
             onPressed: widget.onSchools,
             icon: const Icon(Icons.swap_horiz_rounded),
           ),

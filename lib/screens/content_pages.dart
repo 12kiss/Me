@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../config/supabase_config.dart';
@@ -64,21 +64,21 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
     final answer = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(exercise.title),
+        title: Text.user(exercise.title),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: Text(exercise.instructions),
+              child: Text.user(exercise.instructions),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: controller,
               maxLines: 7,
               maxLength: 10000,
-              decoration: const InputDecoration(
-                labelText: 'Votre réponse',
+              decoration: InputDecoration(
+                labelText: tr('Votre réponse'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -119,7 +119,7 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
         title: const Text('Cours & PDF'),
         actions: [
           IconButton(
-            tooltip: 'Contenus hors connexion',
+            tooltip: tr('Contenus hors connexion'),
             icon: const Icon(Icons.offline_pin_outlined),
             onPressed: () => Navigator.push(
               context,
@@ -167,7 +167,7 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
                           color: Nuit.aqua,
                         ),
                       ),
-                      title: Text(resource.title),
+                      title: Text.user(resource.title),
                       subtitle: Text(
                         resource.description.isEmpty
                             ? resource.fileName
@@ -205,7 +205,7 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
                       return Card(
                         child: ListTile(
                           leading: const Icon(Icons.assignment_outlined),
-                          title: Text(exercise.title),
+                          title: Text.user(exercise.title),
                           subtitle: Text(
                             [
                               if (exercise.resourceTitle != null)
@@ -390,14 +390,14 @@ class _AgendaEventEditorState extends State<_AgendaEventEditor> {
               controller: _title,
               autofocus: true,
               maxLength: 180,
-              decoration: const InputDecoration(labelText: 'Titre'),
+              decoration: InputDecoration(labelText: tr('Titre')),
               validator: (value) =>
                   value?.trim().isNotEmpty == true ? null : 'Entrez un titre.',
             ),
             TextField(
               controller: _description,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Description'),
+              decoration: InputDecoration(labelText: tr('Description')),
             ),
             const SizedBox(height: 8),
             _dateTimeRow('Début', _startsAt, true),
@@ -490,16 +490,16 @@ class _LearningAdminPageState extends State<LearningAdminPage> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text.user(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             TextField(
               controller: title,
               maxLength: 180,
-              decoration: const InputDecoration(labelText: 'Titre'),
+              decoration: InputDecoration(labelText: tr('Titre')),
             ),
             TextField(
               controller: description,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Description'),
+              decoration: InputDecoration(labelText: tr('Description')),
             ),
           ],
         ),
@@ -564,18 +564,18 @@ class _LearningAdminPageState extends State<LearningAdminPage> {
                 TextField(
                   controller: title,
                   maxLength: 180,
-                  decoration: const InputDecoration(labelText: 'Titre'),
+                  decoration: InputDecoration(labelText: tr('Titre')),
                 ),
                 TextField(
                   controller: instructions,
                   maxLines: 5,
-                  decoration: const InputDecoration(labelText: 'Consigne'),
+                  decoration: InputDecoration(labelText: tr('Consigne')),
                 ),
                 if (resources.isNotEmpty)
                   DropdownButtonFormField<String?>(
                     initialValue: resourceId,
-                    decoration: const InputDecoration(
-                      labelText: 'Cours associé (facultatif)',
+                    decoration: InputDecoration(
+                      labelText: tr('Cours associé (facultatif)'),
                     ),
                     items: [
                       const DropdownMenuItem<String?>(
@@ -585,7 +585,7 @@ class _LearningAdminPageState extends State<LearningAdminPage> {
                       ...resources.map(
                         (item) => DropdownMenuItem<String?>(
                           value: item.id,
-                          child: Text(
+                          child: Text.user(
                             item.title,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -709,8 +709,8 @@ class _LearningAdminPageState extends State<LearningAdminPage> {
                       (item) => Card(
                         child: SwitchListTile(
                           value: item.published,
-                          title: Text(item.title),
-                          subtitle: Text(item.fileName),
+                          title: Text.user(item.title),
+                          subtitle: Text.user(item.fileName),
                           onChanged: (value) => _run(
                             () =>
                                 ProductContentService.setLearningResourcePublished(
@@ -735,14 +735,14 @@ class _LearningAdminPageState extends State<LearningAdminPage> {
                       (item) => Card(
                         child: SwitchListTile(
                           value: item.published,
-                          title: Text(item.title),
-                          subtitle: Text(
+                          title: Text.user(item.title),
+                          subtitle: Text.user(
                             item.instructions,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                           secondary: IconButton(
-                            tooltip: 'Voir les réponses',
+                            tooltip: tr('Voir les réponses'),
                             icon: const Icon(Icons.visibility_outlined),
                             onPressed: () => _showExerciseSubmissions(item),
                           ),
@@ -771,7 +771,7 @@ class _LearningAdminPageState extends State<LearningAdminPage> {
                           ? const SizedBox.shrink()
                           : Card(
                               child: ListTile(
-                                title: Text(item.title),
+                                title: Text.user(item.title),
                                 subtitle: Text(
                                   DateFormat('dd/MM/yyyy HH:mm')
                                       .format(item.startsAt),
@@ -876,7 +876,7 @@ class _LearningAdminPageState extends State<LearningAdminPage> {
                 : ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      Text(
+                      Text.user(
                         exercise.title,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
@@ -888,7 +888,7 @@ class _LearningAdminPageState extends State<LearningAdminPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
+                                Text.user(
                                   submission.studentName,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
@@ -957,7 +957,7 @@ class ConversationFilesPage extends StatelessWidget {
         title: const Text('Fichiers partagés'),
         actions: [
           IconButton(
-            tooltip: 'Hors connexion',
+            tooltip: tr('Hors connexion'),
             icon: const Icon(Icons.offline_pin_outlined),
             onPressed: () => Navigator.push(
               context,
@@ -995,12 +995,12 @@ class ConversationFilesPage extends StatelessWidget {
               return Card(
                 child: ListTile(
                   leading: const Icon(Icons.attach_file),
-                  title: Text(file.fileName),
+                  title: Text.user(file.fileName),
                   subtitle: Text(
                     '${file.conversationTitle ?? 'Conversation'} · ${_formatSize(file.sizeBytes)}',
                   ),
                   trailing: IconButton(
-                    tooltip: 'Enregistrer hors connexion',
+                    tooltip: tr('Enregistrer hors connexion'),
                     icon: const Icon(Icons.download_for_offline_outlined),
                     onPressed: () => _cache(context, file),
                   ),
@@ -1053,8 +1053,8 @@ class OfflineContentPage extends StatelessWidget {
                         ? Icons.picture_as_pdf_outlined
                         : Icons.insert_drive_file_outlined,
                   ),
-                  title: Text(item.title),
-                  subtitle: Text(item.fileName),
+                  title: Text.user(item.title),
+                  subtitle: Text.user(item.fileName),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -1062,7 +1062,7 @@ class OfflineContentPage extends StatelessWidget {
                     ),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Supprimer la copie locale',
+                    tooltip: tr('Supprimer la copie locale'),
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () async {
                       await ProductContentService.removeOfflineContent(item);
@@ -1095,7 +1095,7 @@ class OfflineContentViewer extends StatelessWidget {
   Widget build(BuildContext context) {
     if (kIsWeb) {
       return Scaffold(
-        appBar: AppBar(title: Text(item.title)),
+        appBar: AppBar(title: Text.user(item.title)),
         body: FutureBuilder(
           future: ProductContentService.readWebOffline(item),
           builder: (context, snapshot) {
@@ -1111,7 +1111,7 @@ class OfflineContentViewer extends StatelessWidget {
     }
     final file = File(item.localPath);
     return Scaffold(
-      appBar: AppBar(title: Text(item.title)),
+      appBar: AppBar(title: Text.user(item.title)),
       body: item.contentType == 'application/pdf'
           ? PdfViewer.file(item.localPath)
           : item.contentType.startsWith('image/')

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../widgets/nuit.dart';
 import '../widgets/school_orbit.dart';
@@ -220,9 +220,11 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                   TextField(
                     key: ValueKey(_country ?? 'countries'),
                     decoration: InputDecoration(
-                      hintText: _country == null
-                          ? 'Rechercher un pays'
-                          : 'Rechercher une école',
+                      hintText: tr(
+                        _country == null
+                            ? 'Rechercher un pays'
+                            : 'Rechercher une école',
+                      ),
                       prefixIcon: const Icon(Icons.search_rounded),
                     ),
                     onChanged: (v) => setState(() => _query = v),

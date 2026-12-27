@@ -64,6 +64,12 @@ verifie('appel relié', e.lien === 'connected' && f.lien === 'connected'); verif
 await presse(david, 'Activer la vidéo'); await david.waitForTimeout(5000); verifie('la vidéo arrive chez lui', (await etat(lui, 'vidéo')).image > 5); await shot(lui, 'tel_appel_5');
 await presse(lui, 'Activer la vidéo'); await lui.waitForTimeout(5000); verifie('sa vidéo arrive aussi', (await etat(david, 'vidéo')).image > 5); await shot(david, 'tel_appel_6');
 await presse(david, 'Couper la vidéo'); await shot(lui, 'tel_appel_7', 1500);
+// 3 bis. Le réseau change pendant l'appel : on se retrouve sans raccrocher
+const chemin = page => page.evaluate(() => /ice-ufrag:(\S+)/.exec(window.pcs.at(-1).localDescription.sdp)[1]);
+const avant = await chemin(david); await david.evaluate(() => { const pc = window.pcs.at(-1); Object.defineProperty(pc, 'connectionState', { configurable: true, get: () => 'disconnected' }); pc.dispatchEvent(new Event('connectionstatechange')); });
+verifie('l’écran dit que le réseau est faible', await dit(david, 'on se reconnecte', 4000)); await david.waitForTimeout(9000); await david.evaluate(() => { const pc = window.pcs.at(-1); delete pc.connectionState; pc.dispatchEvent(new Event('connectionstatechange')); }); await david.waitForTimeout(3000);
+{ const x = await etat(david, 'repris'), y = x.son; await david.waitForTimeout(3000); verifie('nouveau chemin trouvé, l’appel continue', avant !== await chemin(david) && x.lien === 'connected' && (await etat(david, 'repris 2')).son > y); }
+await presse(david, 'Couper le micro'); verifie('l’autre voit le micro coupé', await dit(lui, 'Son micro est coupé', 5000)); await presse(david, 'Remettre le micro');
 // 4. Raccrocher ferme l'appel des deux côtés
 await presse(david, 'Raccrocher'); verifie('l’autre voit la fin', await dit(lui, 'Appel terminé', 5000)); await lui.waitForTimeout(3500); verifie('plus aucun lien', (await etat(lui, 'fini')).lien === 'closed');
 // 5. Refuser

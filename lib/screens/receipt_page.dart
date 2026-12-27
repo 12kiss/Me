@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../ui.dart';
 
 import '../widgets/fee_list.dart';
 import '../widgets/nuit.dart';

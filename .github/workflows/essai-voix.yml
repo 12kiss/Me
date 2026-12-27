@@ -16,9 +16,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: flutter pub get && flutter test test/emoji_test.dart test/update_download_test.dart test/app_update_test.dart test/message_extras_test.dart test/chat_flow_test.dart test/screen_test.dart
+      - run: flutter pub get && flutter test
       - run: flutter build web --base-href /Me/app/ --no-wasm-dry-run
       - run: |
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
-          node tool/apercu/emojis.mjs
+          node tool/apercu/langues.mjs; node tool/apercu/appel.mjs

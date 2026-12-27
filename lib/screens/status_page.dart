@@ -4,7 +4,8 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../ui.dart';
 
 import '../services/media_service.dart';
 import '../services/status_service.dart';
@@ -238,7 +239,7 @@ class _StatusPageState extends State<StatusPage> {
       title: const GlowTitle('Statuts'),
       actions: [
         IconButton(
-          tooltip: 'Actualiser',
+          tooltip: tr('Actualiser'),
           onPressed: _load,
           icon: const Icon(Icons.refresh_rounded),
         ),
@@ -303,9 +304,9 @@ class _StatusPageState extends State<StatusPage> {
                         minLines: 1,
                         maxLines: 3,
                         textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(
-                          hintText: 'Écris ton statut…',
-                          counterText: '',
+                        decoration: InputDecoration(
+                          hintText: tr('Écris ton statut…'),
+                          counterText: tr(''),
                         ),
                       ),
                     ),
@@ -313,7 +314,7 @@ class _StatusPageState extends State<StatusPage> {
                     RoundAction(
                       icon: Icons.send_rounded,
                       color: Nuit.cyan,
-                      tooltip: 'Publier',
+                      tooltip: tr('Publier'),
                       busy: _sending,
                       size: 48,
                       onPressed: _publishText,
@@ -553,7 +554,7 @@ class _StatusViewerPageState extends State<StatusViewerPage>
               for (final person in people)
                 ListTile(
                   leading: ColombeAvatar(name: '${person['name']}', radius: 20),
-                  title: Text('${person['name']}'),
+                  title: Text.user('${person['name']}'),
                   trailing: Text(
                     '${person['reaction'] ?? ''}',
                     style: const TextStyle(fontSize: 22),
@@ -607,7 +608,7 @@ class _StatusViewerPageState extends State<StatusViewerPage>
         ),
       );
     }
-    final caption = Text(
+    final caption = Text.user(
       item.body,
       textAlign: TextAlign.center,
       style: TextStyle(
@@ -757,18 +758,18 @@ class _StatusViewerPageState extends State<StatusViewerPage>
                         ),
                         if (item.mine)
                           IconButton(
-                            tooltip: 'Supprimer ce statut',
+                            tooltip: tr('Supprimer ce statut'),
                             onPressed: _delete,
                             icon: const Icon(Icons.delete_outline_rounded),
                           )
                         else
                           IconButton(
-                            tooltip: 'Signaler ce statut',
+                            tooltip: tr('Signaler ce statut'),
                             onPressed: _report,
                             icon: const Icon(Icons.flag_outlined),
                           ),
                         IconButton(
-                          tooltip: 'Fermer',
+                          tooltip: tr('Fermer'),
                           onPressed: () => Navigator.pop(context),
                           icon: const Icon(Icons.close_rounded),
                         ),
@@ -805,7 +806,7 @@ class _StatusViewerPageState extends State<StatusViewerPage>
                                 horizontal: 5,
                               ),
                               child: IconButton(
-                                tooltip: 'Réagir $emoji',
+                                tooltip: tr('Réagir $emoji'),
                                 style: IconButton.styleFrom(
                                   fixedSize: const Size.square(50),
                                   backgroundColor: _reactions[item.id] == emoji
