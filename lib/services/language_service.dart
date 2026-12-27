@@ -131,7 +131,7 @@ class Words {
       return found == null ? null : french.replaceFirst(bare, found);
     }
     for (final hole in _holes) {
-      final found = hole.fill(french, say);
+      final found = hole.fill(french, say, _exact.containsKey);
       if (found != null) return found;
     }
     // « Classe · 6e A · avant le 12/01 » : morceau par morceau.
@@ -152,11 +152,9 @@ class _Hole {
     : weight = french.replaceAll(RegExp(r'\{\d\}|[^A-Za-zÀ-ÿ]'), '').length {
     final parts = french.split(_hole);
     start = parts.first;
-    final weak = weight < 5;
     final pattern = StringBuffer('^');
     for (final (i, part) in parts.indexed) {
-      // Un petit mot seul (« sur », « de ») ne compte que près d'un nombre.
-      if (i > 0) pattern.write(weak && i == 1 ? r'(\d.*?)' : '(.*?)');
+      if (i > 0) pattern.write('(.*?)');
       pattern.write(RegExp.escape(part));
     }
     _shape = RegExp('$pattern\$', dotAll: true);
@@ -167,10 +165,24 @@ class _Hole {
   late final String start;
   late final RegExp _shape;
 
-  String? fill(String french, String Function(String) say) {
+  static final _sure = RegExp(r'^(\d.*|s|)$', dotAll: true);
+
+  String? fill(
+    String french,
+    String Function(String) say,
+    bool Function(String) known,
+  ) {
     if (!french.startsWith(start)) return null;
     final match = _shape.firstMatch(french);
     if (match == null) return null;
+    // Un petit mot seul (« sur », « de ») ne compte qu'entre des nombres ou
+    // des mots connus : « Leçon sur les plantes » reste tel quel.
+    if (weight < 5) {
+      for (var i = 1; i <= match.groupCount; i++) {
+        final part = match[i]!;
+        if (!_sure.hasMatch(part) && !known(part)) return null;
+      }
+    }
     return said.replaceAllMapped(_hole, (hole) {
       final at = int.parse(hole[0]![1]) + 1;
       return at > match.groupCount ? '' : say(match[at]!);
