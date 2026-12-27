@@ -561,6 +561,10 @@ class _CommunityPageState extends State<CommunityPage> {
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
+              backgroundColor: Colors.transparent,
+              collapsedBackgroundColor: Colors.transparent,
+              shape: const Border(),
+              collapsedShape: const Border(),
               tilePadding: EdgeInsets.zero,
               childrenPadding: const EdgeInsets.only(bottom: 6),
               expandedAlignment: Alignment.topLeft,
