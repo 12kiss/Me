@@ -634,6 +634,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
           await _showPicture(ask: true);
       }
     } catch (error) {
+      debugPrint('ESSAI $error');
       if (!mounted) return;
       showMsg(
         context,
