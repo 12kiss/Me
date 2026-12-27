@@ -129,7 +129,7 @@ jobs:
           name: COLOMBE-Web-App
           path: site/app
       - name: Écrans du site, pris dans l'application du jour
-        run: mv site/app/ecrans/*.webp site/img/ && rmdir site/app/ecrans
+        run: mkdir -p site/img && mv site/app/ecrans/*.webp site/img/ && rmdir site/app/ecrans
       - name: Build version and checksum manifest
         run: python site/build_manifest.py
       - name: Upload website
