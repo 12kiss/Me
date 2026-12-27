@@ -242,3 +242,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 ## Mise à jour 46 : COLOMBE IA crée des images
 
 - Une image à partir d'une description, 3 par jour et par personne, 200 par jour au total. Demande contrôlée avant création.
+
+## Mise à jour 47 : le calendrier
+
+- Mois avec cours, devoirs, événements et tâches privées, détails complets, retards et jours à venir, lisible sans réseau.
+- Tâches privées : catégorie, répétition, rappel, à cocher. Chacun ne voit que les siennes.

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_spaces.dart';
 import 'ai_assistant_page.dart';
+import 'calendar_page.dart';
 import 'content_pages.dart';
 import 'home_page.dart';
 import 'payment_page.dart';
@@ -149,7 +150,7 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
         Nuit.rouge,
         'Interrogations et examens',
         'Calendrier de l’école',
-        (_) => const SchoolAgendaPage(),
+        (_) => const CalendarPage(),
       ),
       LevelFeature(
         Icons.groups_rounded,

@@ -7,6 +7,7 @@ import '../config/supabase_config.dart';
 import '../services/notice_service.dart';
 import 'chat_page.dart';
 import 'contact_pages.dart';
+import 'calendar_page.dart';
 import 'content_pages.dart';
 import 'platform_console_page.dart';
 import 'pro_page.dart';
@@ -68,7 +69,7 @@ Future<void> openNotice(
     case 'school' when school != null:
       await openSchool(context, school);
     case 'agenda':
-      await push(const SchoolAgendaPage());
+      await push(const CalendarPage());
     case 'library':
       await push(const LearningResourcesPage());
     case 'requests':

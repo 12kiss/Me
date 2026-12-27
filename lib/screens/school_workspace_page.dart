@@ -19,6 +19,7 @@ import 'chat_page.dart';
 import 'contact_pages.dart';
 import 'fee_page.dart';
 import 'notices_page.dart';
+import 'calendar_page.dart';
 import 'lesson_page.dart';
 import 'school_chat_page.dart';
 import 'payment_page.dart';
@@ -604,6 +605,16 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const SchoolLevelsPage()),
+                  ),
+                ),
+                GlowRow(
+                  icon: Icons.calendar_month_rounded,
+                  color: Nuit.vert,
+                  title: 'Calendrier',
+                  subtitle: 'Cours, devoirs et tâches privées',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CalendarPage()),
                   ),
                 ),
                 GlowRow(

@@ -43,11 +43,13 @@ const GUIDES: Record<string, string> = {
   reunion: "Faire une réunion vidéo : Touche « Appels » en bas. Touche « Nouvelle réunion ». Choisis jusqu’à 3 personnes, puis lance la réunion.",
   themes: "Changer le thème : Touche les trois points en haut. Choisis « Thèmes ». Touche un thème pour le voir, puis « Appliquer ce thème ».",
   lecon: "Comprendre une matière en images : Touche la petite colombe à droite. Touche « Comprendre une matière ». Choisis ta matière, puis écris le sujet.",
+  calendrier: "Ajouter une tâche au calendrier : Touche le calendrier en haut. Touche un jour pour voir le détail, puis « Ajouter une tâche ». Écris la tâche, choisis la date et le rappel, puis enregistre.",
 };
 const APP = `
 Tu connais bien COLOMBE, une application de messagerie et d'école créée par Ngbadhego David, à Bunia, en RDC. Elle marche sur Android, sur Windows et dans le navigateur, sur colombeapp.com. En bas : Messages, Appels, la colombe (tous les outils), École, Profil. Les statuts sont en haut des messages.
 Messages : discussions privées et groupes, photos, documents, musique, vocaux, sondages, réactions, archives, favoris. Statuts visibles 24 heures.
 Appels : réunion vidéo jusqu'à 4 personnes, appel audio ou vidéo, partage d'écran, journal des appels reçus, passés et manqués. Un nombre rouge montre les messages non lus et les appels manqués.
+Calendrier : cours, devoirs, événements et tâches privées, jour par jour, avec les détails. Une tâche peut revenir chaque jour, semaine ou mois et envoyer un rappel ; personne d'autre ne la voit. On l'ouvre en haut des messages, dans École et dans Outils.
 Images : COLOMBE IA crée une image à partir d'une description écrite, trois par jour et par personne.
 Comprendre une matière : douze matières, une leçon en écrans avec des dessins et une question. On la trouve ici, dans École et dans Outils.
 Trouver quelqu'un : par son nom ou son @nom d'utilisateur, par son numéro, par les contacts du téléphone, par la ville ou les suggestions. La recherche par nom et la liste par ville sont réservées aux 18 ans et plus qui l'acceptent. La première fois, une personne inconnue reçoit une demande. Un élève n'est visible que dans son école.

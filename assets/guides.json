@@ -18,5 +18,6 @@
 {"id":"appel","title":"Appeler en audio ou en vidéo","steps":[{"text":"Ouvre une discussion.","tap":[215,372]},{"text":"Touche le téléphone pour un appel audio, ou la caméra pour la vidéo.","tap":[368,33],"stop":true}]},
 {"id":"reunion","title":"Faire une réunion vidéo","steps":[{"text":"Touche « Appels » en bas.","tap":[130,850]},{"text":"Touche « Nouvelle réunion ».","tap":[64,120]},{"text":"Choisis jusqu’à 3 personnes, puis lance la réunion."}]},
 {"id":"themes","title":"Changer le thème","steps":[{"text":"Touche les trois points en haut.","tap":[408,28]},{"text":"Choisis « Thèmes ».","tap":[330,328]},{"text":"Touche un thème pour le voir, puis « Appliquer ce thème »."}]},
-{"id":"lecon","title":"Comprendre une matière en images","steps":[{"text":"Touche la petite colombe à droite.","tap":[386,709]},{"text":"Touche « Comprendre une matière ».","tap":[215,553]},{"text":"Choisis ta matière, puis écris le sujet."}]}
+{"id":"lecon","title":"Comprendre une matière en images","steps":[{"text":"Touche la petite colombe à droite.","tap":[386,709]},{"text":"Touche « Comprendre une matière ».","tap":[215,553]},{"text":"Choisis ta matière, puis écris le sujet."}]},
+{"id":"calendrier","title":"Ajouter une tâche au calendrier","steps":[{"text":"Touche le calendrier en haut.","tap":[324,28]},{"text":"Touche un jour pour voir le détail, puis « Ajouter une tâche ».","tap":[330,858]},{"text":"Écris la tâche, choisis la date et le rappel, puis enregistre."}]}
 ]

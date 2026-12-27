@@ -4,7 +4,7 @@ import '../widgets/nuit.dart';
 import '../widgets/school_spaces.dart';
 import 'ai_assistant_page.dart';
 import 'call_pages.dart';
-import 'content_pages.dart';
+import 'calendar_page.dart';
 import 'help_page.dart';
 import 'home_page.dart';
 import 'lesson_page.dart';
@@ -50,8 +50,8 @@ class ToolsPage extends StatelessWidget {
                 (
                   Icons.calendar_month_rounded,
                   Nuit.vert,
-                  'Agenda',
-                  const SchoolAgendaPage(),
+                  'Calendrier',
+                  const CalendarPage(),
                 ),
                 (
                   Icons.auto_awesome_rounded,

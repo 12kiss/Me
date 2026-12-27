@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/account_service.dart';
+import '../services/calendar.dart';
 import '../services/call_history.dart';
 import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
@@ -26,6 +27,7 @@ import '../services/status_service.dart';
 import '../utils/ui_helpers.dart';
 import 'account_page.dart';
 import 'ai_assistant_page.dart';
+import 'calendar_page.dart';
 import 'chat_page.dart';
 import 'contact_pages.dart';
 import 'group_pages.dart';
@@ -515,7 +517,7 @@ class _HomePageState extends State<HomePage> {
     try {
       final now = DateTime.now();
       final midnight = DateTime(now.year, now.month, now.day + 1);
-      final found = await Future.wait([
+      final found = await Future.wait<List<Map<String, dynamic>>>([
         supabase
             .from('school_items')
             .select('title, starts_at')
@@ -537,6 +539,16 @@ class _HomePageState extends State<HomePage> {
             )
             .order('due_at', ascending: true)
             .limit(20),
+        const CalendarService().taskRows().then(
+          (rows) => [
+            for (final entry in CalendarData({'tasks': rows}).on(now))
+              if (!entry.done)
+                <String, dynamic>{
+                  'title': entry.title,
+                  'at': entry.allDay ? null : hourOf(entry.start),
+                },
+          ],
+        ),
       ]);
       String hour(Object? value) {
         final time = DateTime.parse(value.toString()).toLocal();
@@ -558,8 +570,12 @@ class _HomePageState extends State<HomePage> {
             '📅 ${found[0].take(3).map((r) => '${r['title']} à ${hour(r['starts_at'])}').join(' · ')}',
           if (found[1].isNotEmpty)
             '📝 À rendre : ${found[1].take(3).map((r) => r['title']).join(', ')}',
+          if (found[2].isNotEmpty)
+            '✅ À faire : ${found[2].take(3).map((r) => r['title']).join(', ')}',
         ];
         _allToday = [
+          for (final r in found[2])
+            '✅ ${r['at'] == null ? '' : '${r['at']} · '}${r['title']}',
           for (final r in found[0])
             '📅 ${hour(r['starts_at'])} · ${r['title']}',
           for (final r in found[1])
@@ -1618,6 +1634,15 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
         actions: [
+          if (!groups)
+            IconButton(
+              tooltip: 'Calendrier',
+              icon: const Icon(Icons.calendar_month_outlined),
+              onPressed: () async {
+                await _push(const CalendarPage());
+                await _loadToday();
+              },
+            ),
           const NoticeBell(),
           if (!groups)
             PopupMenuButton<VoidCallback>(
