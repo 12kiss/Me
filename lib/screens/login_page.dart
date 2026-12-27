@@ -200,7 +200,7 @@ class _LoginPageState extends State<LoginPage> {
                   const Text(
                     'Le savoir prend son envol.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, color: Color(0xFFE0E4FF)),
+                    style: TextStyle(fontSize: 16, color: Nuit.fort70),
                   ),
                   const SizedBox(height: 18),
                   Container(

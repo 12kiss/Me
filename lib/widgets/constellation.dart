@@ -10,10 +10,20 @@ enum ConstellationStar { help, assistant, code, report, homework }
 
 const _stars = [
   (ConstellationStar.help, 'Aide', Icons.help_outline_rounded, Nuit.bleu),
-  (ConstellationStar.assistant, 'Assistant', Icons.smart_toy_outlined, Nuit.violet),
+  (
+    ConstellationStar.assistant,
+    'Assistant',
+    Icons.smart_toy_outlined,
+    Nuit.violet,
+  ),
   (ConstellationStar.code, 'Mon code', Icons.key_rounded, Nuit.orange),
   (ConstellationStar.report, 'Bulletin', Icons.bar_chart_rounded, Nuit.cyan),
-  (ConstellationStar.homework, 'Devoirs', Icons.assignment_outlined, Nuit.rouge),
+  (
+    ConstellationStar.homework,
+    'Devoirs',
+    Icons.assignment_outlined,
+    Nuit.rouge,
+  ),
 ];
 
 /// Ouvre la constellation et rend le raccourci choisi (rien avec la flèche retour).
@@ -67,10 +77,12 @@ class _Constellation extends StatelessWidget {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, box) {
-                    final radius = math.max(
-                      90.0,
-                      math.min(box.maxWidth, box.maxHeight) / 2 - 62,
-                    ).clamp(90.0, 190.0);
+                    final radius = math
+                        .max(
+                          90.0,
+                          math.min(box.maxWidth, box.maxHeight) / 2 - 62,
+                        )
+                        .clamp(90.0, 190.0);
                     final center = Offset(box.maxWidth / 2, box.maxHeight / 2);
                     return AnimatedBuilder(
                       animation: grow,

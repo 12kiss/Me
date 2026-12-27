@@ -45,7 +45,7 @@ class CallRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final missed = !call.mine && call.status == 'missed';
-    final color = missed ? const Color(0xFFFF8A8A) : Nuit.soft;
+    final color = missed ? Nuit.alerte : Nuit.soft;
     final word = call.mine
         ? (call.status == 'answered' ? 'Appel passé' : 'Sans réponse')
         : switch (call.status) {

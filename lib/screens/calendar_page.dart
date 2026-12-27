@@ -536,7 +536,7 @@ class _DayCell extends StatelessWidget {
                       : FontWeight.w600,
                   color: outside && !selected
                       ? Nuit.soft.withValues(alpha: .5)
-                      : Colors.white,
+                      : Nuit.fort,
                 ),
               ),
             ),
@@ -683,7 +683,7 @@ class EntryRow extends StatelessWidget {
                   color: entry.done
                       ? Nuit.vert
                       : late
-                      ? const Color(0xFFFF8A8A)
+                      ? Nuit.alerte
                       : Nuit.soft,
                 ),
               ),
@@ -711,7 +711,7 @@ class _Tag extends StatelessWidget {
       style: TextStyle(
         fontSize: 12.5,
         fontWeight: FontWeight.w800,
-        color: Color.lerp(color, Colors.white, .45),
+        color: Nuit.tint(color, .45),
       ),
     ),
   );

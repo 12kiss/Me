@@ -288,7 +288,7 @@ class SoonBadge extends StatelessWidget {
     decoration: BoxDecoration(
       color: const Color(0x33FFD48A),
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xFFFFD48A)),
+      border: Border.all(color: Nuit.attention),
     ),
     child: const Text('Bientôt', style: TextStyle(fontSize: 12)),
   );

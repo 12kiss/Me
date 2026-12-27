@@ -98,6 +98,7 @@ const open = async (w, h, signedIn, scale = 1) => {
   await page.route(/supabase\.co/, answer);
   await page.routeWebSocket(/supabase\.co/, () => {});
   if (signedIn) await page.addInitScript(s => localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', s), JSON.stringify(session));
+  if (process.env.THEME) await page.addInitScript(t => localStorage.setItem('flutter.colombe_theme', JSON.stringify(t)), process.env.THEME);
   await page.goto(`http://localhost:8099${base}`); await page.waitForTimeout(9000);
   return page;
 };

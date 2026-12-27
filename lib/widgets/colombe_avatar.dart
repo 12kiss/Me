@@ -233,7 +233,7 @@ class ColombeAvatar extends StatelessWidget {
               : group
               ? Icon(
                   Icons.groups_rounded,
-                  color: Color.lerp(tint, Colors.white, .5),
+                  color: Nuit.tint(tint, .5),
                   size: radius,
                 )
               : style != null
@@ -251,7 +251,7 @@ class ColombeAvatar extends StatelessWidget {
     child: Text(
       initialsFor(name),
       style: TextStyle(
-        color: Color.lerp(Nuit.of(name), Colors.white, .58),
+        color: Nuit.tint(Nuit.of(name), .58),
         fontWeight: FontWeight.w700,
         fontSize: radius * .7,
       ),
@@ -275,7 +275,7 @@ class StoryRingPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeWidth = 2.4;
-      parts[i] ? line.shader = fresh : line.color = const Color(0xFF3A455C);
+      parts[i] ? line.shader = fresh : line.color = Nuit.trait;
       canvas.drawArc(
         area,
         -math.pi / 2 + turn * i / parts.length + gap / 2,

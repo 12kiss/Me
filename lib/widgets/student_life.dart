@@ -677,7 +677,7 @@ class _NurseryFormState extends State<_NurseryForm> {
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Text(
                     '⚠️ Cette personne n’est pas dans la liste du parent. Appelle le parent avant de laisser partir l’enfant.',
-                    style: TextStyle(color: Color(0xFFFFD48A)),
+                    style: TextStyle(color: Nuit.attention),
                   ),
                 ),
               TextField(

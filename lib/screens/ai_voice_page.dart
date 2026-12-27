@@ -880,7 +880,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: _words.isEmpty ? 12 : 16,
-                          color: _words.isEmpty ? Nuit.soft : Colors.white,
+                          color: _words.isEmpty ? Nuit.soft : Nuit.fort,
                         ),
                       ),
                     ],

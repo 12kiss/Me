@@ -109,12 +109,8 @@ Future<MessageChoice?> showMessageActions(
             for (final entry in labels.entries)
               if (actions.contains(entry.key))
                 ListTile(
-                  iconColor: red.contains(entry.key)
-                      ? const Color(0xFFFF8A8A)
-                      : Nuit.aqua,
-                  textColor: red.contains(entry.key)
-                      ? const Color(0xFFFF8A8A)
-                      : Colors.white,
+                  iconColor: red.contains(entry.key) ? Nuit.alerte : Nuit.aqua,
+                  textColor: red.contains(entry.key) ? Nuit.alerte : Nuit.fort,
                   leading: Icon(entry.value.$1),
                   title: Text(translate(context, entry.value.$2)),
                   onTap: () =>
@@ -174,7 +170,7 @@ class MessageContent extends StatelessWidget {
     final failed = message['failed'] == true;
     final time = DateTime.tryParse(message['created_at']?.toString() ?? '')
         ?.toLocal();
-    const ink = Colors.white;
+    final ink = mine ? Colors.white : Nuit.fort;
     final soft = mine ? const Color(0xD9FFFFFF) : Nuit.soft;
     final text = Text(
       deleted ? 'Message supprimé' : (message['body'] ?? '').toString(),
@@ -247,7 +243,7 @@ class MessageContent extends StatelessWidget {
                 ),
               ],
               if (failed)
-                const Text(
+                Text(
                   ' Toucher pour réessayer',
                   style: TextStyle(fontSize: 12, color: ink),
                 ),
@@ -261,7 +257,7 @@ class MessageContent extends StatelessWidget {
                   ),
                   padding: EdgeInsets.zero,
                   onPressed: onDiscard,
-                  icon: const Icon(Icons.delete_outline, size: 17, color: ink),
+                  icon: Icon(Icons.delete_outline, size: 17, color: ink),
                 ),
             ],
           );
@@ -275,7 +271,7 @@ class MessageContent extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 6),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: .13),
+              color: Colors.black.withValues(alpha: mine ? .13 : .07),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Column(
@@ -283,7 +279,7 @@ class MessageContent extends StatelessWidget {
               children: [
                 Text(
                   quotedAuthor ?? 'Membre',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: ink,
@@ -354,14 +350,14 @@ class MessageContent extends StatelessWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: .16),
+                      color: Colors.black.withValues(alpha: mine ? .16 : .08),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       entry.value > 1
                           ? '${entry.key} ${entry.value}'
                           : entry.key,
-                      style: const TextStyle(fontSize: 13, color: ink),
+                      style: TextStyle(fontSize: 13, color: ink),
                     ),
                   ),
               ],

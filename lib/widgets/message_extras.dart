@@ -47,7 +47,7 @@ class PollContent extends StatelessWidget {
                 child: Text(
                   options[i],
                   style: const TextStyle(
-                    color: Color(0xFF8EE9F7),
+                    color: Nuit.aqua,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -115,7 +115,7 @@ class PollContent extends StatelessWidget {
                                 widthFactor: share,
                                 heightFactor: 1,
                                 child: ColoredBox(
-                                  color: Colors.white.withValues(alpha: .38),
+                                  color: widget.ink.withValues(alpha: .26),
                                 ),
                               ),
                             ),
@@ -269,10 +269,7 @@ class _PollPageState extends State<PollPage> {
         if (_problem != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              _problem!,
-              style: const TextStyle(color: Color(0xFFFF9BC2)),
-            ),
+            child: Text(_problem!, style: const TextStyle(color: Nuit.alerte)),
           ),
         FilledButton(onPressed: _done, child: const Text('Envoyer')),
       ],
@@ -295,7 +292,7 @@ Future<void> showMessageHistory(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0x14FFFFFF),
+        color: Nuit.trait,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -306,7 +303,7 @@ Future<void> showMessageHistory(
                 ? label
                 : '$label · ${DateFormat('HH:mm').format(time)}',
             style: const TextStyle(
-              color: Color(0xFF8EE9F7),
+              color: Nuit.aqua,
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),

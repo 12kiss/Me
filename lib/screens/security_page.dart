@@ -223,7 +223,7 @@ class _SecurityPageState extends State<SecurityPage> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: Color(0xFFFF8A93)),
+                    style: const TextStyle(color: Nuit.alerte),
                   ),
                 ),
               if (widget.onComplete != null)

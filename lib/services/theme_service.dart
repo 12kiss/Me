@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/nuit.dart';
@@ -7,17 +8,17 @@ ThemeData colombeTheme() {
   final scheme =
       ColorScheme.fromSeed(
         seedColor: Nuit.violet,
-        brightness: Brightness.dark,
+        brightness: NuitTheme.now.light ? Brightness.light : Brightness.dark,
       ).copyWith(
         primary: Nuit.aqua,
         onPrimary: Nuit.ink,
-        secondary: const Color(0xFFA78BFA),
+        secondary: Nuit.tint(const Color(0xFFA78BFA), 0),
         onSecondary: Nuit.ink,
         surface: Nuit.panel,
         onSurface: Nuit.text,
         onSurfaceVariant: Nuit.soft,
-        outlineVariant: const Color(0x33FFFFFF),
-        error: const Color(0xFFFF8A93),
+        outlineVariant: Nuit.trait,
+        error: Nuit.alerte,
       );
   RoundedRectangleBorder round(double radius) =>
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
@@ -27,22 +28,25 @@ ThemeData colombeTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Nuit.panel,
-    dividerColor: const Color(0x26FFFFFF),
+    dividerColor: Nuit.trait,
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         for (final platform in TargetPlatform.values)
           platform: const NuitTransitions(),
       },
     ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
+      systemOverlayStyle: NuitTheme.now.light
+          ? SystemUiOverlayStyle.dark
+          : SystemUiOverlayStyle.light,
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      foregroundColor: Colors.white,
+      foregroundColor: Nuit.fort,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(
-        color: Colors.white,
+      titleTextStyle: const TextStyle(
+        color: Nuit.fort,
         fontFamily: 'Figtree',
         fontSize: 22,
         fontWeight: FontWeight.w700,
@@ -63,8 +67,8 @@ ThemeData colombeTheme() {
       textColor: Nuit.text,
     ),
     expansionTileTheme: ExpansionTileThemeData(
-      backgroundColor: const Color(0x14FFFFFF),
-      collapsedBackgroundColor: const Color(0x14FFFFFF),
+      backgroundColor: Nuit.line,
+      collapsedBackgroundColor: Nuit.line,
       iconColor: Nuit.aqua,
       textColor: Nuit.text,
       shape: round(20),
@@ -102,10 +106,10 @@ ThemeData colombeTheme() {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
+        foregroundColor: Nuit.fort,
         backgroundColor: Nuit.raised,
         minimumSize: const Size(64, 46),
-        side: const BorderSide(color: Color(0x1FFFFFFF)),
+        side: const BorderSide(color: Nuit.trait),
         textStyle: const TextStyle(
           fontFamily: 'Figtree',
           fontWeight: FontWeight.w600,
@@ -123,7 +127,7 @@ ThemeData colombeTheme() {
         fontWeight: FontWeight.w600,
         color: WidgetStateColor.resolveWith(
           (states) =>
-              states.contains(WidgetState.selected) ? Nuit.ink : Colors.white,
+              states.contains(WidgetState.selected) ? Nuit.ink : Nuit.fort,
         ),
       ),
       side: const BorderSide(color: Colors.transparent),
@@ -151,7 +155,7 @@ ThemeData colombeTheme() {
       contentTextStyle: const TextStyle(
         fontFamily: 'Figtree',
         fontSize: 15,
-        color: Colors.white,
+        color: Nuit.fort,
       ),
       actionTextColor: Nuit.aqua,
       behavior: SnackBarBehavior.floating,

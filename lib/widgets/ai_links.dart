@@ -118,7 +118,7 @@ class _AnswerTextState extends State<AnswerText> {
     spans.add(TextSpan(text: text.substring(from)));
     return SelectableText.rich(
       TextSpan(children: spans),
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: Nuit.fort),
     );
   }
 }

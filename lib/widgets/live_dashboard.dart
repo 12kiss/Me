@@ -104,7 +104,7 @@ class _Figure extends StatelessWidget {
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(26),
-      border: Border.all(color: const Color(0x40FFFFFF)),
+      border: Border.all(color: Nuit.trait),
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,

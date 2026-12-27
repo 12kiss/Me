@@ -76,10 +76,10 @@ extension HomeworkStateLabel on HomeworkState {
     HomeworkState.graded => 'Corrigé',
   };
   Color get color => switch (this) {
-    HomeworkState.todo => const Color(0xFFFBBF24),
-    HomeworkState.late => const Color(0xFFFF6B6B),
-    HomeworkState.done => const Color(0xFF60A5FA),
-    HomeworkState.graded => const Color(0xFF34E58A),
+    HomeworkState.todo => Nuit.attention,
+    HomeworkState.late => Nuit.alerte,
+    HomeworkState.done => Nuit.info,
+    HomeworkState.graded => Nuit.bon,
   };
 }
 
@@ -125,7 +125,7 @@ class SpacePanel extends StatelessWidget {
       color: const Color(0xD9141A44),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(28),
-        side: const BorderSide(color: Color(0x33FFFFFF)),
+        side: const BorderSide(color: Nuit.trait),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -375,7 +375,7 @@ class StudentDashboard extends StatelessWidget {
                       LinearProgressIndicator(
                         minHeight: 7,
                         borderRadius: BorderRadius.circular(7),
-                        backgroundColor: const Color(0x26FFFFFF),
+                        backgroundColor: Nuit.trait,
                         color: Nuit.at(index),
                         value: (mark ?? 0) / 20,
                       ),
@@ -517,7 +517,7 @@ class _HomeworkViewState extends State<HomeworkView> {
                     backgroundColor: Nuit.at(i).withValues(alpha: .3),
                     side: BorderSide(color: Nuit.at(i)),
                     labelStyle: TextStyle(
-                      color: _filter == i ? Nuit.ink : Colors.white,
+                      color: _filter == i ? Nuit.ink : Nuit.fort,
                       fontWeight: FontWeight.w700,
                     ),
                     onSelected: (_) => setState(() => _filter = i),
@@ -755,12 +755,12 @@ class _CoursesViewState extends State<CoursesView> {
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
-                        color: _day == i ? null : const Color(0x1FFFFFFF),
+                        color: _day == i ? null : Nuit.trait,
                         gradient: _day == i ? Nuit.mine : null,
                       ),
                       child: DefaultTextStyle.merge(
                         style: TextStyle(
-                          color: _day == i ? Nuit.ink : Colors.white,
+                          color: _day == i ? Nuit.ink : Nuit.fort,
                         ),
                         child: Column(
                           children: [
@@ -867,7 +867,7 @@ class _ReportsViewState extends State<ReportsView> {
                 labelStyle: TextStyle(
                   color: selected == term['id'].toString()
                       ? Nuit.ink
-                      : Colors.white,
+                      : Nuit.fort,
                 ),
                 onSelected: (_) =>
                     setState(() => _term = term['id'].toString()),

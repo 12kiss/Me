@@ -119,7 +119,7 @@ class _ParentOverviewState extends State<ParentOverview> {
         Text(
           value,
           style: const TextStyle(
-            color: Colors.white,
+            color: Nuit.fort,
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
@@ -127,7 +127,7 @@ class _ParentOverviewState extends State<ParentOverview> {
         Text(
           label,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white70, fontSize: 12),
+          style: const TextStyle(color: Nuit.fort70, fontSize: 12),
         ),
       ],
     ),

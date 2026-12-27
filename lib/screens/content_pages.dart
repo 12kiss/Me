@@ -153,7 +153,7 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
                   padding: EdgeInsets.symmetric(vertical: 22),
                   child: Text(
                     'Les cours publiés par l’équipe apparaîtront ici.',
-                    style: TextStyle(color: Colors.white70),
+                    style: TextStyle(color: Nuit.fort70),
                   ),
                 )
               else
@@ -196,7 +196,7 @@ class _LearningResourcesPageState extends State<LearningResourcesPage> {
                   if (exercises.isEmpty) {
                     return const Text(
                       'Aucun exercice publié pour le moment.',
-                      style: TextStyle(color: Colors.white70),
+                      style: TextStyle(color: Nuit.fort70),
                     );
                   }
                   return Column(
@@ -898,7 +898,7 @@ class _LearningAdminPageState extends State<LearningAdminPage> {
                                   DateFormat('dd/MM/yyyy HH:mm')
                                       .format(submission.submittedAt),
                                   style: const TextStyle(
-                                    color: Colors.white70,
+                                    color: Nuit.fort70,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -1159,14 +1159,14 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 52, color: Colors.black38),
+          Icon(icon, size: 52, color: Nuit.soft),
           const SizedBox(height: 14),
           Text(title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 6),
           Text(
             detail,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70),
+            style: const TextStyle(color: Nuit.fort70),
           ),
         ],
       ),

@@ -121,7 +121,7 @@ class ColombeBrand extends StatelessWidget {
       Text(
         'COLOMBE',
         style: TextStyle(
-          color: Colors.white,
+          color: Nuit.fort,
           fontSize: size * .57,
           fontWeight: FontWeight.w700,
           letterSpacing: 1,

@@ -1806,7 +1806,7 @@ class _ChatPageState extends State<ChatPage> {
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white70,
+                  color: Nuit.fort70,
                 ),
               ),
             ),
@@ -1869,11 +1869,7 @@ class _ChatPageState extends State<ChatPage> {
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
-                                  color: Color.lerp(
-                                    Nuit.of(senderName),
-                                    Colors.white,
-                                    .4,
-                                  ),
+                                  color: Nuit.tint(Nuit.of(senderName), .4),
                                 ),
                               ),
                             ),
@@ -2066,7 +2062,7 @@ class _ChatPageState extends State<ChatPage> {
                             ? 'Démarrez la conversation $appEmoji'
                             : 'Aucun historique hors connexion disponible.',
                         style: const TextStyle(
-                          color: Colors.white70,
+                          color: Nuit.fort70,
                           fontSize: 15,
                         ),
                       ),
@@ -2188,7 +2184,7 @@ class _ChatPageState extends State<ChatPage> {
                             (_editing ?? _replyingTo)!['body'].toString(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70),
+                            style: const TextStyle(color: Nuit.fort70),
                           ),
                         ],
                       ),
@@ -2196,7 +2192,7 @@ class _ChatPageState extends State<ChatPage> {
                     IconButton(
                       tooltip: 'Annuler',
                       onPressed: _cancelCompose,
-                      icon: const Icon(Icons.close, color: Colors.white),
+                      icon: const Icon(Icons.close, color: Nuit.fort),
                     ),
                   ],
                 ),
@@ -2208,7 +2204,7 @@ class _ChatPageState extends State<ChatPage> {
                   child: Text(
                     'Seule la direction de COLOMBE publie des annonces ici.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70),
+                    style: TextStyle(color: Nuit.fort70),
                   ),
                 ),
               )
@@ -2234,7 +2230,7 @@ class _ChatPageState extends State<ChatPage> {
                             controller: _inputController,
                             focusNode: _inputFocus,
                             onChanged: _onTyping,
-                            style: const TextStyle(color: Colors.white),
+                            style: const TextStyle(color: Nuit.fort),
                             minLines: 1,
                             maxLines: 5,
                             textCapitalization: TextCapitalization.sentences,

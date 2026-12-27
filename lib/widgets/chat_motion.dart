@@ -129,7 +129,7 @@ class _TypingDotsState extends State<TypingDots>
                 margin: const EdgeInsets.symmetric(horizontal: 2),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withValues(
+                  color: Nuit.fort.withValues(
                     alpha: ((_clock.value * 3 - i) % 3) < 1 ? .95 : .35,
                   ),
                 ),

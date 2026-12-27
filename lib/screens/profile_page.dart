@@ -714,7 +714,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Colors.white70,
+                                color: Nuit.fort70,
                               ),
                             ),
                         ],
@@ -725,8 +725,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 OutlinedButton.icon(
                   onPressed: _signOut,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFFF8A93),
-                    side: const BorderSide(color: Color(0xFFFF8A93)),
+                    foregroundColor: Nuit.alerte,
+                    side: const BorderSide(color: Nuit.alerte),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   icon: const Icon(Icons.logout),

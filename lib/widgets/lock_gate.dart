@@ -169,7 +169,7 @@ class _LockScreenState extends State<LockScreen> {
                     child: Text(
                       _error!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Color(0xFFFF8A93)),
+                      style: const TextStyle(color: Nuit.alerte),
                     ),
                   ),
                 const SizedBox(height: 18),

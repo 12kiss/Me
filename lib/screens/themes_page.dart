@@ -71,7 +71,7 @@ class _ThemesPageState extends State<ThemesPage> {
                                       ],
                                     )
                                   : null,
-                              color: on ? null : const Color(0x1FFFFFFF),
+                              color: on ? null : Nuit.trait,
                             ),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(22),
@@ -84,8 +84,10 @@ class _ThemesPageState extends State<ThemesPage> {
                           palette.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: _picked.light
+                                ? const Color(0xFF0C1236)
+                                : Colors.white,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -93,7 +95,7 @@ class _ThemesPageState extends State<ThemesPage> {
                           palette.about,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: palette.soft, fontSize: 12),
+                          style: TextStyle(color: _picked.soft, fontSize: 12),
                         ),
                       ],
                     ),
@@ -192,7 +194,9 @@ class ThemePreview extends StatelessWidget {
                   height: 5,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(3),
-                    color: const Color(0xE6FFFFFF),
+                    color: palette.light
+                        ? const Color(0xE60C1236)
+                        : const Color(0xE6FFFFFF),
                   ),
                 ),
               ],

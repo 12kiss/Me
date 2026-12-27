@@ -33,9 +33,7 @@ class ReceiptPage extends StatelessWidget {
                 ? 'Tout est payé'
                 : 'Reste ${money(state.left, currency)}',
             style: TextStyle(
-              color: state.left <= 0
-                  ? const Color(0xFF34E58A)
-                  : const Color(0xFFFFD48A),
+              color: state.left <= 0 ? Nuit.bon : Nuit.attention,
               fontWeight: FontWeight.w700,
             ),
           ),

@@ -474,7 +474,7 @@ class _SchoolWizardPageState extends State<SchoolWizardPage> {
         ),
         trailing: Icon(
           selected ? Icons.check_circle : Icons.circle_outlined,
-          color: Colors.white,
+          color: Nuit.fort,
         ),
       ),
     );
@@ -719,7 +719,7 @@ class _Steps extends StatelessWidget {
                   margin: const EdgeInsets.symmetric(horizontal: 6),
                   decoration: BoxDecoration(
                     gradient: i <= current ? Nuit.envol : null,
-                    color: i <= current ? null : const Color(0x33FFFFFF),
+                    color: i <= current ? null : Nuit.trait,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),

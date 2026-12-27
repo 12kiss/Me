@@ -747,13 +747,13 @@ class _AiAssistantPageState extends State<AiAssistantPage>
             margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
             padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF1C2358),
+              color: Nuit.raised,
               borderRadius: BorderRadius.circular(18),
             ),
             child: Row(
               children: [
                 Expanded(
-                  child: _FilePreview(file, ink: Colors.white, small: true),
+                  child: _FilePreview(file, ink: Nuit.fort, small: true),
                 ),
                 IconButton(
                   tooltip: 'Retirer le fichier',

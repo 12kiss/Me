@@ -219,10 +219,7 @@ class _ListingSheetState extends State<ListingSheet> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                _error!,
-                style: const TextStyle(color: Color(0xFFFF9B9B)),
-              ),
+              child: Text(_error!, style: const TextStyle(color: Nuit.alerte)),
             ),
           const SizedBox(height: 6),
           SizedBox(

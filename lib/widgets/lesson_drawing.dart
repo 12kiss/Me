@@ -227,7 +227,7 @@ class LessonDrawing extends StatelessWidget {
                 Text(
                   items.first.detail,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Nuit.fort),
                 ),
             ],
           ),

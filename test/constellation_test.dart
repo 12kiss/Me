@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('La colombe propose cinq raccourcis et un retour', (tester) async {
+  testWidgets('La colombe propose cinq raccourcis et un retour', (
+    tester,
+  ) async {
     ConstellationStar? chosen;
     await tester.pumpWidget(
       MaterialApp(
@@ -17,7 +19,13 @@ void main() {
     );
     await tester.tap(find.text('ouvrir'));
     await tester.pumpAndSettle();
-    for (final label in ['Aide', 'Assistant', 'Mon code', 'Bulletin', 'Devoirs']) {
+    for (final label in [
+      'Aide',
+      'Assistant',
+      'Mon code',
+      'Bulletin',
+      'Devoirs',
+    ]) {
       expect(find.text(label), findsOneWidget);
     }
     expect(find.byTooltip('Retour'), findsOneWidget);

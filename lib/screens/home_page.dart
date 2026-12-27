@@ -1258,9 +1258,7 @@ class _HomePageState extends State<HomePage> {
                                   if (draft.isNotEmpty)
                                     const TextSpan(
                                       text: 'Brouillon : ',
-                                      style: TextStyle(
-                                        color: Color(0xFFFF9BC2),
-                                      ),
+                                      style: TextStyle(color: Nuit.alerte),
                                     ),
                                   if (author.isNotEmpty) TextSpan(text: author),
                                   if (kind != null)
@@ -1289,7 +1287,7 @@ class _HomePageState extends State<HomePage> {
                                 fontWeight: unread
                                     ? FontWeight.w600
                                     : FontWeight.normal,
-                                color: unread ? Colors.white : Nuit.soft,
+                                color: unread ? Nuit.fort : Nuit.soft,
                               ),
                             ),
                           ),
@@ -1299,7 +1297,7 @@ class _HomePageState extends State<HomePage> {
                               child: Icon(
                                 Icons.star_rounded,
                                 size: 17,
-                                color: Color(0xFFFBBF24),
+                                color: Nuit.attention,
                               ),
                             ),
                           if (_prefs.isPinned(chat.id))
@@ -1521,7 +1519,7 @@ class _HomePageState extends State<HomePage> {
     return Row(
       children: [
         SizedBox(width: 350, child: _buildList(context)),
-        const VerticalDivider(width: 1, thickness: 1, color: Color(0x26FFFFFF)),
+        const VerticalDivider(width: 1, thickness: 1, color: Nuit.trait),
         Expanded(
           child: chat == null
               ? _welcomePanel()
@@ -1557,7 +1555,7 @@ class _HomePageState extends State<HomePage> {
                 'Messagerie COLOMBE',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Nuit.fort,
                   fontSize: 26,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1566,11 +1564,7 @@ class _HomePageState extends State<HomePage> {
               const Text(
                 'Sélectionnez une discussion pour échanger vos messages et vos fichiers.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 15,
-                  height: 1.5,
-                ),
+                style: TextStyle(color: Nuit.fort70, fontSize: 15, height: 1.5),
               ),
               if (widget.section != HomeSection.groups) ...[
                 const SizedBox(height: 22),
@@ -1628,7 +1622,7 @@ class _HomePageState extends State<HomePage> {
             ? const GlowTitle('Groupes')
             : const Row(
                 children: [
-                  ColombeDove(size: 34),
+                  ColombeDove(size: 34, color: Nuit.marque),
                   SizedBox(width: 8),
                   GlowTitle('COLOMBE', size: 26),
                 ],
@@ -1830,14 +1824,12 @@ class _HomePageState extends State<HomePage> {
                                   side: BorderSide(
                                     color: _filter == i
                                         ? Nuit.aqua.withValues(alpha: .45)
-                                        : const Color(0x24FFFFFF),
+                                        : Nuit.trait,
                                   ),
                                   labelStyle: TextStyle(
                                     fontFamily: 'Figtree',
                                     fontSize: 14.5,
-                                    color: _filter == i
-                                        ? const Color(0xFFD6E3FF)
-                                        : Nuit.soft,
+                                    color: _filter == i ? Nuit.fort : Nuit.soft,
                                     fontWeight: FontWeight.w600,
                                   ),
                                   onSelected: (_) =>
@@ -1849,9 +1841,7 @@ class _HomePageState extends State<HomePage> {
                                 IconButton(
                                   tooltip: 'Nouveau groupe',
                                   style: IconButton.styleFrom(
-                                    side: const BorderSide(
-                                      color: Color(0x24FFFFFF),
-                                    ),
+                                    side: const BorderSide(color: Nuit.trait),
                                   ),
                                   visualDensity: VisualDensity.compact,
                                   onPressed: _createGroup,

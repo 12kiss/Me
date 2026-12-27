@@ -17,8 +17,20 @@ abstract final class Nuit {
 
   /// Une surface posée sur le fond : champ, bulle reçue, carte.
   static const raised = NuitTone(_raised, 0xFF1B2336);
-  static const line = Color(0x14FFFFFF);
-  static const text = Color(0xFFF3F6FC);
+  static const line = NuitTone(_line, 0x14FFFFFF);
+  static const trait = NuitTone(_trait, 0x2EFFFFFF);
+  static const text = NuitTone(_text, 0xFFF3F6FC);
+
+  /// Le plus fort contraste sur le fond : blanc la nuit, presque noir le jour.
+  static const fort = NuitTone(_fort, 0xFFFFFFFF);
+  static const fort70 = NuitTone(_fort70, 0xB3FFFFFF);
+
+  /// La colombe posée sur le fond.
+  static const marque = NuitTone(_marque, 0xFFFFFFFF);
+  static const alerte = NuitTone(_alerte, 0xFFFF8A93);
+  static const attention = NuitTone(_attention, 0xFFFFD48A);
+  static const bon = NuitTone(_bon, 0xFF34E58A);
+  static const info = NuitTone(_info, 0xFF60A5FA);
   static const soft = NuitTone(_soft, 0xFF9AA6C0);
   static const aqua = NuitTone(_accent, 0xFF5CE1F2);
   static const cyan = Color(0xFF0FA3B8);
@@ -30,6 +42,24 @@ abstract final class Nuit {
   static const rouge = Color(0xFFE5484D);
 
   // Ces couleurs suivent le thème choisi (voir nuit_themes.dart).
+  static Color _day(NuitPalette p, int day, int night) =>
+      Color(p.light ? day : night);
+  static Color _line(NuitPalette p) => _day(p, 0x1F0C1236, 0x14FFFFFF);
+  static Color _trait(NuitPalette p) => _day(p, 0x3D0C1236, 0x2EFFFFFF);
+  static Color _text(NuitPalette p) => _day(p, 0xFF0C1236, 0xFFF3F6FC);
+  static Color _fort(NuitPalette p) => _day(p, 0xFF0C1236, 0xFFFFFFFF);
+  static Color _fort70(NuitPalette p) => _day(p, 0xFF4A5478, 0xB3FFFFFF);
+  static Color _marque(NuitPalette p) => p.light ? p.main : Colors.white;
+  static Color _alerte(NuitPalette p) => _day(p, 0xFFB4233A, 0xFFFF8A93);
+  static Color _attention(NuitPalette p) => _day(p, 0xFF875000, 0xFFFFD48A);
+  static Color _bon(NuitPalette p) => _day(p, 0xFF0B7044, 0xFF34E58A);
+  static Color _info(NuitPalette p) => _day(p, 0xFF1D56C8, 0xFF60A5FA);
+
+  /// Une couleur vive rendue lisible sur le fond : éclaircie la nuit, foncée le jour.
+  static Color tint(Color color, double much) => NuitTheme.now.light
+      ? Color.lerp(color, const Color(0xFF0C1236), .3 + much * .35)!
+      : Color.lerp(color, Colors.white, much)!;
+
   static Color _ink(NuitPalette p) => p.ink;
   static Color _panel(NuitPalette p) => p.panel;
   static Color _card(NuitPalette p) => p.card;
@@ -183,11 +213,7 @@ class GlowIcon extends StatelessWidget {
       borderRadius: BorderRadius.circular(size * .32),
       color: color.withValues(alpha: .18),
     ),
-    child: Icon(
-      icon,
-      color: Color.lerp(color, Colors.white, .32),
-      size: size * .52,
-    ),
+    child: Icon(icon, color: Nuit.tint(color, .32), size: size * .52),
   );
 }
 
@@ -462,7 +488,11 @@ class RoundAction extends StatelessWidget {
   Widget build(BuildContext context) {
     // Le rouge reste plein : raccrocher ou arrêter doit se voir tout de suite.
     final solid = color == Nuit.rouge || color == Nuit.raised;
-    final ink = solid ? Colors.white : Color.lerp(color, Colors.white, .4)!;
+    final ink = color == Nuit.rouge
+        ? Colors.white
+        : solid
+        ? Nuit.fort
+        : Nuit.tint(color, .4);
     return IconButton(
       tooltip: tooltip,
       onPressed: busy ? null : onPressed,
@@ -669,7 +699,7 @@ class _DockItem extends StatelessWidget {
                 child: Icon(
                   item.icon,
                   size: 24,
-                  color: selected ? Colors.white : Nuit.soft,
+                  color: selected ? Nuit.fort : Nuit.soft,
                 ),
               ),
             ),
@@ -680,7 +710,7 @@ class _DockItem extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12,
-                color: selected ? Colors.white : Nuit.soft,
+                color: selected ? Nuit.fort : Nuit.soft,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
@@ -831,11 +861,7 @@ class _WallpaperPainter extends CustomPainter {
               fontFamily: icon.fontFamily,
               package: icon.fontPackage,
               fontSize: 23,
-              color: Color.lerp(
-                NuitTheme.now.accent,
-                Colors.white,
-                .6,
-              )!.withValues(alpha: .07),
+              color: Nuit.tint(NuitTheme.now.accent, .6).withValues(alpha: .07),
             ),
           ),
         )..layout(),

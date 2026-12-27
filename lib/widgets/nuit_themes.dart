@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Le dessin du fond.
-enum SkyStyle { calme, etoiles, aurore, grille, vagues, cristal }
+enum SkyStyle { calme, etoiles, aurore, grille, vagues, cristal, futur }
 
 /// Un thème : les couleurs et le fond de toute l'application.
 @immutable
@@ -26,7 +26,11 @@ class NuitPalette {
     required this.ring2,
     required this.glow,
     required this.glow2,
+    this.light = false,
   });
+
+  /// Un thème de jour : fond clair, texte sombre.
+  final bool light;
   final String id, name, about;
   final SkyStyle sky;
 
@@ -58,6 +62,61 @@ abstract final class NuitTheme {
       ring2: Color(0xFFA06BFF),
       glow: Color(0xFF5B4BE0),
       glow2: Color(0xFF0E8FB0),
+    ),
+    NuitPalette(
+      id: 'blanc',
+      name: 'Blanc',
+      about: 'Clair et net, comme le jour',
+      sky: SkyStyle.calme,
+      light: true,
+      ink: Color(0xFFF7F9FF),
+      panel: Color(0xFFFFFFFF),
+      card: Color(0xFFFFFFFF),
+      raised: Color(0xFFE9EEFB),
+      soft: Color(0xFF525B80),
+      accent: Color(0xFF1B47D4),
+      main: Color(0xFF2457EA),
+      main2: Color(0xFF6A45F0),
+      ring: Color(0xFF29A6F6),
+      ring2: Color(0xFF8A3FF0),
+      glow: Color(0xFF8A9BFF),
+      glow2: Color(0xFF6FD3FF),
+    ),
+    NuitPalette(
+      id: 'futur',
+      name: 'Bleu futuriste',
+      about: 'Bleu profond et lumière cyan',
+      sky: SkyStyle.futur,
+      ink: Color(0xFF050F33),
+      panel: Color(0xFF0A1A4A),
+      card: Color(0xFF0C1F56),
+      raised: Color(0xFF132B70),
+      soft: Color(0xFFA9BCEB),
+      accent: Color(0xFF5CE1F2),
+      main: Color(0xFF1D5BF2),
+      main2: Color(0xFF0A74B8),
+      ring: Color(0xFF29B6F6),
+      ring2: Color(0xFF7D8BFF),
+      glow: Color(0xFF2F6BFF),
+      glow2: Color(0xFF19C6F0),
+    ),
+    NuitPalette(
+      id: 'encre',
+      name: 'Noir et blanc',
+      about: 'Sans couleur, très élégant',
+      sky: SkyStyle.calme,
+      ink: Color(0xFF000000),
+      panel: Color(0xFF0E0E10),
+      card: Color(0xFF131316),
+      raised: Color(0xFF212125),
+      soft: Color(0xFFA9A9B2),
+      accent: Color(0xFFFFFFFF),
+      main: Color(0xFF3C3C44),
+      main2: Color(0xFF5C5C68),
+      ring: Color(0xFFFFFFFF),
+      ring2: Color(0xFF8A8A96),
+      glow: Color(0xFF3A3A42),
+      glow2: Color(0xFF26262C),
     ),
     NuitPalette(
       id: 'galaxie',
@@ -361,6 +420,29 @@ class NuitSky extends CustomPainter {
           );
         }
         glow(.5, .62, .5, p.glow, .12);
+      case SkyStyle.futur:
+        // De grands cercles de lumière, comme un écran de vaisseau.
+        glow(.85, .12, .9, p.glow, .3);
+        glow(.05, .95, .8, p.glow2, .16);
+        final heart = Offset(size.width * .92, size.height * .08);
+        for (var i = 1; i <= 7; i++) {
+          stroke.color = p.accent.withValues(
+            alpha: (.13 - i * .014) * strength,
+          );
+          canvas.drawArc(
+            Rect.fromCircle(center: heart, radius: i * 74.0),
+            pi * (.45 + i * .07),
+            pi * (.55 + (i % 3) * .16),
+            false,
+            stroke,
+          );
+          final angle = pi * (.45 + i * .07);
+          canvas.drawCircle(
+            heart + Offset(cos(angle), sin(angle)) * (i * 74.0),
+            1.8,
+            Paint()..color = p.accent.withValues(alpha: .4 * strength),
+          );
+        }
       case SkyStyle.vagues:
         for (var i = 0; i < 5; i++) {
           final base = size.height * (.66 + i * .075);

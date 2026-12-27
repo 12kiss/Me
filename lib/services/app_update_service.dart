@@ -28,15 +28,16 @@ class AppUpdateInfo {
 
 class AppUpdateService {
   static final Uri _siteRoot = Uri.parse('https://colombeapp.com/');
-  static final Uri _manifestUrl =
-      Uri.parse('https://colombeapp.com/downloads/manifest.json');
+  static final Uri _manifestUrl = Uri.parse(
+    'https://colombeapp.com/downloads/manifest.json',
+  );
 
   static Future<AppUpdateInfo> checkForUpdates() async {
     final platform = Platform.isAndroid
         ? 'android'
         : Platform.isWindows
-            ? 'windows'
-            : throw UnsupportedError('COLOMBE met à jour Android et Windows.');
+        ? 'windows'
+        : throw UnsupportedError('COLOMBE met à jour Android et Windows.');
 
     final package = await PackageInfo.fromPlatform();
     final response = await http
@@ -70,7 +71,8 @@ class AppUpdateService {
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(hash)) {
       throw const FormatException('Empreinte de mise à jour invalide.');
     }
-    final sizeBytes = int.tryParse(release['size_bytes']?.toString() ?? '') ?? 0;
+    final sizeBytes =
+        int.tryParse(release['size_bytes']?.toString() ?? '') ?? 0;
     if (sizeBytes <= 0) {
       throw const FormatException('Taille de mise à jour invalide.');
     }
@@ -100,7 +102,9 @@ class AppUpdateService {
   }) async {
     final directory = await getTemporaryDirectory();
     final extension = Platform.isAndroid ? 'apk' : 'zip';
-    final file = File('${directory.path}${Platform.pathSeparator}COLOMBE-${info.latestVersion}.$extension');
+    final file = File(
+      '${directory.path}${Platform.pathSeparator}COLOMBE-${info.latestVersion}.$extension',
+    );
     final client = http.Client();
     final request = http.Request('GET', info.downloadUrl);
     try {
@@ -108,7 +112,9 @@ class AppUpdateService {
           .send(request)
           .timeout(const Duration(seconds: 45));
       if (response.statusCode != 200) {
-        throw HttpException('Le téléchargement a échoué (${response.statusCode}).');
+        throw HttpException(
+          'Le téléchargement a échoué (${response.statusCode}).',
+        );
       }
 
       final hashResults = AccumulatorSink<Digest>();
@@ -116,7 +122,9 @@ class AppUpdateService {
       final output = file.openWrite();
       var received = 0;
       try {
-        await for (final chunk in response.stream.timeout(const Duration(minutes: 5))) {
+        await for (final chunk in response.stream.timeout(
+          const Duration(minutes: 5),
+        )) {
           output.add(chunk);
           hashSink.add(chunk);
           received += chunk.length;
@@ -208,19 +216,15 @@ try {
         .replaceAll('__EXE__', executable.path.replaceAll("'", "''"))
         .replaceAll('__PID__', pid.toString());
     await script.writeAsString(scriptContents, flush: true);
-    await Process.start(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-WindowStyle',
-        'Hidden',
-        '-File',
-        script.path,
-      ],
-      mode: ProcessStartMode.detached,
-    );
+    await Process.start('powershell.exe', [
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-WindowStyle',
+      'Hidden',
+      '-File',
+      script.path,
+    ], mode: ProcessStartMode.detached);
     exit(0);
   }
 }

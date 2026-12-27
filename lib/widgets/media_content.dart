@@ -8,6 +8,7 @@ import '../services/device_files.dart';
 import '../services/media_service.dart';
 import '../services/voice_player.dart';
 import '../utils/ui_helpers.dart';
+import 'nuit.dart';
 
 const _autoLoadBytes = 700 * 1024;
 
@@ -325,7 +326,7 @@ class _VoiceContentState extends State<VoiceContent> {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Colors.white;
+    final ink = widget.mine ? Colors.white : Nuit.fort;
     final bars = [
       for (final value in _media['wave'] as List? ?? const [])
         (value as num).toDouble(),
@@ -403,7 +404,7 @@ class _VoiceContentState extends State<VoiceContent> {
                       active && position > Duration.zero ? position : _total,
                     ),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: ink, fontSize: 13),
+                    style: TextStyle(color: ink, fontSize: 13),
                   ),
                 ),
             ],
@@ -575,13 +576,13 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> {
           IconButton(
             tooltip: 'Annuler le vocal',
             onPressed: _finishing ? null : () => widget.onCancel(null),
-            icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+            icon: const Icon(Icons.delete_outline_rounded, color: Nuit.fort),
           ),
           const Icon(Icons.fiber_manual_record, color: Color(0xFFFF6B6B)),
           const SizedBox(width: 8),
           Text(
             clockLabel(_watch.elapsed),
-            style: const TextStyle(color: Colors.white, fontSize: 17),
+            style: const TextStyle(color: Nuit.fort, fontSize: 17),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -601,7 +602,7 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> {
                             bar.toDouble(),
                         ],
                         1,
-                        const Color(0xFF8EE9F7),
+                        Nuit.aqua,
                       ),
                     ),
             ),

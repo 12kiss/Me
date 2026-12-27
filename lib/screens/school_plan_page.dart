@@ -161,7 +161,7 @@ class _SchoolPlanPageState extends State<SchoolPlanPage> {
                     label: Text(name),
                     selected: _currency == code,
                     labelStyle: TextStyle(
-                      color: _currency == code ? Nuit.ink : Colors.white,
+                      color: _currency == code ? Nuit.ink : Nuit.fort,
                     ),
                     onSelected: (_) => setState(() => _currency = code),
                   ),
@@ -176,7 +176,7 @@ class _SchoolPlanPageState extends State<SchoolPlanPage> {
                     label: Text(entry.value),
                     selected: _days == entry.key,
                     labelStyle: TextStyle(
-                      color: _days == entry.key ? Nuit.ink : Colors.white,
+                      color: _days == entry.key ? Nuit.ink : Nuit.fort,
                     ),
                     onSelected: (_) => setState(() => _days = entry.key),
                   ),
@@ -188,7 +188,7 @@ class _SchoolPlanPageState extends State<SchoolPlanPage> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Text(
                   _problem!,
-                  style: const TextStyle(color: Color(0xFFFF9BC2)),
+                  style: const TextStyle(color: Nuit.alerte),
                 ),
               ),
             EnvolButton(label: 'Enregistrer le tarif', onPressed: _done),

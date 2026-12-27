@@ -115,7 +115,7 @@ class _UpdateSheetState extends State<UpdateSheet> {
                 child: Text(
                   _problem!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFFFF9BC2)),
+                  style: const TextStyle(color: Nuit.alerte),
                 ),
               ),
             EnvolButton(label: 'Mettre à jour', onPressed: _install),

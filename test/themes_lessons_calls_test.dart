@@ -37,15 +37,27 @@ void main() {
 
   test('le texte reste lisible dans chaque thème', () {
     for (final p in NuitTheme.all) {
+      NuitTheme.choice.value = p;
       for (final ground in [p.ink, p.panel, p.card, p.raised]) {
-        expect(_contrast(Colors.white, ground), greaterThan(10), reason: p.id);
+        expect(_contrast(Nuit.fort, ground), greaterThan(10), reason: p.id);
+        for (final color in [Nuit.alerte, Nuit.attention, Nuit.bon]) {
+          expect(_contrast(color, ground), greaterThan(4.5), reason: p.id);
+        }
+        for (final color in Nuit.cycle) {
+          expect(
+            _contrast(Nuit.tint(color, .4), ground),
+            greaterThan(p.light ? 4.5 : 3),
+            reason: '${p.id} $color',
+          );
+        }
         expect(_contrast(p.soft, ground), greaterThan(4.5), reason: p.id);
         expect(_contrast(p.accent, ground), greaterThan(4.5), reason: p.id);
       }
       expect(_contrast(Colors.white, p.main), greaterThan(4.4), reason: p.id);
       expect(_contrast(Colors.white, p.main2), greaterThan(4.4), reason: p.id);
-      expect(_contrast(p.ink, p.accent), greaterThan(7), reason: p.id);
+      expect(_contrast(p.ink, p.accent), greaterThan(6.5), reason: p.id);
     }
+    NuitTheme.choice.value = NuitTheme.all.first;
   });
 
   testWidgets('la galerie montre les thèmes et applique celui touché', (

@@ -189,21 +189,15 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                           color: Nuit.aqua,
                         ),
                         Expanded(
-                          child: Container(
-                            height: 2,
-                            color: const Color(0xFF42566A),
-                          ),
+                          child: Container(height: 2, color: Nuit.trait),
                         ),
-                        const Icon(
-                          Icons.circle_outlined,
-                          color: Colors.white60,
-                        ),
+                        const Icon(Icons.circle_outlined, color: Nuit.soft),
                       ],
                     ),
                     const SizedBox(height: 8),
                     const Text(
                       'Demande envoyée     En attente     Validation',
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                      style: TextStyle(color: Nuit.fort70, fontSize: 12),
                     ),
                     const SizedBox(height: 12),
                     Text(_status!, style: const TextStyle(color: Nuit.aqua)),
@@ -271,7 +265,7 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0x33FFFFFF),
+                                color: Nuit.trait,
                                 border: Border.all(
                                   color: Nuit.of(_name(r)),
                                   width: 2,
@@ -306,7 +300,7 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                                   Text(
                                     r['address'].toString(),
                                     style: const TextStyle(
-                                      color: Colors.white70,
+                                      color: Nuit.fort70,
                                       fontSize: 13,
                                     ),
                                   ),
@@ -322,11 +316,11 @@ class _SchoolDirectoryPageState extends State<SchoolDirectoryPage> {
                               _dialCodes.containsKey(r['code']))
                             Text(
                               _dialCodes[r['code']]!,
-                              style: const TextStyle(color: Colors.white70),
+                              style: const TextStyle(color: Nuit.fort70),
                             ),
                           const Icon(
                             Icons.chevron_right_rounded,
-                            color: Colors.white70,
+                            color: Nuit.fort70,
                           ),
                         ],
                       ),

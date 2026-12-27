@@ -88,7 +88,7 @@ class PaymentPage extends StatelessWidget {
               const SizedBox(height: 16),
               const Text(
                 'Pas encore ouvert : aucun argent ne peut être débité. En attendant, paie à l’école, et la direction enregistre ton paiement.',
-                style: TextStyle(color: Color(0xFFFFD48A)),
+                style: TextStyle(color: Nuit.attention),
               ),
               const SizedBox(height: 16),
               EnvolButton(
