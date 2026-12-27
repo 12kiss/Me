@@ -123,6 +123,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
                   const SizedBox(height: 10),
                   GlowCard(
                     color: Nuit.violet,
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
