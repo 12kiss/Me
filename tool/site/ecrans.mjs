@@ -1,9 +1,9 @@
 // Les écrans montrés sur colombeapp.com, pris dans la vraie application du jour, avec des données d'exemple.
 import { mkdir } from 'node:fs/promises';
-import { ago, base, browser, me, open, server, tables, uid } from '../apercu/scene.mjs';
+import { base, browser, me, msg as ligne, open, server, tables, uid } from '../apercu/scene.mjs';
 
 const out = 'build/ecrans'; await mkdir(out, { recursive: true });
-const msg = (n, sender, body, minutes, more = {}) => ({ ...tables.messages[0], id: uid(n), conversation_id: uid(21), sender_id: sender, body, created_at: ago(minutes), reply_to: null, ...more });
+const msg = (n, sender, body, minutes, more = {}) => ligne(uid(21), n, sender, body, minutes, more);
 const amina = uid(11);
 tables.messages = [...tables.messages.filter(m => m.conversation_id !== uid(21)),
   msg(71, amina, 'Bonjour ! Le cours commence à 10 h.', 58), msg(72, me, 'J’arrive 👍', 55), msg(73, amina, 'N’oublie pas l’exercice 3, il est noté.', 47),
@@ -40,10 +40,9 @@ const ciels = async ids => {
 // Barre de gauche de l'ordinateur : une place tous les 70 points.
 const large = async (sign, w, h) => {
   const p = await open(w, h, true); const rail = n => tap(p, 46, 105 + 70 * n);
-  await tap(p, 250, 300); await shot(p, `${sign}-chat`); await rail(1); await shot(p, `${sign}-appels`); await rail(3); await shot(p, `${sign}-ecole`);
+  await tap(p, 250, 300); await shot(p, `${sign}-chat`); if (sign === 't') await tap(p, 28, 32); await rail(1); await shot(p, `${sign}-appels`); await rail(3); await shot(p, `${sign}-ecole`);
   await prefs(p, saved); await rail(7);
-  await p.screenshot({ path: `${out}/essai-${sign}.png` });
-  await tap(p, (w + 92) / 2, sign === 'p' ? 560 : 550); await p.mouse.move((w + 92) / 2, 400); await p.mouse.wheel(0, 2000); await p.waitForTimeout(900); await shot(p, `essai2-${sign}`, 100); await tap(p, (w + 92) / 2, h - 66); await shot(p, `${sign}-lecon`); await p.close();
+  await tap(p, (w + 92) / 2, sign === 'p' ? 560 : 550); await tap(p, w / 2, 537); await shot(p, `${sign}-lecon`); await p.close();
 };
 await Promise.all([tel().then(lecture), ciels(['nuit', 'galaxie', 'aurore']).then(() => large('p', 1360, 820)), ciels(['neon', 'ocean', 'braise']).then(() => large('t', 1024, 768)), ciels(['or', 'emeraude', 'noir'])]);
 await browser.close(); server.close();

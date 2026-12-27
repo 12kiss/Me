@@ -152,9 +152,11 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
       final otherId = row['user_id']?.toString();
       final conversationId = row['conversation_id']?.toString();
       if (otherId == null || conversationId == null) continue;
-      final conv = directMemberships.firstWhere(
-        (member) => member['conversation_id'].toString() == conversationId,
-      )['conversations'];
+      final membership = directMemberships
+          .where((row) => row['conversation_id'].toString() == conversationId)
+          .firstOrNull;
+      if (membership == null) continue;
+      final conv = membership['conversations'];
       final rawTitle = conv is Map ? conv['title']?.toString().trim() : null;
       contacts.add(
         CallContact(

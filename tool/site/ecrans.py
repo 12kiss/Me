@@ -11,9 +11,6 @@ out.mkdir(parents=True, exist_ok=True)
 names = []
 for source in sorted(Path("build/ecrans").glob("*.png")):
     image = Image.open(source).convert("RGB")
-    if source.stem.startswith("essai"):
-        names.append((source.stem, image))
-        continue
     image.save(out / f"{source.stem}.webp", quality=80, method=6)
     names.append((source.stem, image))
 assert len(names) >= 27, f"Écrans manquants : {len(names)}"
