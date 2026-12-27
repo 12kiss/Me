@@ -512,7 +512,10 @@ class CallPerson extends StatelessWidget {
               ],
               if (steps && !phase.done && phase.index < 4) ...[
                 const SizedBox(height: 18),
-                CallSteps(phase.step == 3 ? 2 : phase.step),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: CallSteps(phase.step == 3 ? 2 : phase.step),
+                ),
               ],
             ],
           ),
