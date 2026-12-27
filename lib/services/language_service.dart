@@ -134,6 +134,10 @@ class Words {
       final found = hole.fill(french, say, _exact.containsKey);
       if (found != null) return found;
     }
+    // « Ma classe (3) ».
+    if (_count.firstMatch(french) case final match?) {
+      return '${say(match[1]!)} ${match[2]}';
+    }
     // « Classe · 6e A · avant le 12/01 » : morceau par morceau.
     for (final cut in const [' · ', '\n']) {
       if (french.contains(cut)) {
@@ -144,6 +148,7 @@ class Words {
     return null;
   }
 
+  static final _count = RegExp(r'^(.+) (\(\d+\))$');
   static final _letters = RegExp('[A-Za-zÀ-ÿ]{2}');
 }
 

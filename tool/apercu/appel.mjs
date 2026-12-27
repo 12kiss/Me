@@ -36,6 +36,8 @@ const ouvrir = async (qui, nom, { sourd = false } = {}) => {
     return answer(route);
   });
   await page.routeWebSocket(/supabase\.co/, sourd ? () => {} : salon);
+  const jour = new Date(), date = `${jour.getFullYear()}-${String(jour.getMonth() + 1).padStart(2, '0')}-${String(jour.getDate()).padStart(2, '0')}`;
+  await page.addInitScript(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), ['flutter.colombe_day_closed_' + qui, date]);
   await page.addInitScript(x => {
     localStorage.setItem('sb-tcwztbxkuuogwjhtykyl-auth-token', x); window.pcs = []; window.sons = [];
     const V = window.RTCPeerConnection; window.RTCPeerConnection = class extends V { constructor(...a) { super(...a); window.pcs.push(this); } };

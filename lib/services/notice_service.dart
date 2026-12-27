@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:workmanager/workmanager.dart';
 
+import 'language_service.dart';
 import '../config/supabase_config.dart';
 
 typedef NoticeMap = Map<String, dynamic>;
@@ -461,7 +462,8 @@ abstract final class NoticeService {
       _again = true;
       return _running;
     }
-    final run = _sync();
+    // Application fermée : la langue n'a pas encore été lue.
+    final run = LanguageService.load().then((_) => _sync());
     _running = run;
     try {
       await run;
@@ -526,7 +528,7 @@ abstract final class NoticeService {
       await _plugin.show(
         id: noticeId('call:${call.id}'),
         title: call.title,
-        body: call.group ? 'Réunion entrante' : 'Appel entrant',
+        body: tr(call.group ? 'Réunion entrante' : 'Appel entrant'),
         payload: jsonEncode({'page': 'call', 'call': call.id}),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
@@ -546,15 +548,15 @@ abstract final class NoticeService {
             // La sonnerie se répète jusqu'à la réponse.
             additionalFlags: Int32List.fromList(const [4]),
             timeoutAfter: call.left.inMilliseconds,
-            actions: const [
+            actions: [
               AndroidNotificationAction(
                 'ignorer',
-                'Ignorer',
+                tr('Ignorer'),
                 cancelNotification: true,
               ),
               AndroidNotificationAction(
                 'repondre',
-                'Répondre',
+                tr('Répondre'),
                 showsUserInterface: true,
                 cancelNotification: true,
               ),
@@ -619,10 +621,22 @@ abstract final class NoticeService {
     );
   }
 
+  /// Nos mots dans la langue choisie. Dans une discussion, le titre est un nom
+  /// et le texte appartient à la personne.
+  static String _said(LocalNotice notice, String text) =>
+      const {'messages', 'groups'}.contains(notice.kind) &&
+          !const {
+            'Nouveau message',
+            '📷 Photo',
+            '🎤 Message vocal',
+          }.contains(text)
+      ? text
+      : tr(text);
+
   static Future<void> _show(LocalNotice notice) => _plugin.show(
     id: notice.id,
-    title: notice.title,
-    body: notice.body,
+    title: _said(notice, notice.title),
+    body: _said(notice, notice.body),
     notificationDetails: _details(notice),
     payload: notice.payload,
   );
@@ -660,12 +674,12 @@ abstract final class NoticeService {
       planned.remove(key);
     }
     for (final reminder in reminders) {
-      final stamp = '$mode|${reminder.stamp}';
+      final stamp = '$mode|${reminder.stamp}|${LanguageService.code.value}';
       if (planned[reminder.key] == stamp) continue;
       await _plugin.zonedSchedule(
         id: reminder.id,
-        title: reminder.title,
-        body: reminder.body,
+        title: _said(reminder, reminder.title),
+        body: _said(reminder, reminder.body),
         scheduledDate: tz.TZDateTime.from(reminder.at!, tz.UTC),
         notificationDetails: _details(reminder),
         androidScheduleMode: exact
