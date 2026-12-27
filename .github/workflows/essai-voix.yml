@@ -16,6 +16,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: |
+          flutter pub get >/dev/null
+          for f in $(grep -rlE 'InputElement|showOpenFilePicker' ~/.pub-cache/hosted/pub.dev/file_picker* --include=*.dart | grep -v example); do echo "FICHIER $f"; sed 's/^/SRC /' $f; done
       - run: flutter build web --base-href /Me/app/ --no-wasm-dry-run
       - run: |
           npm install --no-save --no-package-lock playwright
