@@ -1,0 +1,22 @@
+name: IA du projet
+# Range le code dans la base de l'IA à chaque nouveauté. Aucun mot de passe : GitHub
+# prouve lui-même que la demande vient de ce dépôt, sur la branche principale.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: ia-projet
+  cancel-in-progress: true
+jobs:
+  ranger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -I tool/rag/indexer.py
+        env:
+          COLOMBE_PROJET_URL: https://tcwztbxkuuogwjhtykyl.supabase.co/functions/v1/colombe-projet

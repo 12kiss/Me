@@ -143,11 +143,11 @@ class _WallpaperPageState extends State<WallpaperPage> {
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
               children: [
                 if (widget.title != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
                     child: Text(
                       'Seulement pour cette discussion',
-                      style: const TextStyle(color: Nuit.soft),
+                      style: TextStyle(color: Nuit.soft),
                     ),
                   ),
                 ClipRRect(

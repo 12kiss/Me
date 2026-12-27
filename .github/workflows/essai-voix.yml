@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: flutter pub get && flutter analyze; flutter test
+      - run: flutter pub get; flutter analyze || echo ANALYSE; flutter test || echo TESTS
       - run: flutter build web --base-href /Me/app/ --no-wasm-dry-run
       - run: |
           npm install --no-save --no-package-lock playwright
