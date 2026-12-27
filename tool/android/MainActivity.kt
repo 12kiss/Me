@@ -37,6 +37,7 @@ import android.os.PersistableBundle
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.MediaStore
 import android.util.DisplayMetrics
+import android.util.Log
 import android.util.Rational
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -460,9 +461,16 @@ object SelfUpdate {
 
     /** Android vérifie lui-même que la signature est celle de l'application installée. */
     fun install(context: Context, file: File) {
-        if (!allowed(context) || !file.isFile) return
+        if (!allowed(context) || !file.canRead()) {
+            Log.i("COLOMBE", "mise à jour : pas autorisée ou fichier absent")
+            return
+        }
         val packages = context.packageManager
-        val found = packages.getPackageArchiveInfo(file.path, 0) ?: return
+        val found = packages.getPackageArchiveInfo(file.path, 0)
+        if (found == null) {
+            Log.i("COLOMBE", "mise à jour : fichier illisible")
+            return
+        }
         val mine = packages.getPackageInfo(context.packageName, 0)
         if (found.packageName != context.packageName || found.longVersionCode <= mine.longVersionCode) return
         val installer = packages.packageInstaller
@@ -484,6 +492,7 @@ object SelfUpdate {
                 )
             }
         } catch (error: Exception) {
+            Log.i("COLOMBE", "mise à jour : $error")
             try {
                 installer.abandonSession(id)
             } catch (gone: Exception) {
@@ -501,7 +510,7 @@ class UpdateJob : JobService() {
             try {
                 SelfUpdate.install(applicationContext, File(path))
             } catch (error: Exception) {
-                // La personne pourra toujours toucher « Installer ».
+                Log.i("COLOMBE", "mise à jour : $error")
             }
             jobFinished(params, false)
         }
@@ -515,6 +524,7 @@ class UpdateJob : JobService() {
 class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        Log.i("COLOMBE", "mise à jour : réponse $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) return
         try {
             context.packageManager.packageInstaller.abandonSession(intent.getIntExtra("session", -1))

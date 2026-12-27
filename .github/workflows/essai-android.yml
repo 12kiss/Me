@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        niveau: [29, 34]
+        niveau: [31, 34]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
