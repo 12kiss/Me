@@ -312,3 +312,11 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Pour trouver les textes à traduire : `python3 -I tool/langues/extraire.py`.
 - Toucher une photo l'ouvre en grand, avec zoom, puis Message, Audio, Vidéo, Infos.
 - Appel vidéo : image plein écran, petite image à glisser et à échanger, boutons qui s'effacent, état du réseau, image plus légère (seule si le réseau est faible), micro coupé de l'autre, écran toujours allumé, petite fenêtre quand on sort (Android 8 et plus), et un appel qui se relie tout seul quand le réseau change.
+
+## Mise à jour 56 : les communautés
+
+- Plusieurs groupes au même endroit, des annonces que tous reçoivent (seuls les responsables écrivent), des événements avec « Je viens, Peut-être, Non », ajoutés au calendrier et rappelés une heure avant.
+- Arrivée par code à dix lettres, avec ou sans accord d'un responsable ; le code se change. Dix essais ratés par heure au plus.
+- Rôles : propriétaire, responsable, membre. Une communauté n'est jamais laissée sans propriétaire.
+- Protection : être dans la même communauté ne rend pas deux inconnus visibles l'un pour l'autre. Un élève entre seulement dans une communauté de son école et ne la dirige pas. La liste des personnes est réservée aux responsables.
+- Limites : 1 000 personnes, 50 groupes, 10 communautés créées par personne. Base : `20261228_communautes.sql`.

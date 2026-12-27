@@ -18,6 +18,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
+import '../services/community_service.dart';
+import 'community_pages.dart';
 import '../services/contact_service.dart';
 import '../services/device_files.dart';
 import '../services/media_service.dart';
@@ -200,8 +202,9 @@ class _ChatPageState extends State<ChatPage> {
 
   /// Réactions, lecture, présence et « écrit… ». Rien ici ne bloque les messages.
   void _subscribeExtras() {
-    if (widget.isGroup && widget.title == defaultGroupName) {
-      _canPost = false;
+    if (widget.isGroup) {
+      // Dans un salon d'annonces, on n'écrit que si l'on est responsable.
+      _canPost = widget.title != defaultGroupName && _community == null;
       unawaited(
         ContactService.canPost(widget.conversationId).then((allowed) {
           if (mounted) setState(() => _canPost = allowed);
@@ -1719,7 +1722,18 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  /// Ce salon porte les annonces d'une communauté.
+  Community? get _community =>
+      CommunityService.byAnnounce(widget.conversationId);
+
   void _openProfile() {
+    if (_community case final community?) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => CommunityPage(id: community.id)),
+      );
+      return;
+    }
     if (widget.isGroup) {
       Navigator.push(
         context,
@@ -2246,13 +2260,15 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ),
             if (!_canPost)
-              const SafeArea(
+              SafeArea(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(16),
                   child: Text(
-                    'Seule la direction de COLOMBE publie des annonces ici.',
+                    widget.title == defaultGroupName
+                        ? 'Seule la direction de COLOMBE publie des annonces ici.'
+                        : 'Seuls les responsables de la communauté publient ici.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Nuit.fort70),
+                    style: const TextStyle(color: Nuit.fort70),
                   ),
                 ),
               )

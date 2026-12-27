@@ -7,6 +7,7 @@ import '../ui.dart';
 import '../config/supabase_config.dart';
 import '../services/notice_service.dart';
 import 'chat_page.dart';
+import 'community_pages.dart';
 import 'contact_pages.dart';
 import 'calendar_page.dart';
 import 'content_pages.dart';
@@ -67,6 +68,8 @@ Future<void> openNotice(
           title: target['title']?.toString() ?? 'Classe',
         ),
       );
+    case 'community' when target['community'] != null:
+      await push(CommunityPage(id: target['community'].toString()));
     case 'school' when school != null:
       await openSchool(context, school);
     case 'agenda':

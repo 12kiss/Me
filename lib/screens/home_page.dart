@@ -19,6 +19,7 @@ import '../services/calendar.dart';
 import '../services/call_history.dart';
 import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
+import '../services/community_service.dart';
 import '../services/contact_service.dart';
 import '../services/contacts_reader.dart';
 import '../services/language_service.dart';
@@ -31,6 +32,7 @@ import 'account_page.dart';
 import 'ai_assistant_page.dart';
 import 'calendar_page.dart';
 import 'chat_page.dart';
+import 'community_pages.dart';
 import 'contact_pages.dart';
 import 'group_pages.dart';
 import 'my_code_page.dart';
@@ -131,6 +133,7 @@ class _HomePageState extends State<HomePage> {
     unawaited(_loadStories());
     unawaited(_loadContacts());
     unawaited(_loadFavorites());
+    if (widget.section != HomeSection.groups) unawaited(_loadCommunities());
     _prefs.addListener(_prefsChanged);
     _subscribeRealtime();
   }
@@ -1314,6 +1317,52 @@ class _HomePageState extends State<HomePage> {
     onSchool: widget.onSchool,
   );
 
+  /// Mes communautés, seulement quand j'en ai une.
+  Widget _communityRow() => ValueListenableBuilder(
+    valueListenable: CommunityService.mine,
+    builder: (context, mine, _) {
+      if (mine.isEmpty) return const SizedBox.shrink();
+      final asks = mine.fold(0, (sum, c) => sum + c.requests);
+      return InkWell(
+        onTap: _communities,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Row(
+            children: [
+              for (final c in mine.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: CommunityBadge(c, size: 34),
+                ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  mine.length == 1 ? 'Ma communauté' : 'Mes communautés',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (asks > 0) CountBadge(asks),
+              const Icon(Icons.chevron_right_rounded, color: Nuit.soft),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Future<void> _communities() async {
+    await _push(const CommunitiesPage());
+    unawaited(_loadCommunities());
+  }
+
+  Future<void> _loadCommunities() async {
+    try {
+      await const CommunityService().load();
+    } catch (_) {
+      // La ligne attendra la prochaine lecture.
+    }
+  }
+
   Future<void> _push(Widget page) async {
     await Navigator.push(
       context,
@@ -1359,6 +1408,16 @@ class _HomePageState extends State<HomePage> {
               title: Text(translate(context, 'Nouveau groupe')),
               onTap: () => Navigator.pop(context, 1),
             ),
+            ListTile(
+              leading: const GlowIcon(
+                Icons.diversity_3_rounded,
+                color: Nuit.orange,
+                size: 40,
+              ),
+              title: const Text('Communauté'),
+              subtitle: const Text('Plusieurs groupes et des annonces'),
+              onTap: () => Navigator.pop(context, 3),
+            ),
             const SizedBox(height: 10),
           ],
         ),
@@ -1368,6 +1427,7 @@ class _HomePageState extends State<HomePage> {
     await switch (choice) {
       0 => _createPrivateChat(),
       1 => _createGroup(),
+      3 => _communities(),
       _ => _addContact(),
     };
   }
@@ -1548,6 +1608,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                   ('Thèmes', () => _push(const ThemesPage())),
                   ('Affichage', () => _push(const DisplayPage())),
+                  ('Communautés', _communities),
                 ])
                   PopupMenuItem(value: action, child: Text(label)),
               ],
@@ -1630,7 +1691,7 @@ class _HomePageState extends State<HomePage> {
                         else
                           const SizedBox.shrink(),
                         if (!groups && query.isEmpty)
-                          _storyStrip()
+                          Column(children: [_storyStrip(), _communityRow()])
                         else
                           const SizedBox.shrink(),
                         Padding(

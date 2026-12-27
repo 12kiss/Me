@@ -63,6 +63,15 @@ rpc.colombe_school_days = [{ school_id: school, school: 'Institut Exemple', klas
 tables.school_hours = [{ id: uid(95), school_id: school, class_id: null, weekdays: [1, 2, 3, 4, 5], starts: '07:30:00', break_starts: '10:00:00', break_ends: '10:30:00', ends: '12:30:00' }];
 tables.school_days_off = [{ id: uid(96), school_id: school, name: 'Vacances de Pâques', starts_on: '2027-03-29', ends_on: '2027-04-09' }];
 tables.weather_places = [{ id: 'bunia', name: 'Bunia', country: 'CD' }, { id: 'goma', name: 'Goma', country: 'CD' }];
+if (process.env.COMMUNAUTE) {
+  const dans = (j, h) => { const d = new Date(); d.setDate(d.getDate() + j); d.setHours(h, 0, 0, 0); return d.toISOString(); };
+  rpc.colombe_communities = [{ id: uid(400), name: 'Quartier Mudzi Pela', about: 'Entraide entre voisins : sécurité, propreté et bonnes nouvelles.', rules: 'Respect. Pas de publicité.', emoji: '🌿', color: 2, approval: true, school: null, announce: uid(24), role: 'owner', members: 148, code: 'K7MPX2RQ9T', requests: 3,
+    groups: [{ id: uid(401), title: 'Sécurité du soir', open: true, joined: true, members: 32 }, { id: uid(402), title: 'Parents du quartier', open: true, joined: false, members: 57 }, { id: uid(403), title: 'Comité', open: false, joined: true, members: 6 }],
+    events: [{ id: uid(404), title: 'Salongo du samedi', place: 'Rond-point Mudzi Pela', details: 'Apportez des balais.', starts_at: dans(3, 9), yes: 41, maybe: 12, mine: 'yes' }] },
+    { id: uid(410), name: 'Institut Exemple', about: '', rules: '', emoji: '🏫', color: 5, approval: false, school: 'Institut Exemple', announce: uid(411), role: 'member', members: 312, code: null, requests: 0, groups: [], events: [] }];
+  rpc.colombe_community_people = { members: people.slice(0, 5).map((p, i) => ({ id: p.id, name: p.display_name, avatar_url: null, avatar_design: i ? i : null, role: ['owner', 'admin', 'member'][Math.min(i, 2)] })), requests: [{ id: uid(18), name: 'Junior Exemple', avatar_url: null, avatar_design: 4 }] };
+  rpc.colombe_community_look = { id: uid(400), name: 'Quartier Mudzi Pela', about: 'Entraide entre voisins : sécurité, propreté et bonnes nouvelles.', rules: 'Respect. Pas de publicité.', emoji: '🌿', color: 2, approval: true, members: 148, joined: false, allowed: true, waiting: false };
+}
 const user = { id: me, aud: 'authenticated', role: 'authenticated', email: 'david@example.com', app_metadata: { provider: 'email' }, user_metadata: { display_name: 'David Exemple' }, created_at: ago(9e4), factors: [] };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Math.floor(Date.now() / 1000) + 36000;
 const session = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: me, exp, aal: 'aal1', role: 'authenticated', amr: [] })}.exemple`, token_type: 'bearer', expires_in: 36000, expires_at: exp, refresh_token: 'exemple', user };

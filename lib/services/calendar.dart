@@ -242,7 +242,7 @@ class CalendarData {
         ),
       );
     }
-    for (final row in _rows('events')) {
+    for (final row in [..._rows('events'), ..._rows('community')]) {
       final start = time(row['starts_at']);
       final end = time(row['ends_at']);
       if (start == null) continue;
@@ -257,8 +257,13 @@ class CalendarData {
           details: row['description']?.toString() ?? '',
           start: start,
           end: end,
-          subject: row['is_shared'] == true ? 'Pour tous' : 'Privé',
-          mine: row['is_shared'] != true && row['user_id']?.toString() == me,
+          subject:
+              row['community']?.toString() ??
+              (row['is_shared'] == true ? 'Pour tous' : 'Privé'),
+          mine:
+              row['community'] == null &&
+              row['is_shared'] != true &&
+              row['user_id']?.toString() == me,
         ),
       );
     }
@@ -346,6 +351,7 @@ class CalendarService {
         taskRows(),
         _exercises(),
         _schoolDays(DateTime(month.year, month.month, -7)),
+        _communityEvents(from, to),
       ]);
       List<String> ids(String column) => {
         for (final row in rows[0])
@@ -387,6 +393,7 @@ class CalendarService {
         'tasks': rows[2],
         'exercises': rows[3],
         'days': rows[4],
+        'community': rows[5],
         'subjects': more[0],
         'classes': more[1],
         'submissions': more[2],
@@ -427,6 +434,17 @@ class CalendarService {
       return await supabase.rpc(
         'colombe_school_days',
         params: {'p_from': dateKey(from), 'p_days': 60},
+      ) as List;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<dynamic>> _communityEvents(String from, String to) async {
+    try {
+      return await supabase.rpc(
+        'colombe_community_calendar',
+        params: {'p_from': from, 'p_to': to},
       ) as List;
     } catch (_) {
       return const [];
