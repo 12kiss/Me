@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -9,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import 'device_files.dart';
 
 const int maxConversationFileBytes = 25 * 1024 * 1024;
 const String colombeFilesBucket = 'colombe-files';
@@ -605,6 +607,8 @@ class ProductContentService {
       '${directory.path}${Platform.pathSeparator}$localFileName',
     );
     await file.writeAsBytes(bytes, flush: true);
+    // Aussi dans le dossier COLOMBE de l'appareil.
+    unawaited(DeviceFiles.keep(id, fileName, bytes));
 
     final prefs = await SharedPreferences.getInstance();
     final saved = await listOfflineContent();

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:record/record.dart';
 
+import '../services/device_files.dart';
 import '../services/media_service.dart';
 import '../services/voice_player.dart';
 import '../utils/ui_helpers.dart';
@@ -90,7 +91,15 @@ class _PhotoContentState extends State<PhotoContent> {
             ? _load
             : () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => PhotoViewer(bytes: bytes)),
+                MaterialPageRoute(
+                  builder: (_) => PhotoViewer(
+                    bytes: bytes,
+                    name: DeviceFiles.mediaName(
+                      widget.message['id'].toString(),
+                      MediaService.extensionOf(_media),
+                    ),
+                  ),
+                ),
               ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
@@ -148,7 +157,12 @@ class _PhotoContentState extends State<PhotoContent> {
 }
 
 class PhotoViewer extends StatelessWidget {
-  const PhotoViewer({super.key, required this.bytes});
+  const PhotoViewer({
+    super.key,
+    required this.bytes,
+    this.name = 'COLOMBE Photo.jpg',
+  });
+  final String name;
   final Uint8List bytes;
 
   @override
@@ -158,6 +172,29 @@ class PhotoViewer extends StatelessWidget {
       backgroundColor: Colors.black,
       foregroundColor: Colors.white,
       title: const Text('Photo'),
+      actions: [
+        IconButton(
+          tooltip: 'Enregistrer dans mon appareil',
+          icon: const Icon(Icons.download_rounded),
+          onPressed: () async {
+            String? place;
+            try {
+              place = await DeviceFiles.save(name, bytes);
+            } catch (_) {
+              place = null;
+            }
+            if (context.mounted) {
+              showMsg(
+                context,
+                place == null
+                    ? 'Enregistrement impossible. Autorise l’accès aux fichiers.'
+                    : 'Enregistré dans ton appareil : $place.',
+                isError: place == null,
+              );
+            }
+          },
+        ),
+      ],
     ),
     body: InteractiveViewer(
       maxScale: 5,

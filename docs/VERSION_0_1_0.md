@@ -233,3 +233,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Onglet Appels : réunion, appel audio ou vidéo, partage d'écran, journal des appels et nombre d'appels manqués.
 - Neuf thèmes futuristes, à choisir dans Profil.
 - « Comprendre une matière » : une leçon en écrans, avec des dessins et une question.
+
+## Mise à jour 45 : les fichiers dans l'appareil
+
+- Photos, vocaux et documents rangés automatiquement dans un dossier COLOMBE du téléphone ou de l'ordinateur. Réglage dans Profil.
+- Nouveau site.

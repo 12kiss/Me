@@ -33,7 +33,7 @@ Set<MessageAction> actionsFor({
   return {
     MessageAction.reply,
     if (media == null) MessageAction.copy,
-    if (media?['kind'] == 'photo') MessageAction.save,
+    if (media != null) MessageAction.save,
     if (media == null || media['kind'] == 'photo') MessageAction.forward,
     if (mine && media == null && age < const Duration(minutes: 15))
       MessageAction.edit,
@@ -57,7 +57,10 @@ Future<MessageChoice?> showMessageActions(
   const labels = {
     MessageAction.reply: (Icons.reply_rounded, 'Répondre'),
     MessageAction.copy: (Icons.copy_rounded, 'Copier'),
-    MessageAction.save: (Icons.download_rounded, 'Enregistrer la photo'),
+    MessageAction.save: (
+      Icons.download_rounded,
+      'Enregistrer dans mon appareil',
+    ),
     MessageAction.forward: (Icons.shortcut_rounded, 'Transférer'),
     MessageAction.edit: (Icons.edit_outlined, 'Modifier'),
     MessageAction.delete: (Icons.delete_outline_rounded, 'Supprimer pour tous'),

@@ -19,6 +19,8 @@ permissions = [
     '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
     # Lire le répertoire, seulement si la personne accepte.
     '<uses-permission android:name="android.permission.READ_CONTACTS" />',
+    # Enregistrer une photo dans la galerie, seulement avant Android 10.
+    '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />',
 ]
 for entry in permissions:
     permission_name = re.search(r'android:name="([^"]+)"', entry).group(1)

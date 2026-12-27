@@ -40,4 +40,5 @@ if found:
     subprocess.run(['adb', 'shell', 'input', 'tap', str((a + c) // 2), str((b + d) // 2)])
 P
 sleep 8
-adb logcat -d | grep -E "CONTACTS LUS|FATAL" | head -5 | sed 's/^/JOURNAL /'
+adb logcat -d | grep -E "CONTACTS LUS|FICHIER|FATAL" | head -9 | sed 's/^/JOURNAL /'
+adb shell find /sdcard -path '*COLOMBE*' -type f | sed 's/^/TROUVE /'

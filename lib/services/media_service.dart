@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import 'device_files.dart';
 import 'message_outbox_service.dart';
 
 const maxVoiceDuration = Duration(minutes: 5);
@@ -161,6 +162,9 @@ class MediaService {
         .from('colombe-files')
         .download(media['path'].toString());
     await MediaStore.write(id, extension, bytes);
+    unawaited(
+      DeviceFiles.keep(id, DeviceFiles.mediaName(id, extension), bytes),
+    );
     if (!kIsWeb) {
       // Seulement une fois le fichier vraiment gardé dans cet appareil.
       unawaited(
@@ -218,6 +222,13 @@ class MediaService {
     } catch (_) {
       // Appareil plein : le fichier reste lisible depuis le serveur.
     }
+    unawaited(
+      DeviceFiles.keep(
+        id,
+        DeviceFiles.mediaName(id, media.extension),
+        media.bytes,
+      ),
+    );
     return id;
   }
 

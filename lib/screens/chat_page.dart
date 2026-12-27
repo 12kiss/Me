@@ -17,6 +17,7 @@ import '../config/supabase_config.dart';
 import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
 import '../services/contact_service.dart';
+import '../services/device_files.dart';
 import '../services/media_service.dart';
 import '../services/message_cache_service.dart';
 import '../services/message_outbox_service.dart';
@@ -659,23 +660,33 @@ class _ChatPageState extends State<ChatPage> {
       case MessageAction.delete:
         await _confirmDelete(id);
       case MessageAction.save:
-        await _savePhoto(message);
+        await _saveMedia(message);
       case MessageAction.report:
         await _reportMessage(id);
     }
   }
 
-  Future<void> _savePhoto(Map<String, dynamic> message) async {
+  Future<void> _saveMedia(Map<String, dynamic> message) async {
     try {
       final bytes = await MediaService.load(message);
-      await FilePicker.saveFile(
-        fileName:
-            'COLOMBE-${DateTime.now().millisecondsSinceEpoch}.${MediaService.extensionOf(MediaService.of(message)!)}',
-        bytes: bytes,
+      final place = await DeviceFiles.save(
+        DeviceFiles.mediaName(
+          message['id'].toString(),
+          MediaService.extensionOf(MediaService.of(message)!),
+        ),
+        bytes,
       );
+      if (mounted) {
+        showMsg(
+          context,
+          place == null
+              ? 'Autorise l’accès aux fichiers pour enregistrer.'
+              : 'Enregistré dans ton appareil : $place.',
+        );
+      }
     } catch (_) {
       if (mounted) {
-        showMsg(context, 'Cette photo n’est plus disponible.', isError: true);
+        showMsg(context, 'Ce fichier n’est plus disponible.', isError: true);
       }
     }
   }
@@ -1563,7 +1574,7 @@ class _ChatPageState extends State<ChatPage> {
                           '${(file.sizeBytes / 1048576).toStringAsFixed(1)} Mo',
                         ),
                         trailing: IconButton(
-                          tooltip: 'Enregistrer hors connexion',
+                          tooltip: 'Enregistrer dans mon appareil',
                           icon: const Icon(Icons.download_for_offline_outlined),
                           onPressed: () async {
                             try {
@@ -1577,7 +1588,7 @@ class _ChatPageState extends State<ChatPage> {
                               if (sheetContext.mounted) {
                                 showMsg(
                                   sheetContext,
-                                  'Fichier enregistré hors connexion.',
+                                  'Fichier enregistré dans ton appareil.',
                                 );
                                 Navigator.pop(sheetContext);
                               }

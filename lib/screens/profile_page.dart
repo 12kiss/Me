@@ -16,6 +16,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../services/account_service.dart';
 import '../services/app_update_service.dart';
+import '../services/device_files.dart';
 import '../services/language_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/nuit.dart';
@@ -57,6 +58,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    unawaited(DeviceFiles.loadAuto());
     _loadProfile();
     unawaited(
       PackageInfo.fromPlatform().then((info) {
@@ -544,6 +546,21 @@ class _ProfilePageState extends State<ProfilePage> {
                   subtitle: 'Choisir ce qui me prévient',
                   onTap: () => _go(const NoticeSettingsPage()),
                 ),
+                if (DeviceFiles.canAuto)
+                  ValueListenableBuilder<bool>(
+                    valueListenable: DeviceFiles.auto,
+                    builder: (_, on, _) => GlowRow(
+                      icon: Icons.folder_rounded,
+                      color: Nuit.bleu,
+                      title: 'Garder dans mon appareil',
+                      subtitle: 'Photos, vocaux et documents, dossier COLOMBE',
+                      onTap: () => DeviceFiles.setAuto(!on),
+                      trailing: Switch(
+                        value: on,
+                        onChanged: DeviceFiles.setAuto,
+                      ),
+                    ),
+                  ),
                 GlowRow(
                   icon: Icons.record_voice_over_rounded,
                   color: Nuit.violet,
