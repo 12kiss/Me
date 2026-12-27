@@ -21,4 +21,4 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
-          COMMUNAUTE=1 node tool/apercu/communaute.mjs
+          node tool/apercu/fonds.mjs

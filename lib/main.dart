@@ -12,6 +12,7 @@ import 'services/language_service.dart';
 import 'services/notice_service.dart';
 import 'services/screen_service.dart';
 import 'services/theme_service.dart';
+import 'services/wallpaper.dart';
 import 'widgets/account_gate.dart';
 import 'widgets/colombe_brand.dart';
 import 'widgets/lock_gate.dart';
@@ -26,6 +27,7 @@ Future<void> main() async {
   );
   await LanguageService.load();
   await NuitTheme.load();
+  await WallpaperService.load();
   await ScreenService.load();
   runApp(const ColombeApp());
 }

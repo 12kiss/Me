@@ -229,21 +229,21 @@ class ColombeAvatar extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Color.lerp(Nuit.ink, tint, .34),
+            gradient: photo ? null : Nuit.plein(tint),
+            color: photo ? Nuit.raised : null,
           ),
           clipBehavior: Clip.antiAlias,
           child: photo
               ? Image.network(
                   photoUrl!,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => _initials(),
+                  errorBuilder: (_, _, _) => DecoratedBox(
+                    decoration: BoxDecoration(gradient: Nuit.plein(tint)),
+                    child: _initials(),
+                  ),
                 )
               : group
-              ? Icon(
-                  Icons.groups_rounded,
-                  color: Nuit.tint(tint, .5),
-                  size: radius,
-                )
+              ? Icon(Icons.groups_rounded, color: Colors.white, size: radius)
               : style != null
               ? CustomPaint(
                   painter: PortraitPainter(style),
@@ -276,7 +276,7 @@ class ColombeAvatar extends StatelessWidget {
     child: Text.user(
       initialsFor(name),
       style: TextStyle(
-        color: Nuit.tint(Nuit.of(name), .58),
+        color: Colors.white,
         fontWeight: FontWeight.w700,
         fontSize: radius * .7,
       ),

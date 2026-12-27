@@ -320,3 +320,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Rôles : propriétaire, responsable, membre. Une communauté n'est jamais laissée sans propriétaire.
 - Protection : être dans la même communauté ne rend pas deux inconnus visibles l'un pour l'autre. Un élève entre seulement dans une communauté de son école et ne la dirige pas. La liste des personnes est réservée aux responsables.
 - Limites : 1 000 personnes, 50 groupes, 10 communautés créées par personne. Base : `20261228_communautes.sql`.
+
+## Mise à jour 57 : couleurs franches, fond des discussions, et l'IA du projet
+
+- Couleurs : sept teintes nettes, dessin toujours blanc sur couleur pleine (`Nuit.plein`), sans gris ni transparence. Les portraits sans photo suivent la même règle.
+- Fond des discussions : dix fonds ou une photo, avec ou sans petits dessins, pour toutes les discussions ou pour une seule. Le choix reste sur l'appareil.

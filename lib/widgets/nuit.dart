@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../services/language_service.dart';
+import '../services/wallpaper.dart';
 
 import '../ui.dart';
 
@@ -33,13 +34,13 @@ abstract final class Nuit {
   static const info = NuitTone(_info, 0xFF60A5FA);
   static const soft = NuitTone(_soft, 0xFF9AA6C0);
   static const aqua = NuitTone(_accent, 0xFF5CE1F2);
-  static const cyan = Color(0xFF0FA3B8);
-  static const rose = Color(0xFFE0528C);
-  static const vert = Color(0xFF1FAE72);
-  static const orange = Color(0xFFF08A24);
-  static const violet = Color(0xFF8B5CF6);
-  static const bleu = Color(0xFF3478F6);
-  static const rouge = Color(0xFFE5484D);
+  static const cyan = Color(0xFF0894B3);
+  static const rose = Color(0xFFE5407F);
+  static const vert = Color(0xFF119E68);
+  static const orange = Color(0xFFEB6E12);
+  static const violet = Color(0xFF7C4FF0);
+  static const bleu = Color(0xFF2F6FF0);
+  static const rouge = Color(0xFFE23B49);
 
   // Ces couleurs suivent le thème choisi (voir nuit_themes.dart).
   static Color _day(NuitPalette p, int day, int night) =>
@@ -76,6 +77,17 @@ abstract final class Nuit {
 
   static const cycle = [cyan, rose, vert, orange, violet, bleu];
   static Color at(int index) => cycle[index % cycle.length];
+
+  /// Une couleur franche pour une icône ou un portrait : claire en haut, pleine
+  /// en bas, sans gris. Le dessin posé dessus est toujours blanc.
+  static LinearGradient plein(Color color) => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color.lerp(color, Colors.white, .1)!,
+      Color.lerp(color, const Color(0xFF10104A), .14)!,
+    ],
+  );
 
   /// La même personne garde toujours la même couleur.
   static Color of(String name) =>
@@ -198,7 +210,7 @@ class GlowCard extends StatelessWidget {
   }
 }
 
-/// Icône colorée sur un fond doux de la même couleur.
+/// Icône blanche sur une couleur franche.
 class GlowIcon extends StatelessWidget {
   const GlowIcon(this.icon, {super.key, required this.color, this.size = 46});
   final IconData icon;
@@ -210,10 +222,10 @@ class GlowIcon extends StatelessWidget {
     width: size,
     height: size,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(size * .32),
-      color: color.withValues(alpha: .18),
+      borderRadius: BorderRadius.circular(size * .3),
+      gradient: Nuit.plein(color),
     ),
-    child: Icon(icon, color: Nuit.tint(color, .32), size: size * .52),
+    child: Icon(icon, color: Colors.white, size: size * .54),
   );
 }
 
@@ -831,25 +843,74 @@ class NuitRail extends StatelessWidget {
   );
 }
 
-/// Fond d'une conversation : de petits dessins très légers.
+/// Le fond choisi pour une discussion.
 class ChatWallpaper extends StatelessWidget {
-  const ChatWallpaper({super.key, required this.child});
+  const ChatWallpaper({super.key, required this.child, this.chat});
   final Widget child;
+  final String? chat;
 
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      const RepaintBoundary(
-        child: ClipRect(child: CustomPaint(painter: _WallpaperPainter())),
+      ListenableBuilder(
+        listenable: Listenable.merge([
+          WallpaperService.choices,
+          WallpaperService.photo,
+        ]),
+        builder: (_, _) => WallpaperView(WallpaperService.of(chat)),
       ),
       child,
     ],
   );
 }
 
+class WallpaperView extends StatelessWidget {
+  const WallpaperView(this.choice, {super.key});
+  final WallpaperChoice choice;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = choice.look == ChatBackground.photo
+        ? WallpaperService.photo.value
+        : null;
+    return RepaintBoundary(
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (photo != null) ...[
+              Image.memory(photo, fit: BoxFit.cover, gaplessPlayback: true),
+              // Un voile léger : les heures et les dates restent lisibles.
+              ColoredBox(color: Nuit.ink.withValues(alpha: .38)),
+            ],
+            CustomPaint(
+              painter: _WallpaperPainter(
+                photo != null
+                    ? null
+                    : choice.look.colors(light: NuitTheme.now.light),
+                drawings: choice.drawings,
+                palette: NuitTheme.now.id,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _WallpaperPainter extends CustomPainter {
-  const _WallpaperPainter();
+  const _WallpaperPainter(
+    this.colors, {
+    required this.drawings,
+    required this.palette,
+  });
+
+  /// Null : une photo est déjà dessous. Vide : les couleurs du thème.
+  final List<Color>? colors;
+  final bool drawings;
+  final String palette;
   static const _icons = [
     Icons.menu_book_outlined,
     Icons.chat_bubble_outline_rounded,
@@ -865,21 +926,35 @@ class _WallpaperPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = Nuit.ink);
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [
-            NuitTheme.now.glow.withValues(alpha: .18),
-            NuitTheme.now.glow.withValues(alpha: 0),
-            NuitTheme.now.glow2.withValues(alpha: .13),
-          ],
-        ).createShader(Offset.zero & size),
-    );
-    final drawings = [
+    final area = Offset.zero & size;
+    if (colors case final own? when own.isNotEmpty) {
+      canvas.drawRect(
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: own,
+          ).createShader(area),
+      );
+    } else if (colors != null) {
+      canvas.drawRect(area, Paint()..color = Nuit.ink);
+      canvas.drawRect(
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [
+              NuitTheme.now.glow.withValues(alpha: .18),
+              NuitTheme.now.glow.withValues(alpha: 0),
+              NuitTheme.now.glow2.withValues(alpha: .13),
+            ],
+          ).createShader(area),
+      );
+    }
+    if (!drawings) return;
+    final shapes = [
       for (final icon in _icons)
         TextPainter(
           textDirection: TextDirection.ltr,
@@ -897,7 +972,7 @@ class _WallpaperPainter extends CustomPainter {
     const step = 62.0;
     for (var row = 0; row * step < size.height; row++) {
       for (var column = 0; column * step < size.width + step; column++) {
-        final drawing = drawings[(row * 3 + column * 7) % drawings.length];
+        final drawing = shapes[(row * 3 + column * 7) % shapes.length];
         canvas
           ..save()
           ..translate(
@@ -909,11 +984,14 @@ class _WallpaperPainter extends CustomPainter {
         canvas.restore();
       }
     }
-    for (final drawing in drawings) {
+    for (final drawing in shapes) {
       drawing.dispose();
     }
   }
 
   @override
-  bool shouldRepaint(_WallpaperPainter oldDelegate) => false;
+  bool shouldRepaint(_WallpaperPainter old) =>
+      !listEquals(old.colors, colors) ||
+      old.drawings != drawings ||
+      old.palette != palette;
 }

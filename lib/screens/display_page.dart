@@ -5,6 +5,7 @@ import '../ui.dart';
 import '../services/screen_service.dart';
 import '../widgets/nuit.dart';
 import 'themes_page.dart';
+import 'wallpaper_page.dart';
 
 /// Régler COLOMBE pour cet écran.
 class DisplayPage extends StatelessWidget {
@@ -96,6 +97,18 @@ class DisplayPage extends StatelessWidget {
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute<void>(builder: (_) => const ThemesPage()),
+                  ),
+                ),
+                GlowRow(
+                  icon: Icons.wallpaper_rounded,
+                  color: Nuit.rose,
+                  title: 'Fond des discussions',
+                  subtitle: 'Couleurs, dessins ou ta photo',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const WallpaperPage(),
+                    ),
                   ),
                 ),
                 const Padding(

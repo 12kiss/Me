@@ -34,6 +34,7 @@ import '../widgets/media_content.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/message_extras.dart';
 import '../widgets/nuit.dart';
+import 'wallpaper_page.dart';
 import 'forward_page.dart';
 import 'group_pages.dart';
 import 'private_chat.dart';
@@ -1258,6 +1259,16 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _safetyAction(String action) async {
     if (action == 'files') return _showConversationFiles();
     if (action == 'members') return _openProfile();
+    if (action == 'fond') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              WallpaperPage(chat: widget.conversationId, title: widget.title),
+        ),
+      );
+      return;
+    }
     try {
       if (action == 'mute') {
         final muted = (await NoticeService.settings()).muted.contains(
@@ -2002,6 +2013,10 @@ class _ChatPageState extends State<ChatPage> {
                 child: Text('Couper ou remettre les notifications'),
               ),
               const PopupMenuItem(value: 'report', child: Text('Signaler')),
+              const PopupMenuItem(
+                value: 'fond',
+                child: Text('Changer le fond'),
+              ),
             ],
           ),
         ],
@@ -2090,6 +2105,7 @@ class _ChatPageState extends State<ChatPage> {
         ),
       ),
       body: ChatWallpaper(
+        chat: widget.conversationId,
         child: Column(
           children: [
             if (_messagesError != null)
