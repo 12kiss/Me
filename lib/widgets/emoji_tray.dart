@@ -289,39 +289,43 @@ class _EmojiTrayState extends State<EmojiTray> {
     return SizedBox(
       // Avec le clavier ouvert pour chercher, on laisse voir la discussion.
       height: min(widget.height, room * (typing ? .28 : .45)),
-      child: groups == null
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                if (_searching)
-                  TextField(
-                    controller: _field,
-                    autofocus: true,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'Cœur, fête, Congo…',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      suffixIcon: IconButton(
-                        tooltip: 'Fermer la recherche',
-                        onPressed: () => setState(() {
-                          _searching = false;
-                          _field.clear();
-                          _current = 0;
-                        }),
-                        icon: const Icon(Icons.close_rounded),
+      // Un fond uni : les dessins de la discussion gêneraient la lecture.
+      child: Material(
+        color: Nuit.panel,
+        child: groups == null
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                children: [
+                  if (_searching)
+                    TextField(
+                      controller: _field,
+                      autofocus: true,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'Cœur, fête, Congo…',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: IconButton(
+                          tooltip: 'Fermer la recherche',
+                          onPressed: () => setState(() {
+                            _searching = false;
+                            _field.clear();
+                            _current = 0;
+                          }),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
                       ),
-                    ),
-                  )
-                else
-                  _tabs(groups),
-                Expanded(
-                  child: _searching && _field.text.trim().isNotEmpty
-                      ? _results()
-                      : _all(groups),
-                ),
-              ],
-            ),
+                    )
+                  else
+                    _tabs(groups),
+                  Expanded(
+                    child: _searching && _field.text.trim().isNotEmpty
+                        ? _results()
+                        : _all(groups),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }
