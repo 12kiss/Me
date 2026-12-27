@@ -535,311 +535,324 @@ class _AiAssistantPageState extends State<AiAssistantPage>
         ),
       ],
     ),
-    body: Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          child: const Text(
-            'Je t’aide pour l’école, la vie de tous les jours et COLOMBE. Évitez d’envoyer des informations personnelles ou confidentielles.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: Nuit.soft),
-          ),
-        ),
-        Expanded(
-          child: _messages.isEmpty
-              ? Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(28),
-                    child: Column(
-                      children: [
-                        const DoveOrb(),
-                        const SizedBox(height: 6),
-                        FilledButton.icon(
-                          onPressed: _talk,
-                          icon: const Icon(Icons.mic_rounded),
-                          label: const Text('Parler à voix haute'),
-                        ),
-                        if (WakeWord.possible)
-                          ValueListenableBuilder(
-                            valueListenable: _wake.listening,
-                            builder: (context, on, _) => TextButton.icon(
-                              onPressed: () => on || !_wanted
-                                  ? _setWake(!on)
-                                  : _wake.start(),
-                              icon: Icon(
-                                on
-                                    ? Icons.hearing_rounded
-                                    : Icons.hearing_disabled_rounded,
-                              ),
-                              label: Text(
-                                on
-                                    ? 'Dis « Colombe », j’arrive'
-                                    : 'M’appeler en disant « Colombe »',
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 14),
-                        const Text(
-                          'Je t’explique, tu apprends.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Je ne fais pas les devoirs à ta place : je t’aide à trouver.',
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 14),
-                        GlowRow(
-                          icon: Icons.auto_awesome_rounded,
-                          color: Nuit.violet,
-                          title: 'Comprendre une matière',
-                          subtitle: 'Une leçon ou un cours complet',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) => const LessonPage(),
-                            ),
-                          ),
-                        ),
-                        if (_last case final last?)
-                          GlowRow(
-                            icon: Icons.history_rounded,
-                            color: Nuit.cyan,
-                            title: 'Reprendre : ${last.title}',
-                            subtitle: sinceDay(last.at, DateTime.now()),
-                            onTap: _reading ? null : () => _resume(last),
-                          ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            for (final idea in const [
-                              'Montre-moi comment ajouter un contact',
-                              'Que peut faire COLOMBE ?',
-                              'Crée l’image d’une colombe dorée',
-                              'Trouve des vidéos sur les fractions',
-                            ])
-                              ActionChip(
-                                label: Text(idea),
-                                onPressed: () {
-                                  _prompt.text = idea;
-                                  _send();
-                                },
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : ListView.builder(
-                  controller: _scroll,
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _messages.length,
-                  itemBuilder: (context, index) {
-                    final message = _messages[index];
-                    return Align(
-                      alignment: message.isUser
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 560),
-                        margin: const EdgeInsets.symmetric(vertical: 5),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          gradient: message.isUser ? Nuit.bulle : null,
-                          color: message.isUser ? null : Nuit.raised,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900),
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              child: const Text(
+                'Je t’aide pour l’école, la vie de tous les jours et COLOMBE. Évitez d’envoyer des informations personnelles ou confidentielles.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Nuit.soft),
+              ),
+            ),
+            Expanded(
+              child: _messages.isEmpty
+                  ? Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(28),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (message.file case final file?)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: _FilePreview(file, ink: Colors.white),
-                              ),
-                            if (message.spoken)
-                              const Padding(
-                                padding: EdgeInsets.only(bottom: 4),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.mic_rounded,
-                                      size: 17,
-                                      color: Colors.white,
-                                    ),
-                                    SizedBox(width: 5),
-                                    Text(
-                                      'Message audio',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
+                            const DoveOrb(),
+                            const SizedBox(height: 6),
+                            FilledButton.icon(
+                              onPressed: _talk,
+                              icon: const Icon(Icons.mic_rounded),
+                              label: const Text('Parler à voix haute'),
+                            ),
+                            if (WakeWord.possible)
+                              ValueListenableBuilder(
+                                valueListenable: _wake.listening,
+                                builder: (context, on, _) => TextButton.icon(
+                                  onPressed: () => on || !_wanted
+                                      ? _setWake(!on)
+                                      : _wake.start(),
+                                  icon: Icon(
+                                    on
+                                        ? Icons.hearing_rounded
+                                        : Icons.hearing_disabled_rounded,
+                                  ),
+                                  label: Text(
+                                    on
+                                        ? 'Dis « Colombe », j’arrive'
+                                        : 'M’appeler en disant « Colombe »',
+                                  ),
                                 ),
                               ),
-                            if (message.text.isEmpty && !message.failed)
-                              message.searching
-                                  ? const Row(
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Je t’explique, tu apprends.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Je ne fais pas les devoirs à ta place : je t’aide à trouver.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 14),
+                            GlowRow(
+                              icon: Icons.auto_awesome_rounded,
+                              color: Nuit.violet,
+                              title: 'Comprendre une matière',
+                              subtitle: 'Une leçon ou un cours complet',
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const LessonPage(),
+                                ),
+                              ),
+                            ),
+                            if (_last case final last?)
+                              GlowRow(
+                                icon: Icons.history_rounded,
+                                color: Nuit.cyan,
+                                title: 'Reprendre : ${last.title}',
+                                subtitle: sinceDay(last.at, DateTime.now()),
+                                onTap: _reading ? null : () => _resume(last),
+                              ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              alignment: WrapAlignment.center,
+                              children: [
+                                for (final idea in const [
+                                  'Montre-moi comment ajouter un contact',
+                                  'Que peut faire COLOMBE ?',
+                                  'Crée l’image d’une colombe dorée',
+                                  'Trouve des vidéos sur les fractions',
+                                ])
+                                  ActionChip(
+                                    label: Text(idea),
+                                    onPressed: () {
+                                      _prompt.text = idea;
+                                      _send();
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      controller: _scroll,
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, index) {
+                        final message = _messages[index];
+                        return Align(
+                          alignment: message.isUser
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            constraints: const BoxConstraints(maxWidth: 560),
+                            margin: const EdgeInsets.symmetric(vertical: 5),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              gradient: message.isUser ? Nuit.bulle : null,
+                              color: message.isUser ? null : Nuit.raised,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (message.file case final file?)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: _FilePreview(
+                                      file,
+                                      ink: Colors.white,
+                                    ),
+                                  ),
+                                if (message.spoken)
+                                  const Padding(
+                                    padding: EdgeInsets.only(bottom: 4),
+                                    child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(
-                                          Icons.travel_explore_rounded,
-                                          size: 18,
-                                          color: Nuit.aqua,
+                                          Icons.mic_rounded,
+                                          size: 17,
+                                          color: Colors.white,
                                         ),
-                                        SizedBox(width: 8),
-                                        Flexible(
-                                          child: Text(
-                                            'Je cherche sur Internet…',
+                                        SizedBox(width: 5),
+                                        Text(
+                                          'Message audio',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ],
-                                    )
-                                  : const TypingDots()
-                            else if (message.isUser)
-                              SelectableText(
-                                message.text,
-                                style: const TextStyle(color: Colors.white),
-                              )
-                            else ...[
-                              if (Guide.read(message.text) case final answer
-                                  when answer.text.isNotEmpty)
-                                AnswerText(
-                                  answer.text,
-                                  live: message.live,
-                                  known: message.live
-                                      ? {for (final l in message.links) l.url}
-                                      : null,
-                                ),
-                              if (message.links.isNotEmpty)
-                                LinkCards(
-                                  message.links,
-                                  subject: index > 0
-                                      ? _messages[index - 1].text
-                                      : '',
-                                ),
-                              for (final id in Guide.read(message.text).guides)
-                                GuideCard(id, key: ValueKey(id)),
-                              if (message.picture case final picture?)
-                                AiPictureCard(picture),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-        ),
-        if (_file case final file?)
-          Container(
-            margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-            decoration: BoxDecoration(
-              color: Nuit.raised,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _FilePreview(file, ink: Nuit.fort, small: true),
-                ),
-                IconButton(
-                  tooltip: 'Retirer le fichier',
-                  onPressed: () => setState(() => _file = null),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-          ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-            child: _recording
-                ? VoiceRecorderBar(
-                    path: _audioPath,
-                    onDone: (media) {
-                      _recorded(null);
-                      _ask('', audio: media);
-                    },
-                    onCancel: _recorded,
-                  )
-                : Row(
-                    children: [
-                      RoundAction(
-                        tooltip: 'Joindre une photo ou un document',
-                        icon: Icons.add_rounded,
-                        color: Nuit.violet,
-                        size: 48,
-                        busy: _preparing,
-                        onPressed: _attach,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _prompt,
-                          focusNode: _writing,
-                          minLines: 1,
-                          maxLines: 4,
-                          maxLength: 4000,
-                          onSubmitted: (_) => _send(),
-                          decoration: const InputDecoration(
-                            hintText: 'Pose ta question…',
-                            counterText: '',
+                                    ),
+                                  ),
+                                if (message.text.isEmpty && !message.failed)
+                                  message.searching
+                                      ? const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.travel_explore_rounded,
+                                              size: 18,
+                                              color: Nuit.aqua,
+                                            ),
+                                            SizedBox(width: 8),
+                                            Flexible(
+                                              child: Text(
+                                                'Je cherche sur Internet…',
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      : const TypingDots()
+                                else if (message.isUser)
+                                  SelectableText(
+                                    message.text,
+                                    style: const TextStyle(color: Colors.white),
+                                  )
+                                else ...[
+                                  if (Guide.read(message.text) case final answer
+                                      when answer.text.isNotEmpty)
+                                    AnswerText(
+                                      answer.text,
+                                      live: message.live,
+                                      known: message.live
+                                          ? {
+                                              for (final l in message.links)
+                                                l.url,
+                                            }
+                                          : null,
+                                    ),
+                                  if (message.links.isNotEmpty)
+                                    LinkCards(
+                                      message.links,
+                                      subject: index > 0
+                                          ? _messages[index - 1].text
+                                          : '',
+                                    ),
+                                  for (final id in Guide.read(
+                                    message.text,
+                                  ).guides)
+                                    GuideCard(id, key: ValueKey(id)),
+                                  if (message.picture case final picture?)
+                                    AiPictureCard(picture),
+                                ],
+                              ],
+                            ),
                           ),
-                        ),
+                        );
+                      },
+                    ),
+            ),
+            if (_file case final file?)
+              Container(
+                margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                decoration: BoxDecoration(
+                  color: Nuit.raised,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _FilePreview(file, ink: Nuit.fort, small: true),
+                    ),
+                    IconButton(
+                      tooltip: 'Retirer le fichier',
+                      onPressed: () => setState(() => _file = null),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: _recording
+                    ? VoiceRecorderBar(
+                        path: _audioPath,
+                        onDone: (media) {
+                          _recorded(null);
+                          _ask('', audio: media);
+                        },
+                        onCancel: _recorded,
+                      )
+                    : Row(
+                        children: [
+                          RoundAction(
+                            tooltip: 'Joindre une photo ou un document',
+                            icon: Icons.add_rounded,
+                            color: Nuit.violet,
+                            size: 48,
+                            busy: _preparing,
+                            onPressed: _attach,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _prompt,
+                              focusNode: _writing,
+                              minLines: 1,
+                              maxLines: 4,
+                              maxLength: 4000,
+                              onSubmitted: (_) => _send(),
+                              decoration: const InputDecoration(
+                                hintText: 'Pose ta question…',
+                                counterText: '',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (_sending)
+                            RoundAction(
+                              onPressed: _interrupt,
+                              icon: Icons.stop_rounded,
+                              color: Nuit.rouge,
+                              size: 48,
+                              tooltip: 'Arrêter la réponse',
+                            )
+                          else if (_hasText || _file != null)
+                            RoundAction(
+                              onPressed: _send,
+                              icon: Icons.send_rounded,
+                              color: Nuit.cyan,
+                              size: 48,
+                              tooltip: 'Envoyer',
+                            )
+                          else ...[
+                            RoundAction(
+                              tooltip: 'Envoyer un message audio',
+                              icon: Icons.mic_rounded,
+                              color: Nuit.orange,
+                              size: 48,
+                              onPressed: _record,
+                            ),
+                            const SizedBox(width: 6),
+                            RoundAction(
+                              tooltip: 'Parler à voix haute',
+                              icon: Icons.graphic_eq_rounded,
+                              color: Nuit.rose,
+                              size: 48,
+                              onPressed: _talk,
+                            ),
+                          ],
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      if (_sending)
-                        RoundAction(
-                          onPressed: _interrupt,
-                          icon: Icons.stop_rounded,
-                          color: Nuit.rouge,
-                          size: 48,
-                          tooltip: 'Arrêter la réponse',
-                        )
-                      else if (_hasText || _file != null)
-                        RoundAction(
-                          onPressed: _send,
-                          icon: Icons.send_rounded,
-                          color: Nuit.cyan,
-                          size: 48,
-                          tooltip: 'Envoyer',
-                        )
-                      else ...[
-                        RoundAction(
-                          tooltip: 'Envoyer un message audio',
-                          icon: Icons.mic_rounded,
-                          color: Nuit.orange,
-                          size: 48,
-                          onPressed: _record,
-                        ),
-                        const SizedBox(width: 6),
-                        RoundAction(
-                          tooltip: 'Parler à voix haute',
-                          icon: Icons.graphic_eq_rounded,
-                          color: Nuit.rose,
-                          size: 48,
-                          onPressed: _talk,
-                        ),
-                      ],
-                    ],
-                  ),
-          ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     ),
   );
 }

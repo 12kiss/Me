@@ -522,7 +522,12 @@ class _CallLauncherPageState extends State<CallLauncherPage> {
         await CallHistory.seen();
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: EdgeInsets.fromLTRB(
+          sideRoom(context),
+          8,
+          sideRoom(context),
+          28,
+        ),
         children: [
           if (widget.startWithScreenShare)
             const Padding(

@@ -317,7 +317,7 @@ class GlowGrid extends StatelessWidget {
     final most = width >= 1300
         ? 6
         : width >= 900
-        ? 4
+        ? (count == 6 ? 6 : 4)
         : width >= 620
         ? (count == 4 ? 4 : 3)
         : 2;
@@ -357,8 +357,12 @@ class OnColor extends StatelessWidget {
 }
 
 /// La marge des côtés : le contenu reste lisible sur un écran large.
-double sideRoom(double width, {double most = 900, double least = 16}) =>
-    width > most + least * 2 ? (width - most) / 2 : least;
+double sideRoom(BuildContext context, {double most = 940, double least = 16}) {
+  final width = MediaQuery.sizeOf(context).width;
+  // La colonne d'icônes prend sa part.
+  final free = width >= 720 ? width - 92 : width;
+  return free > most + least * 2 ? (free - most) / 2 : least;
+}
 
 /// Grand titre d'une page.
 class GlowTitle extends StatelessWidget {

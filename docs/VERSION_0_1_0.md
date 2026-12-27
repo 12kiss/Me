@@ -284,3 +284,10 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Sons : recherche, sonnerie, appel reçu, fin. « Ça sonne » s'affiche seulement si l'autre appareil le confirme (`20261227_appel_sonne.sql`).
 - Activer la vidéo ou partager l'écran pendant un appel audio, rappeler, « déjà en ligne », et l'écran d'appel reçu se ferme si l'appelant raccroche.
 - Sans relais TURN, deux réseaux mobiles fermés peuvent encore refuser de se relier : l'écran le dit.
+
+## Mise à jour 52 : icône, thèmes et écrans
+
+- Nouvelle icône : la colombe avec deux ailes et un rameau, la même sur Android (couches et version unie), Windows, le web, les notifications, le site et dans l'application. Dessin dans `tool/icone`.
+- Trois thèmes de plus : Blanc (fond clair, texte foncé), Bleu futuriste, Noir et blanc. Les contrastes sont vérifiés par un test.
+- Chaque écran est reconnu : téléphone, tablette, ordinateur, grand écran. La taille s'adapte seule ; « Affichage » permet Petite, Juste, Grande, Très grande, et « Moins de mouvements ». Le réglage reste sur l'appareil.
+- Tablette : colonne d'icônes, et liste avec discussion côte à côte dès 840 points.

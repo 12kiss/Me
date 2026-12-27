@@ -38,6 +38,7 @@ void main() {
     expect(GlowGrid.columnsFor(700, 4), 4);
     expect(GlowGrid.columnsFor(700, 3), 3);
     expect(GlowGrid.columnsFor(1400, 12), 6);
+    expect(GlowGrid.columnsFor(940, 6), 6);
   });
 
   testWidgets('le réglage change la taille, et il est gardé', (tester) async {

@@ -111,23 +111,25 @@ class _Figure extends StatelessWidget {
         colors: figureColors[look % figureColors.length],
       ),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            '${value ?? 0}',
-            style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900),
+    child: OnColor(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${value ?? 0}',
+              style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900),
+            ),
           ),
-        ),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(note, style: const TextStyle(fontSize: 12)),
-        ),
-      ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(note, style: const TextStyle(fontSize: 12)),
+          ),
+        ],
+      ),
     ),
   );
 }

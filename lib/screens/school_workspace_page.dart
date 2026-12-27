@@ -587,7 +587,10 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
           : _error != null
           ? Center(child: Text(_error!))
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.symmetric(
+                horizontal: sideRoom(context),
+                vertical: 16,
+              ),
               children: [
                 if (_memberships.isEmpty && _children.isEmpty && !_platform)
                   NoSchoolCard(onJoin: _openDirectory),
