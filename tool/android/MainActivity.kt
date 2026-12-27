@@ -119,7 +119,8 @@ class MainActivity : FlutterActivity() {
                 val metrics = DisplayMetrics().also { windowManager.defaultDisplay.getRealMetrics(it) }
                 val manager = getSystemService(MediaProjectionManager::class.java)
                 eye?.close()
-                eye = ScreenEye(manager.getMediaProjection(resultCode, data), metrics)
+                val projection = manager.getMediaProjection(resultCode, data) ?: throw IllegalStateException("projection")
+                eye = ScreenEye(projection, metrics)
                 answer.success(true)
             } catch (error: Exception) {
                 stopService(Intent(this, ScreenService::class.java))
