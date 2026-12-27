@@ -50,5 +50,5 @@ const large = async (sign, w, h) => {
   await prefs(p, saved); await rail(7);
   await tap(p, (w + 92) / 2, sign === 'p' ? 560 : 550); await tap(p, w / 2, 537); await shot(p, `${sign}-lecon`); await p.close();
 };
-await Promise.all([tel().then(lecture), ciels(['nuit', 'galaxie', 'aurore']).then(() => large('p', 1360, 820)), ciels(['neon', 'ocean', 'braise']).then(() => large('t', 1024, 768)), ciels(['or', 'emeraude', 'noir'])]);
+await Promise.all([tel().then(lecture), ciels(['nuit', 'galaxie', 'aurore']).then(() => large('p', 1360, 820)), ciels(['neon', 'ocean', 'braise']).then(() => large('t', 1024, 768)), ciels(['or', 'emeraude', 'noir']), ciels(['blanc', 'futur', 'encre'])]);
 await browser.close(); server.close();

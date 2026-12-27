@@ -69,6 +69,8 @@ void main() {
       MaterialApp(theme: colombeTheme(), home: const ThemesPage()),
     );
     expect(find.text('C’est ton thème actuel'), findsOneWidget);
+    await tester.ensureVisible(find.text('Galaxie'));
+    await tester.pump();
     await tester.tap(find.text('Galaxie'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Appliquer ce thème'));
