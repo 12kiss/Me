@@ -79,7 +79,7 @@ for (const langue of ['es', 'ln', 'ar']) {
   await ar.goto(`http://localhost:8099${base}`); await ar.waitForTimeout(9000); await ar.mouse.click(langue === 'ar' ? 50 : 380, 850); await shot(ar, 'tel_langue_' + langue);
 }
 await ar.close(); await vocal.close();
-const pr = await open(430, 900, true); await pr.mouse.click(386, 709); await pr.waitForTimeout(900); await pr.mouse.click(190, 864); await pr.keyboard.type('Cherche en ligne : les fractions'); await pr.waitForTimeout(400); await pr.mouse.click(394, 864); await shot(pr, 'tel_ia_liens', 2500); await pr.close();
+const pl = await open(430, 900, true); await pl.mouse.click(386, 709); await pl.waitForTimeout(900); await pl.mouse.click(190, 864); await pl.keyboard.type('Cherche en ligne : les fractions'); await pl.waitForTimeout(400); await pl.mouse.click(394, 864); await shot(pl, 'tel_ia_liens', 2500); await pl.close();
 // La mémoire et un cours complet
 const cours = { subject: 'Intelligence artificielle', level: 'Université', plan: { title: 'Créer une intelligence artificielle', aim: 'À la fin, tu sauras construire et vérifier un petit modèle.', chapters: [['Ce qu’est un modèle', 'Expliquer comment une machine apprend.'], ['Préparer les données', 'Choisir et nettoyer des exemples.'], ['Un premier modèle', 'Entraîner un modèle qui classe des photos.'], ['Mesurer les erreurs', 'Dire si un modèle est fiable.'], ['Une IA juste', 'Reconnaître un modèle injuste.'], ['Ton projet', 'Construire ton propre modèle.']].map(([title, goal]) => ({ title, goal })) }, lessons: {}, done: [0, 1] };
 tables.ai_chats = [['Les fractions : 1/2 + 1/4', 4400], ['Écrire une lettre de motivation', 8900], ['À voix haute', 13000]].map(([title, min], i) => ({ id: uid(300 + i), user_id: me, title, updated_at: ago(min) }));
