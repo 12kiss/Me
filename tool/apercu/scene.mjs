@@ -58,6 +58,7 @@ const user = { id: me, aud: 'authenticated', role: 'authenticated', email: 'davi
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Math.floor(Date.now() / 1000) + 36000;
 const session = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: me, exp, aal: 'aal1', role: 'authenticated', amr: [] })}.exemple`, token_type: 'bearer', expires_in: 36000, expires_at: exp, refresh_token: 'exemple', user };
 
+const exemple = (await readFile('site/assets/colombe_icon.png')).toString('base64');
 const answer = route => {
   const q = route.request(), url = new URL(q.url()), name = url.pathname.split('/').pop();
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -73,7 +74,9 @@ const answer = route => {
     if (url.searchParams.get('limit')) data = data.slice(0, +url.searchParams.get('limit'));
   }
   if (url.pathname.endsWith('/colombe-ai') && q.postDataJSON()?.sdp) return new Promise(r => setTimeout(r, 60000));
-  if (url.pathname.endsWith('/colombe-ai')) data = { answer: 'Regarde les deux chiffres du bas : 2 et 4. Comment écrire 1/2 avec 4 en bas ?' };
+  if (url.pathname.endsWith('/colombe-ai') && q.postDataJSON()?.image) data = { image: exemple, remaining: 2 };
+  else if (url.pathname.endsWith('/colombe-ai') && /^Crée/.test(q.postDataJSON()?.prompt ?? '')) data = { answer: 'Voici ta colombe dorée.\n[[image: une colombe dorée]]' };
+  else if (url.pathname.endsWith('/colombe-ai')) data = { answer: 'Regarde les deux chiffres du bas : 2 et 4. Comment écrire 1/2 avec 4 en bas ?' };
   if (url.pathname.endsWith('/colombe-transcrire')) data = { text: 'Bonjour ! N’oublie pas ton cahier de maths demain matin.' };
   if (q.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'access-control-expose-headers': 'content-range', 'content-range': `0-1/2` } });
   if (q.headers().accept?.includes('object+json') && Array.isArray(data)) data = data[0] ?? null;

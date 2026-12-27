@@ -238,3 +238,7 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Photos, vocaux et documents rangés automatiquement dans un dossier COLOMBE du téléphone ou de l'ordinateur. Réglage dans Profil.
 - Nouveau site.
+
+## Mise à jour 46 : COLOMBE IA crée des images
+
+- Une image à partir d'une description, 3 par jour et par personne, 200 par jour au total. Demande contrôlée avant création.

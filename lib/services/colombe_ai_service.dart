@@ -83,6 +83,19 @@ class ColombeAiService {
     yield* readAnswer(data);
   }
 
+  /// Une image créée à partir d'une description, et le nombre qui reste aujourd'hui.
+  static Future<({Uint8List bytes, int left})> draw(String description) async {
+    final response = await supabase.functions.invoke(
+      'colombe-ai',
+      body: {'image': description},
+    );
+    final data = response.data as Map;
+    return (
+      bytes: base64Decode(data['image'] as String),
+      left: (data['remaining'] as num? ?? 0).toInt(),
+    );
+  }
+
   /// Une leçon en écrans, avec des dessins et une question.
   static Future<Map<String, dynamic>> lesson({
     required String subject,

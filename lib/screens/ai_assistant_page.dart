@@ -10,6 +10,7 @@ import '../services/guides.dart';
 import '../services/media_service.dart';
 import '../services/wake_word.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/ai_picture.dart';
 import '../widgets/chat_motion.dart';
 import '../widgets/guide_card.dart';
 import '../widgets/media_content.dart';
@@ -30,6 +31,7 @@ class AiAssistantPage extends StatefulWidget {
 class _AiAssistantPageState extends State<AiAssistantPage>
     with WidgetsBindingObserver {
   final _prompt = TextEditingController();
+  final _writing = FocusNode();
   final _scroll = ScrollController();
   final List<_AiMessage> _messages = [];
   bool _sending = false;
@@ -188,6 +190,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                       Icons.description_rounded,
                       Nuit.bleu,
                     ),
+                    ('create', 'Créer', Icons.auto_awesome_rounded, Nuit.vert),
                   ])
                     InkWell(
                       borderRadius: BorderRadius.circular(18),
@@ -217,6 +220,15 @@ class _AiAssistantPageState extends State<AiAssistantPage>
       ),
     );
     if (choice == null || !mounted) return;
+    if (choice == 'create') {
+      const start = 'Crée une image : ';
+      _prompt.value = const TextEditingValue(
+        text: start,
+        selection: TextSelection.collapsed(offset: start.length),
+      );
+      _writing.requestFocus();
+      return;
+    }
     setState(() => _preparing = true);
     try {
       AiFile? file;
@@ -277,6 +289,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
     unawaited(_answer?.cancel());
     _wake.dispose();
     _prompt.dispose();
+    _writing.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -330,6 +343,9 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                 : '${answer.text}…'
             ..failed = answer.text.isEmpty;
           if (question.text.isEmpty) question.failed = true;
+        }
+        if (Guide.read(answer.text).image case final wish?) {
+          answer.picture = AiPicture(wish)..start();
         }
       });
       _down();
@@ -503,8 +519,8 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                             for (final idea in const [
                               'Montre-moi comment ajouter un contact',
                               'Que peut faire COLOMBE ?',
+                              'Crée l’image d’une colombe dorée',
                               'Explique-moi les fractions',
-                              'Interroge-moi en géographie',
                             ])
                               ActionChip(
                                 label: Text(idea),
@@ -585,6 +601,8 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                                 ),
                               for (final id in Guide.read(message.text).guides)
                                 GuideCard(id, key: ValueKey(id)),
+                              if (message.picture case final picture?)
+                                AiPictureCard(picture),
                             ],
                           ],
                         ),
@@ -641,6 +659,7 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                       Expanded(
                         child: TextField(
                           controller: _prompt,
+                          focusNode: _writing,
                           minLines: 1,
                           maxLines: 4,
                           maxLength: 4000,
@@ -700,6 +719,7 @@ class _AiMessage {
   /// Grandit pendant que la réponse arrive.
   String text;
   bool failed = false;
+  AiPicture? picture;
   final bool isUser;
   final AiFile? file;
   final bool spoken;

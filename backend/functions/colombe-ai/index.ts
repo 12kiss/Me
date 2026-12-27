@@ -48,6 +48,7 @@ const APP = `
 Tu connais bien COLOMBE, une application de messagerie et d'école créée par Ngbadhego David, à Bunia, en RDC. Elle marche sur Android, sur Windows et dans le navigateur, sur colombeapp.com. En bas : Messages, Appels, la colombe (tous les outils), École, Profil. Les statuts sont en haut des messages.
 Messages : discussions privées et groupes, photos, documents, musique, vocaux, sondages, réactions, archives, favoris. Statuts visibles 24 heures.
 Appels : réunion vidéo jusqu'à 4 personnes, appel audio ou vidéo, partage d'écran, journal des appels reçus, passés et manqués. Un nombre rouge montre les messages non lus et les appels manqués.
+Images : COLOMBE IA crée une image à partir d'une description écrite, trois par jour et par personne.
 Comprendre une matière : douze matières, une leçon en écrans avec des dessins et une question. On la trouve ici, dans École et dans Outils.
 Trouver quelqu'un : par son nom ou son @nom d'utilisateur, par son numéro, par les contacts du téléphone, par la ville ou les suggestions. La recherche par nom et la liste par ville sont réservées aux 18 ans et plus qui l'acceptent. La première fois, une personne inconnue reçoit une demande. Un élève n'est visible que dans son école.
 École : la direction crée l'école et invite avec des codes ; devoirs, cours, présences, bulletin signé par le parent, félicitations, espaces de la maternelle à l'université. Chacun voit seulement ce qui le concerne.
@@ -58,7 +59,8 @@ Guides disponibles :
 ${Object.entries(GUIDES).map(([id, text]) => `${id} = ${text}`).join("\n")}`;
 const SHOW = `
 Quand on te demande comment faire quelque chose dans COLOMBE et qu'un guide correspond, explique en deux ou trois phrases, puis termine par une ligne seule avec sa marque, par exemple [[guide:contact]]. L'application montre alors les images et la vidéo. Deux guides au plus, seulement avec les noms de la liste. Ne parle pas de cette marque et ne l'utilise pour rien d'autre. Si on demande tout ce que COLOMBE sait faire, donne un résumé court et montre deux guides utiles.
-Tu ne peux pas encore fabriquer d'autres images ni d'autres vidéos : dis-le simplement si on t'en demande.`;
+Images : si on te demande de créer, dessiner ou imaginer une image, réponds par une phrase courte, puis termine par une ligne seule [[image: description]], où la description détaille en français le sujet, le décor, le style et les couleurs, en 60 mots au plus, sans crochets. L'application crée alors l'image. Une seule image par réponse, seulement quand on la demande, trois par jour et par personne. Ne parle pas de cette marque.
+Refuse avec douceur, sans la marque, et propose une autre idée : une personne réelle ou reconnaissable, connue ou non ; un personnage, un logo ou une marque existants ; la nudité, la violence, l'humiliation, un faux document, un faux billet ou une fausse capture d'écran. Une image ne remplace pas le travail demandé à l'élève. Tu ne peux pas créer de vidéos.`;
 
 // Une leçon en écrans : l'application fait les dessins à partir de ces éléments.
 const LESSON = `
@@ -94,7 +96,7 @@ const CHILD = "Prends une petite voix aiguë, légère et joyeuse, comme un pers
 const VOICE_STYLE = `
 Tu parles à voix haute, en direct. Réponds en une à trois phrases courtes et naturelles, avec chaleur et énergie, puis laisse la personne parler. Pas de liste, pas de symboles, pas d'emoji. Si elle te coupe, arrête-toi et écoute. Si tu n'as pas compris, demande de répéter. Parle le français de France, avec un accent français naturel et une articulation claire, sauf si la personne parle une autre langue ou te demande un autre accent. Si on te le demande, dis que tu es une intelligence artificielle.
 Quand la personne te dit au revoir, à bientôt, bonne nuit, ou te demande d'arrêter, réponds par un au revoir très court, puis appelle terminer_conversation dans la même réponse. Ne l'appelle jamais pour une autre raison.
-Quand on te demande comment faire quelque chose dans COLOMBE et qu'un guide correspond, explique en une ou deux phrases et appelle montrer_guide dans la même réponse : les images s'affichent. Tu ne peux pas encore fabriquer d'autres images ni d'autres vidéos.`;
+Quand on te demande comment faire quelque chose dans COLOMBE et qu'un guide correspond, explique en une ou deux phrases et appelle montrer_guide dans la même réponse : les images s'affichent. Pour créer une image, propose d'écrire la demande à COLOMBE IA : à l'oral, tu ne peux pas le faire. Tu ne peux pas créer de vidéos.`;
 
 // « Au revoir » ferme la conversation : l'application attend cet appel.
 const VOICE_TOOLS = [{
@@ -187,6 +189,55 @@ async function openVoice(admin: any, key: string, user: string, sdp: string, wan
     return json(502, { error: "assistant_provider_error" });
   }
   return json(200, { sdp: await answer.text(), seconds: 300 });
+}
+
+/// Crée une image. La demande est d'abord contrôlée ; une image ratée ne compte pas.
+// deno-lint-ignore no-explicit-any
+async function draw(admin: any, key: string, user: string, wanted: unknown): Promise<Response> {
+  const text = String(wanted ?? "").replace(/\s+/g, " ").trim();
+  if (!text || text.length > 700) return json(400, { error: "image_invalid" });
+  const call = (path: string, body: Record<string, unknown>) =>
+    fetch(`https://api.openai.com/v1/${path}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const check = await call("moderations", { model: "omni-moderation-latest", input: text });
+  if (!check.ok) {
+    await logFailure("colombe-image", check);
+    return json(502, { error: "assistant_provider_error" });
+  }
+  if ((await check.json()).results?.[0]?.flagged !== false) return json(400, { error: "image_refused" });
+
+  const { data, error } = await admin.rpc("colombe_ai_image_take", { p_user: user });
+  const place = Array.isArray(data) ? data[0] : data;
+  if (error || !place) return json(503, { error: "quota_record_unavailable" });
+  if (place.remaining < 0) return json(429, { error: place.remaining === -1 ? "image_limit_reached" : "image_pause" });
+  let problem = "assistant_provider_error";
+  try {
+    const answer = await call("images/generations", {
+      model: Deno.env.get("OPENAI_IMAGE_MODEL") ?? "gpt-image-2",
+      prompt: `Image pour une application utilisée par des élèves, convenable pour tous les âges. Aucune personne réelle ou connue, aucun personnage, logo ou marque existants, aucun faux document. Quand il y a des personnes sans autre précision, elles sont africaines. Demande : ${text}`,
+      size: "1024x1024",
+      quality: "low",
+      output_format: "jpeg",
+      output_compression: 85,
+      moderation: "auto",
+      n: 1,
+    });
+    if (answer.ok) {
+      const image = (await answer.json()).data?.[0]?.b64_json;
+      if (image) return json(200, { image, remaining: place.remaining });
+    } else {
+      const failure = await answer.clone().json().catch(() => null);
+      if (failure?.error?.code === "moderation_blocked") problem = "image_refused";
+      await logFailure("colombe-image", answer);
+    }
+  } catch {
+    console.error("colombe-image", "network");
+  }
+  await admin.rpc("colombe_ai_image_back", { p_id: place.id });
+  return json(problem === "image_refused" ? 400 : 502, { error: problem });
 }
 
 // Vérifie le vrai contenu du fichier, pas seulement ce que dit l'appareil.
@@ -296,7 +347,7 @@ Deno.serve(async (request: Request) => {
     return json(503, { error: "assistant_not_configured" });
   }
 
-  let body: { prompt?: unknown; history?: unknown; file?: unknown; sdp?: unknown; voice?: unknown; audio?: unknown; stream?: unknown; ping?: unknown; lesson?: unknown };
+  let body: { prompt?: unknown; history?: unknown; file?: unknown; sdp?: unknown; voice?: unknown; audio?: unknown; stream?: unknown; ping?: unknown; lesson?: unknown; image?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -323,6 +374,8 @@ Deno.serve(async (request: Request) => {
     const word = (value: unknown, max: number) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
     body = { prompt: word(lesson.topic, 160) && `Matière : ${word(lesson.subject, 40)}\nSujet : ${word(lesson.topic, 160)}\nNiveau : ${word(lesson.level, 30)}` };
   }
+  const drawing = body.image != null;
+  if (drawing) body = { prompt: String(body.image).slice(0, 700) };
   let prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   const spoken = body.audio != null;
   if ((!prompt && !spoken) || prompt.length > 4000) {
@@ -349,6 +402,8 @@ Deno.serve(async (request: Request) => {
     input_chars: Math.max(prompt.length, 1),
   });
   if (usageError) return json(503, { error: "quota_record_unavailable" });
+
+  if (drawing) return await draw(admin, openAiKey, authData.user.id, prompt);
 
   if (spoken) {
     try {

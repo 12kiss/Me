@@ -30,11 +30,20 @@ class Guide {
 
   static final _mark = RegExp(r'\[\[guide:([a-z]+)\]\]');
   // La réponse arrive mot après mot : une marque commencée reste cachée.
-  static final _begun = RegExp(r'\[(\[[a-z:]*\]?)?$');
+  static final _begun = RegExp(r'\[(\[([a-z:]*\]?|image:[^\]]*\]?))?$');
+  static final _image = RegExp(r'\[\[image:([^\]]{1,700})\]\]');
 
   /// COLOMBE IA écrit [[guide:contact]] pour montrer un guide.
-  static ({String text, List<String> guides}) read(String answer) => (
-    text: answer.replaceAll(_mark, '').replaceFirst(_begun, '').trim(),
+  /// Avec [[image: description]], l'application crée l'image décrite.
+  static ({String text, List<String> guides, String? image}) read(
+    String answer,
+  ) => (
+    text: answer
+        .replaceAll(_mark, '')
+        .replaceAll(_image, '')
+        .replaceFirst(_begun, '')
+        .trim(),
+    image: _image.firstMatch(answer)?.group(1)?.trim(),
     guides: {for (final match in _mark.allMatches(answer)) match[1]!}.toList(),
   );
 }
