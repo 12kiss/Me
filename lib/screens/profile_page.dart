@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../widgets/update_prompt.dart';
 import '../widgets/colombe_avatar.dart';
 import '../services/avatar_design_service.dart';
 
@@ -49,8 +50,6 @@ class _ProfilePageState extends State<ProfilePage> {
   int? _avatarDesign;
   String _presenceStatus = 'available';
   bool _checkingForUpdates = false;
-  bool _downloadingUpdate = false;
-  double? _updateProgress;
   AppUpdateInfo? _updateInfo;
   String _installedVersion = '—';
   String _installedBuild = '';
@@ -264,51 +263,6 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } finally {
       if (mounted) setState(() => _checkingForUpdates = false);
-    }
-  }
-
-  Future<void> _downloadAndInstallUpdate() async {
-    final info = _updateInfo;
-    if (info == null || !info.isUpdateAvailable || _downloadingUpdate) return;
-    setState(() {
-      _downloadingUpdate = true;
-      _updateProgress = 0;
-      _updateMessage = 'Téléchargement sécurisé de la mise à jour…';
-    });
-    try {
-      final file = await AppUpdateService.downloadUpdate(
-        info,
-        onProgress: (received, total) {
-          if (!mounted || total <= 0) return;
-          final progress = (received / total).clamp(0.0, 1.0);
-          if (_updateProgress == null ||
-              progress - _updateProgress! >= 0.02 ||
-              progress == 1) {
-            setState(() => _updateProgress = progress);
-          }
-        },
-      );
-      if (Platform.isAndroid) {
-        await AppUpdateService.openAndroidInstaller(file);
-        if (mounted) {
-          showMsg(
-            context,
-            'L’installateur Android s’ouvre. Confirmez la mise à jour si le système le demande.',
-          );
-        }
-      } else if (Platform.isWindows) {
-        await AppUpdateService.startWindowsUpdate(file);
-      }
-    } catch (_) {
-      if (mounted) {
-        showMsg(
-          context,
-          'La mise à jour n’a pas pu être installée. Réessayez depuis la page Profil.',
-          isError: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _downloadingUpdate = false);
     }
   }
 
@@ -671,21 +625,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                 ),
                               ),
                             ),
-                          if (_downloadingUpdate) ...[
-                            const SizedBox(height: 12),
-                            LinearProgressIndicator(value: _updateProgress),
-                            const SizedBox(height: 6),
-                            Text(
-                              _updateProgress == null
-                                  ? 'Téléchargement…'
-                                  : 'Téléchargement ${(_updateProgress! * 100).round()} %',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ],
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
-                            onPressed: _checkingForUpdates || _downloadingUpdate
+                            onPressed: _checkingForUpdates
                                 ? null
                                 : _checkForUpdates,
                             icon: _checkingForUpdates
@@ -703,23 +645,11 @@ class _ProfilePageState extends State<ProfilePage> {
                                   : 'Rechercher une mise à jour',
                             ),
                           ),
-                          if (_updateInfo?.isUpdateAvailable ?? false)
-                            FilledButton.icon(
-                              onPressed: _downloadingUpdate
-                                  ? null
-                                  : _downloadAndInstallUpdate,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Nuit.aqua,
-                              ),
-                              icon: const Icon(Icons.download),
-                              label: Text(
-                                _downloadingUpdate
-                                    ? 'Mise à jour en cours…'
-                                    : Platform.isWindows
-                                    ? 'Télécharger et redémarrer'
-                                    : 'Télécharger et installer',
-                              ),
-                            ),
+                          if (_updateInfo?.isUpdateAvailable ?? false) ...[
+                            const SizedBox(height: 12),
+                            UpdatePanel(info: _updateInfo!),
+                            const SizedBox(height: 8),
+                          ],
                           if (Platform.isAndroid)
                             const Text(
                               'Android demandera de confirmer l’installation.',

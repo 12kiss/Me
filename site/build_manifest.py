@@ -37,6 +37,8 @@ manifest = {
     "generated_at": datetime.now(timezone.utc).isoformat(),
     "downloads": {
         "android": describe(DOWNLOADS / "android" / "COLOMBE.apk", "downloads/android/COLOMBE.apk"),
+        "android_arm64": describe(DOWNLOADS / "android" / "COLOMBE-arm64-v8a.apk", "downloads/android/COLOMBE-arm64-v8a.apk"),
+        "android_arm": describe(DOWNLOADS / "android" / "COLOMBE-armeabi-v7a.apk", "downloads/android/COLOMBE-armeabi-v7a.apk"),
         "windows": describe(DOWNLOADS / "windows" / "COLOMBE-Windows.zip", "downloads/windows/COLOMBE-Windows.zip"),
     },
 }

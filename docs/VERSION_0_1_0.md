@@ -298,3 +298,10 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - La direction règle une fois le début, une ou deux récréations, la fin des cours et les congés, pour l'école ou pour une classe (« Horaires »). Élèves, parents et enseignants voient la journée en direct. Rappels : 15 minutes avant le début, récréation, 5 minutes avant la reprise, fin. Ils se coupent dans les notifications.
 - Température : `colombe-meteo` garde une copie par ville pendant trois heures au moins et n'envoie jamais la position d'une personne. Données MET Norway, CC BY 4.0. Éteinte tant que `private.weather_switch.enabled` est faux : une personne doit d'abord accepter https://docs.api.met.no/doc/TermsOfService
 - Base : `20261227_journee.sql`.
+
+## Mise à jour 54 : tous les emojis, et un téléchargement fluide
+
+- 3 583 emojis (liste officielle Unicode, noms français) : familles, récents, recherche, couleur de peau, touche effacer. Aucune image copiée : chaque appareil dessine les siens, et ceux qu'un vieux téléphone ne connaît pas sont cachés. Fabrication : `tool/emojis/creer.py`.
+- Réagir à un message avec n'importe quel emoji (`20261227_emojis.sql`). Un à trois emojis seuls s'affichent en grand.
+- Mise à jour : une application par processeur, bien plus légère que l'application complète (`tool/android/alleger.sh`), avec la même signature et le même numéro.
+- Le téléchargement continue pendant qu'on écrit, montre la vitesse et le temps restant, se met en pause, et reprend au même endroit après une coupure ou une fermeture. L'empreinte est toujours vérifiée avant l'installation.

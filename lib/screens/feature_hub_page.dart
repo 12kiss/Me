@@ -427,25 +427,30 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       final wide = constraints.maxWidth >= 720;
       final section = wide || _dock.contains(_section) ? _section : 0;
       return Scaffold(
-        body: Row(
-          children: [
-            if (wide)
-              NuitRail(
-                items: [for (final i in _railOrder) _destinations[i]],
-                selected: _railOrder.indexOf(section),
-                onSelected: (i) => _selectSection(_railOrder[i]),
-                counts: {0: CallHistory.unreadMessages, 1: CallHistory.missed},
+        body: UpdateLine(
+          child: Row(
+            children: [
+              if (wide)
+                NuitRail(
+                  items: [for (final i in _railOrder) _destinations[i]],
+                  selected: _railOrder.indexOf(section),
+                  onSelected: (i) => _selectSection(_railOrder[i]),
+                  counts: {
+                    0: CallHistory.unreadMessages,
+                    1: CallHistory.missed,
+                  },
+                ),
+              Expanded(
+                child: IndexedStack(
+                  index: section,
+                  children: [
+                    for (var i = 0; i < _destinations.length; i++)
+                      _sectionPage(i),
+                  ],
+                ),
               ),
-            Expanded(
-              child: IndexedStack(
-                index: section,
-                children: [
-                  for (var i = 0; i < _destinations.length; i++)
-                    _sectionPage(i),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
         bottomNavigationBar: wide
             ? null

@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -56,6 +57,18 @@ class MainActivity : FlutterActivity() {
                 } else {
                     waiting = result
                     requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), contactsRequest)
+                }
+            }
+        // Les emojis que ce téléphone ne sait pas dessiner.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "colombe/emojis")
+            .setMethodCallHandler { call, result ->
+                val all = call.arguments as? List<*>
+                if (call.method != "missing" || all == null) {
+                    result.notImplemented()
+                } else thread {
+                    val pen = Paint()
+                    val missing = all.filterIsInstance<String>().filterNot { pen.hasGlyph(it) }
+                    runOnUiThread { result.success(missing) }
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "colombe/files")

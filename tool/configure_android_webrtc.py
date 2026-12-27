@@ -99,6 +99,12 @@ if "proguard-rules.pro" not in gradle:
     else:
         rules_line = "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
     gradle = gradle[: release_block.end()] + f"\n{indent}{rules_line}" + gradle[release_block.end() :]
+# Les bibliothèques voyagent compressées : le téléchargement est bien plus léger.
+if "useLegacyPackaging" not in gradle:
+    block = "\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n"
+    gradle, added = re.subn(r"(?m)^android\s*\{", lambda m: m.group(0) + block, gradle, count=1)
+    if added == 0:
+        raise SystemExit("Could not locate the android block.")
 build_file.write_text(gradle, encoding="utf-8")
 
 rules = Path("android/app/proguard-rules.pro")

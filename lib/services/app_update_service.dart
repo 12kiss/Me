@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:convert/convert.dart';
-import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -54,7 +52,7 @@ class AppUpdateService {
       throw const FormatException('Manifeste de mise à jour invalide.');
     }
 
-    final release = downloads[platform];
+    final release = pick(downloads, platform, Platform.version);
     if (release is! Map || release['available'] != true) {
       throw const FormatException('Aucune version téléchargeable.');
     }
@@ -87,6 +85,20 @@ class AppUpdateService {
     );
   }
 
+  /// Le fichier fait pour ce processeur est bien plus léger. Sans lui, celui
+  /// qui marche partout.
+  static Object? pick(Map<dynamic, dynamic> all, String platform, String dart) {
+    if (platform == 'android') {
+      final light = dart.contains('"android_arm64"')
+          ? all['android_arm64']
+          : dart.contains('"android_arm"')
+          ? all['android_arm']
+          : null;
+      if (light is Map && light['available'] == true) return light;
+    }
+    return all[platform];
+  }
+
   /// Le nom de version peut repartir plus bas (0.1.0 après 0.1.10). Seul le numéro
   /// de fabrication décide, car il augmente toujours. Un manifeste qui ne l'indique
   /// pas décrit une version plus ancienne : on ne revient jamais en arrière.
@@ -94,65 +106,6 @@ class AppUpdateService {
     final available = int.tryParse(manifestBuild?.toString() ?? '');
     final installed = int.tryParse(installedBuild);
     return available != null && installed != null && available > installed;
-  }
-
-  static Future<File> downloadUpdate(
-    AppUpdateInfo info, {
-    void Function(int received, int total)? onProgress,
-  }) async {
-    final directory = await getTemporaryDirectory();
-    final extension = Platform.isAndroid ? 'apk' : 'zip';
-    final file = File(
-      '${directory.path}${Platform.pathSeparator}COLOMBE-${info.latestVersion}.$extension',
-    );
-    final client = http.Client();
-    final request = http.Request('GET', info.downloadUrl);
-    try {
-      final response = await client
-          .send(request)
-          .timeout(const Duration(seconds: 45));
-      if (response.statusCode != 200) {
-        throw HttpException(
-          'Le téléchargement a échoué (${response.statusCode}).',
-        );
-      }
-
-      final hashResults = AccumulatorSink<Digest>();
-      final hashSink = sha256.startChunkedConversion(hashResults);
-      final output = file.openWrite();
-      var received = 0;
-      try {
-        await for (final chunk in response.stream.timeout(
-          const Duration(minutes: 5),
-        )) {
-          output.add(chunk);
-          hashSink.add(chunk);
-          received += chunk.length;
-          onProgress?.call(received, info.sizeBytes);
-        }
-        await output.flush();
-      } catch (_) {
-        await output.close();
-        hashSink.close();
-        rethrow;
-      }
-      await output.close();
-      hashSink.close();
-
-      if (received != info.sizeBytes) {
-        throw const FormatException('Le fichier téléchargé est incomplet.');
-      }
-      final digest = hashResults.events.single.toString();
-      if (digest != info.sha256) {
-        throw const FormatException('La vérification de sécurité a échoué.');
-      }
-      return file;
-    } catch (_) {
-      if (await file.exists()) await file.delete();
-      rethrow;
-    } finally {
-      client.close();
-    }
   }
 
   static Future<void> openAndroidInstaller(File apk) async {

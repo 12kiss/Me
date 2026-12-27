@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/emojis.dart';
+import 'emoji_tray.dart';
 import '../services/language_service.dart';
 import '../services/media_service.dart';
 import 'media_content.dart';
@@ -84,7 +86,12 @@ Future<MessageChoice?> showMessageActions(
                   alignment: WrapAlignment.center,
                   spacing: 4,
                   children: [
-                    for (final emoji in messageReactions)
+                    for (final emoji in [
+                      ...messageReactions,
+                      if (myReaction != null &&
+                          !messageReactions.contains(myReaction))
+                        myReaction,
+                    ])
                       IconButton(
                         tooltip: emoji == myReaction
                             ? 'Retirer $emoji'
@@ -103,6 +110,19 @@ Future<MessageChoice?> showMessageActions(
                         ),
                         icon: Text(emoji, style: const TextStyle(fontSize: 26)),
                       ),
+                    IconButton(
+                      tooltip: 'Tous les emojis',
+                      onPressed: () async {
+                        final emoji = await pickEmoji(context);
+                        if (emoji != null && context.mounted) {
+                          Navigator.pop(
+                            context,
+                            MessageChoice(reaction: emoji),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.add_reaction_outlined, size: 26),
+                    ),
                   ],
                 ),
               ),
@@ -172,11 +192,20 @@ class MessageContent extends StatelessWidget {
         ?.toLocal();
     final ink = mine ? Colors.white : Nuit.fort;
     final soft = mine ? const Color(0xD9FFFFFF) : Nuit.soft;
+    // Un, deux ou trois emojis seuls s'affichent en grand.
+    final body = (message['body'] ?? '').toString();
+    final big = !deleted && media == null && onlyEmojis(body)
+        ? switch (body.replaceAll(RegExp(r'\s'), '').characters.length) {
+            1 => 52.0,
+            2 || 3 => 40.0,
+            _ => null,
+          }
+        : null;
     final text = Text(
       deleted ? 'Message supprimé' : (message['body'] ?? '').toString(),
       style: TextStyle(
-        fontSize: 16,
-        height: 1.32,
+        fontSize: big ?? 16,
+        height: big == null ? 1.32 : 1.2,
         fontWeight: media?['kind'] == 'poll' ? FontWeight.w800 : null,
         color: deleted ? soft : ink,
         fontStyle: deleted ? FontStyle.italic : null,

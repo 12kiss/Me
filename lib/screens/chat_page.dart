@@ -25,6 +25,7 @@ import '../services/product_content_service.dart';
 import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/chat_motion.dart';
+import '../widgets/emoji_tray.dart';
 import '../widgets/media_content.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/message_extras.dart';
@@ -1549,6 +1550,24 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  /// Efface la sélection, ou le dernier signe entier, même un emoji composé.
+  void _erase() {
+    final value = _inputController.value;
+    final selection = value.selection;
+    final end = selection.isValid ? selection.end : value.text.length;
+    final before = value.text.substring(
+      0,
+      selection.isValid ? selection.start : end,
+    );
+    final kept = selection.isValid && !selection.isCollapsed
+        ? before
+        : before.characters.skipLast(1).toString();
+    _inputController.value = TextEditingValue(
+      text: kept + value.text.substring(end),
+      selection: TextSelection.collapsed(offset: kept.length),
+    );
+  }
+
   Future<void> _showConversationFiles() async {
     try {
       final files = await ProductContentService.listConversationAttachments(
@@ -2312,7 +2331,10 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ),
             if (_emojiOpen && _canPost && !_recording)
-              SafeArea(top: false, child: EmojiTray(onPick: _addEmoji)),
+              SafeArea(
+                top: false,
+                child: EmojiTray(onPick: _addEmoji, onErase: _erase),
+              ),
           ],
         ),
       ),

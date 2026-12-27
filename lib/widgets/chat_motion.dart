@@ -140,34 +140,3 @@ class _TypingDotsState extends State<TypingDots>
     ),
   );
 }
-
-const _emojis = [
-  '😀', '😂', '🤣', '😊', '😍', '😘', '😎', '🤔', //
-  '😅', '😢', '😭', '😡', '😮', '🥳', '😴', '🤗',
-  '👍', '👎', '👏', '🙏', '💪', '👋', '🤝', '👌',
-  '❤️', '🔥', '⭐', '🎉', '🎂', '🎁', '📚', '📝',
-  '✨', '✅', '💡', '🕊️', '🌿', '⚽', '🎵', '☀️',
-];
-
-/// Les emojis à la place du clavier, sans quitter la discussion.
-class EmojiTray extends StatelessWidget {
-  const EmojiTray({super.key, required this.onPick});
-  final ValueChanged<String> onPick;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 200,
-    child: GridView.extent(
-      maxCrossAxisExtent: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      children: [
-        for (final emoji in _emojis)
-          IconButton(
-            tooltip: emoji,
-            onPressed: () => onPick(emoji),
-            icon: Text(emoji, style: const TextStyle(fontSize: 25)),
-          ),
-      ],
-    ),
-  );
-}

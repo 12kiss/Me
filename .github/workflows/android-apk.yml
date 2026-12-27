@@ -38,11 +38,13 @@ jobs:
         run: flutter build apk --release --target-platform android-arm,android-arm64
       - name: Prepare APK download
         run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/COLOMBE.apk
+      - name: Une application plus légère par processeur
+        run: bash tool/android/alleger.sh
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: COLOMBE-Android-APK
-          path: build/app/outputs/flutter-apk/COLOMBE.apk
+          path: build/app/outputs/flutter-apk/COLOMBE*.apk
           if-no-files-found: error
 
   build-windows:
