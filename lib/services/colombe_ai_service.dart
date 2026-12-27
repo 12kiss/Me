@@ -66,6 +66,7 @@ class ColombeAiService {
         'prompt': prompt,
         'history': history,
         'stream': true,
+        'pictures': true,
         if (file != null) 'file': file.toJson(),
         if (audio != null)
           'audio': {'type': audio.type, 'data': base64Encode(audio.bytes)},

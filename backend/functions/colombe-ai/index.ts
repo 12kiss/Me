@@ -58,7 +58,10 @@ Si tu ne connais pas une fonction de COLOMBE, dis-le et propose Profil, puis « 
 Guides disponibles :
 ${Object.entries(GUIDES).map(([id, text]) => `${id} = ${text}`).join("\n")}`;
 const SHOW = `
-Quand on te demande comment faire quelque chose dans COLOMBE et qu'un guide correspond, explique en deux ou trois phrases, puis termine par une ligne seule avec sa marque, par exemple [[guide:contact]]. L'application montre alors les images et la vidéo. Deux guides au plus, seulement avec les noms de la liste. Ne parle pas de cette marque et ne l'utilise pour rien d'autre. Si on demande tout ce que COLOMBE sait faire, donne un résumé court et montre deux guides utiles.
+Quand on te demande comment faire quelque chose dans COLOMBE et qu'un guide correspond, explique en deux ou trois phrases, puis termine par une ligne seule avec sa marque, par exemple [[guide:contact]]. L'application montre alors les images et la vidéo. Deux guides au plus, seulement avec les noms de la liste. Ne parle pas de cette marque et ne l'utilise pour rien d'autre. Si on demande tout ce que COLOMBE sait faire, donne un résumé court et montre deux guides utiles.`;
+// Une application plus ancienne ne sait pas encore montrer l'image.
+const NO_DRAWING = "\nSi on te demande une image, dis que la création d'images demande la dernière mise à jour de COLOMBE.";
+const DRAWING = `
 Images : si on te demande de créer, dessiner ou imaginer une image, réponds par une phrase courte, puis termine par une ligne seule [[image: description]], où la description détaille en français le sujet, le décor, le style et les couleurs, en 60 mots au plus, sans crochets. L'application crée alors l'image. Une seule image par réponse, seulement quand on la demande, trois par jour et par personne. Ne parle pas de cette marque.
 Refuse avec douceur, sans la marque, et propose une autre idée : une personne réelle ou reconnaissable, connue ou non ; un personnage, un logo ou une marque existants ; la nudité, la violence, l'humiliation, un faux document, un faux billet ou une fausse capture d'écran. Une image ne remplace pas le travail demandé à l'élève. Tu ne peux pas créer de vidéos.`;
 
@@ -347,7 +350,7 @@ Deno.serve(async (request: Request) => {
     return json(503, { error: "assistant_not_configured" });
   }
 
-  let body: { prompt?: unknown; history?: unknown; file?: unknown; sdp?: unknown; voice?: unknown; audio?: unknown; stream?: unknown; ping?: unknown; lesson?: unknown; image?: unknown };
+  let body: { prompt?: unknown; history?: unknown; file?: unknown; sdp?: unknown; voice?: unknown; audio?: unknown; stream?: unknown; ping?: unknown; lesson?: unknown; image?: unknown; pictures?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -374,7 +377,7 @@ Deno.serve(async (request: Request) => {
     const word = (value: unknown, max: number) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
     body = { prompt: word(lesson.topic, 160) && `Matière : ${word(lesson.subject, 40)}\nSujet : ${word(lesson.topic, 160)}\nNiveau : ${word(lesson.level, 30)}` };
   }
-  const drawing = body.image != null;
+  const pictures = body.pictures === true, drawing = body.image != null;
   if (drawing) body = { prompt: String(body.image).slice(0, 700) };
   let prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   const spoken = body.audio != null;
@@ -421,7 +424,7 @@ Deno.serve(async (request: Request) => {
     fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { Authorization: `Bearer ${openAiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, instructions: lesson ? INSTRUCTIONS + LESSON : INSTRUCTIONS + APP + SHOW, input, store: false, stream: body.stream === true, ...(lesson ? { text: { format: { type: "json_schema", name: "lecon", strict: true, schema: LESSON_SHAPE } } } : {}), ...extra }),
+      body: JSON.stringify({ model, instructions: lesson ? INSTRUCTIONS + LESSON : INSTRUCTIONS + APP + SHOW + (pictures ? DRAWING : NO_DRAWING), input, store: false, stream: body.stream === true, ...(lesson ? { text: { format: { type: "json_schema", name: "lecon", strict: true, schema: LESSON_SHAPE } } } : {}), ...extra }),
     });
   // gpt-4o-mini s'arrête le 14 janvier 2027 : il ne sert plus que de secours.
   let response = await ask(Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna", { max_output_tokens: lesson ? 5000 : 2500, reasoning: { effort: attachment.length || lesson ? "low" : "none" } });
