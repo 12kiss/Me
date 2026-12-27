@@ -2,8 +2,7 @@ name: IA du projet
 # Range le code dans la base de l'IA à chaque nouveauté. Aucun mot de passe : GitHub
 # prouve lui-même que la demande vient de ce dépôt, sur la branche principale.
 on:
-  push:
-    branches: [main]
+  # Sera relié à chaque publication dès que la base est prête.
   workflow_dispatch:
 permissions:
   contents: read

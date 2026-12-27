@@ -4,6 +4,8 @@ import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../utils/ui_helpers.dart';
+import 'project_ai_page.dart';
+import '../services/project_ai.dart';
 import '../widgets/live_dashboard.dart';
 import '../widgets/nuit.dart';
 
@@ -15,6 +17,7 @@ class PlatformConsolePage extends StatefulWidget {
 }
 
 class _PlatformConsolePageState extends State<PlatformConsolePage> {
+  bool _project = false;
   Map<String, dynamic>? _data;
   Map<String, dynamic>? _live;
   List<Map<String, dynamic>> _mail = const [];
@@ -78,8 +81,19 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
     }
   }
 
+  /// L'IA du projet se montre quand sa base est prête.
+  Future<void> _loadProject() async {
+    try {
+      await ProjectAi.status();
+      if (mounted) setState(() => _project = true);
+    } catch (_) {
+      // Pas encore prête : la ligne reste cachée.
+    }
+  }
+
   Future<void> _load() async {
     unawaited(_loadInbox());
+    unawaited(_loadProject());
     if (mounted) {
       setState(() {
         _busy = true;
@@ -171,6 +185,19 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
               padding: const EdgeInsets.all(16),
               children: [
                 if (_live != null) LiveDashboard(data: _live!),
+                if (_project)
+                  GlowRow(
+                    icon: Icons.hub_rounded,
+                    color: Nuit.violet,
+                    title: 'IA du projet',
+                    subtitle: 'Pose une question sur ton code et tes documents',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ProjectAiPage(),
+                      ),
+                    ),
+                  ),
                 _section(
                   Icons.domain_rounded,
                   Nuit.cyan,

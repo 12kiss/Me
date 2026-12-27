@@ -325,3 +325,6 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Couleurs : sept teintes nettes, dessin toujours blanc sur couleur pleine (`Nuit.plein`), sans gris ni transparence. Les portraits sans photo suivent la même règle.
 - Fond des discussions : dix fonds ou une photo, avec ou sans petits dessins, pour toutes les discussions ou pour une seule. Le choix reste sur l'appareil.
+- IA du projet (Console COLOMBE, direction avec double vérification) : elle retrouve les bons passages du code et des documents, puis répond en montrant les lignes. `tool/rag/indexer.py` découpe tous les fichiers de texte (une cinquantaine de langages reconnus, les autres par blocs) ; seuls les morceaux changés sont refaits. Le découpage suit des règles, ce n'est pas un analyseur complet de chaque langage.
+- Recherche : vecteurs de 384 nombres calculés gratuitement dans Supabase (`gte-small`, index HNSW), mots sans accents (index GIN), puis un classement commun. Base : `20261228_projet_ia.sql`. Fonction : `colombe-projet`. Action : `ia-projet.yml`, sans mot de passe (carte d'identité OIDC de GitHub).
+- Jamais envoyé : fichiers binaires, traductions, clés, `.env`, et tout fichier qui ressemble à un secret.
