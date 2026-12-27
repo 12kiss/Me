@@ -1,0 +1,23 @@
+name: Essai de la voix
+on:
+  push:
+    branches: ['essai/voix']
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: flutter build web --base-href /Me/app/ --no-wasm-dry-run
+      - run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+          node tool/apercu/voix.mjs
