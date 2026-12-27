@@ -260,3 +260,7 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - COLOMBE IA cherche en ligne, à l'écrit et à voix haute : explication, puis vrais liens de cours et de vidéos, vérifiés par le serveur. 3 recherches par jour et par personne, 100 au total.
 - Boutons « Plus sur Google » et « Plus sur YouTube », et liens depuis les leçons et les cours.
 - Site refait : clair, lumineux, avec les vrais écrans du jour.
+
+## Site : scènes d'avant, en blanc
+
+- Toutes les scènes du premier site, sur fond blanc, avec des transitions liées au défilement (inertie, titres mot à mot, appareils qui s'assemblent). Mouvement coupé si l'appareil le demande.
