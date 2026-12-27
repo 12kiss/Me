@@ -6,9 +6,8 @@ adb install -r maj-1058.apk && echo "MAJ avant $(version)"
 adb shell dumpsys package $P | grep -i "UPDATE_PACKAGES_WITHOUT" | head -2 | sed 's/^/MAJ /'
 adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 12
-adb shell mkdir -p /sdcard/Android/data/$P/files
-adb push maj-1059.apk /sdcard/Android/data/$P/files/suite.apk | tail -1
-adb shell ls -l /sdcard/Android/data/$P/files | sed 's/^/MAJ fichier /'
+adb push maj-1059.apk /data/local/tmp/suite.apk | tail -1
+adb shell chmod 644 /data/local/tmp/suite.apk
 adb shell am force-stop $P; adb logcat -c
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 12
 adb shell cmd jobscheduler run -f $P 7345 2>&1 | sed 's/^/MAJ ouverte (doit être absente) : /'
