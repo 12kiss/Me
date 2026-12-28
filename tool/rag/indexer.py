@@ -205,16 +205,16 @@ class Sens:
         for nom in ("tokenizer.json", "onnx/model_quantized.onnx"):
             urllib.request.urlretrieve(base + nom, "/tmp/" + nom.rsplit("/", 1)[-1])
         self.np, self.mots = numpy, Tokenizer.from_file("/tmp/tokenizer.json")
-        self.mots.enable_truncation(512)
-        self.mots.enable_padding()
         self.modele = onnxruntime.InferenceSession("/tmp/model_quantized.onnx", providers=["CPUExecutionProvider"])
         self.entrees = {e.name for e in self.modele.get_inputs()}
 
     def vecteurs(self, textes):
         np = self.np
-        lus = self.mots.encode_batch([t[:4000] for t in textes])
-        masque = np.array([e.attention_mask for e in lus], dtype=np.int64)
-        tout = {"input_ids": np.array([e.ids for e in lus], dtype=np.int64), "attention_mask": masque, "token_type_ids": np.zeros_like(masque)}
+        # 512 mots au plus, en gardant le signe de fin.
+        lus = [i if len(i) <= 512 else i[:511] + i[-1:] for i in (self.mots.encode(t[:4000]).ids for t in textes)]
+        long = max(map(len, lus))
+        masque = np.array([[1] * len(i) + [0] * (long - len(i)) for i in lus], dtype=np.int64)
+        tout = {"input_ids": np.array([i + [0] * (long - len(i)) for i in lus], dtype=np.int64), "attention_mask": masque, "token_type_ids": np.zeros_like(masque)}
         sortie = self.modele.run(None, {k: v for k, v in tout.items() if k in self.entrees})[0]
         moyenne = (sortie * masque[..., None]).sum(1) / masque.sum(1, keepdims=True)
         return moyenne / np.linalg.norm(moyenne, axis=1, keepdims=True)
