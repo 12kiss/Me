@@ -347,7 +347,8 @@ class GlowGrid extends StatelessWidget {
       childAspectRatio:
           constraints.maxWidth /
           columnsFor(constraints.maxWidth, children.length) /
-          height,
+          // Sur un petit écran, le titre et l'explication prennent deux lignes.
+          (constraints.maxWidth < 350 && height < 160 ? 160 : height),
       children: children,
     ),
   );

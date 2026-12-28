@@ -190,11 +190,15 @@ void main() {
       tester,
       CampusCoursePage(campus: campus, role: 'student', course: course),
     );
+    await tester.ensureVisible(find.text('Canal'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Canal'));
     await tester.pumpAndSettle();
     expect(find.text('Prof Exemple'), findsOneWidget);
     expect(find.textContaining('Vu par 1'), findsOneWidget);
     expect(campus.calls, ['lu']);
+    await tester.ensureVisible(find.text('Devoirs'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Devoirs'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Remises possibles : 2'), findsOneWidget);
@@ -236,6 +240,8 @@ void main() {
       await show(tester, page);
       expect(tester.takeException(), isNull);
     }
+    await tester.ensureVisible(find.text('Suivi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Suivi'));
     await tester.pumpAndSettle();
     expect(find.text('0 / 2'), findsNWidgets(2));

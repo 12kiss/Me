@@ -12,7 +12,7 @@ tables.school_course_messages = [[84, uid(12), 'Bienvenue au cours d’algorithm
 tables.school_library = [['Introduction aux algorithmes', 'book'], ['Exercices corrigés de l’année passée', 'other'], ['Comprendre la récursivité', 'video']].map(([title, kind], i) => ({ id: uid(87 + i), school_id: school, title, author: 'Auteur Exemple', kind, published: true, resource_url: 'https://example.org' }));
 for (const theme of ['nuit', 'blanc']) {
   process.env.THEME = theme; const p = await open(430, 1000, true); await p.mouse.click(300, 950); await shot(p, `ca_ecole_${theme}`, 3000);
-  await p.mouse.click(+(process.env.TX ?? 316), +(process.env.TY ?? 260)); await shot(p, `ca_cours_${theme}`, 3000);
+  await p.mouse.click(+(process.env.TX ?? 316), +(process.env.TY ?? 382)); await shot(p, `ca_cours_${theme}`, 3000);
   await p.mouse.click(215, 470); await shot(p, `ca_un_${theme}`, 3000); await p.mouse.click(275, 90); await shot(p, `ca_canal_${theme}`, 3000); await p.mouse.click(60, 90); await p.waitForTimeout(800); await p.mouse.click(215, 300); await shot(p, `ca_lecon_${theme}`); await p.close();
 }
 await browser.close(); server.close();
