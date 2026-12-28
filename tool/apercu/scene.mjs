@@ -54,7 +54,7 @@ const rpc = {
   colombe_dashboard: { online: 3, today: 8, accounts: 12, countries: [{ name: 'RD Congo', online: 2, accounts: 9 }, { name: 'Rwanda', online: 1, accounts: 3 }], teachers: [{ rank: 1, name: 'Prof. Exemple', school: 'Institut Exemple', published: 6, graded: 9, points: 21 }] },
   colombe_platform_console: { counts: { schools: 1, pending_reports: 0 }, schools: [{ name: 'Institut Exemple', country_code: 'CD', status: 'trial' }], reports: [], audit: [] },
   colombe_message_history: [{ body: 'Le cours est à 8 h', at: ago(1510) }], colombe_transcript: null, colombe_mark_delivered: null, colombe_notice_prefs: { off: [], muted: [] },
-  colombe_my_account: { state: 'active', delete_after: null, show_presence: true, read_receipts: true, accept_requests: true },
+  colombe_my_account: { state: 'active', country_code: 'CD', delete_after: null, show_presence: true, read_receipts: true, accept_requests: true },
   colombe_status_feed: feed, colombe_status_to_clean: [], colombe_status_cleaned: 0, colombe_contact_requests: [], colombe_media_to_clean: [], colombe_see_status: null,
 };
 const cloche = (h, m = 0) => new Date(new Date().setHours(h, m, 0, 0)).toISOString();

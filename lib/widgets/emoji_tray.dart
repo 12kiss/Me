@@ -4,6 +4,7 @@ import 'dart:math';
 import '../ui.dart';
 
 import '../services/emojis.dart';
+import 'colombe_gif.dart';
 import 'nuit.dart';
 
 /// Choisir un emoji dans une feuille, pour réagir à un message.
@@ -28,10 +29,14 @@ class EmojiTray extends StatefulWidget {
     super.key,
     required this.onPick,
     this.onErase,
+    this.onGif,
     this.height = 300,
   });
   final ValueChanged<String> onPick;
   final VoidCallback? onErase;
+
+  /// Null pour réagir à un message : seulement des emojis.
+  final void Function(String code, String label)? onGif;
   final double height;
 
   @override
@@ -58,6 +63,9 @@ class _EmojiTrayState extends State<EmojiTray> {
   // Les récents ne bougent pas sous le doigt pendant qu'on choisit.
   late List<String> _recent = EmojiBook.recent;
   bool _searching = false;
+
+  /// 0 : emojis, 1 : GIF de COLOMBE, 2 : GIF du monde.
+  int _kind = 0;
   int _current = 0;
 
   /// Le début de chaque famille, recalculé avec la largeur.
@@ -238,6 +246,37 @@ class _EmojiTrayState extends State<EmojiTray> {
     );
   }
 
+  Widget _kinds() => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      for (final (i, name) in const [
+        'Emojis',
+        'GIF COLOMBE',
+        'GIF du monde',
+      ].indexed)
+        Flexible(
+          child: TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              foregroundColor: i == _kind ? Nuit.aqua : Nuit.soft,
+            ),
+            onPressed: () => setState(() {
+              _kind = i;
+              _searching = false;
+              _current = 0;
+            }),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                name,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
   Widget _tabs(List<EmojiGroup> groups) {
     final names = ['Récents', for (final group in groups) group.name];
     return Row(
@@ -298,7 +337,16 @@ class _EmojiTrayState extends State<EmojiTray> {
             ? const Center(child: CircularProgressIndicator())
             : Column(
                 children: [
-                  if (_searching)
+                  if (widget.onGif != null && !typing) _kinds(),
+                  if (_kind > 0)
+                    Expanded(
+                      child: GifGrid(
+                        key: ValueKey(_kind),
+                        world: _kind == 2,
+                        onPick: widget.onGif!,
+                      ),
+                    )
+                  else if (_searching)
                     TextField(
                       controller: _field,
                       autofocus: true,
@@ -320,11 +368,12 @@ class _EmojiTrayState extends State<EmojiTray> {
                     )
                   else
                     _tabs(groups),
-                  Expanded(
-                    child: _searching && _field.text.trim().isNotEmpty
-                        ? _results()
-                        : _all(groups),
-                  ),
+                  if (_kind == 0)
+                    Expanded(
+                      child: _searching && _field.text.trim().isNotEmpty
+                          ? _results()
+                          : _all(groups),
+                    ),
                 ],
               ),
       ),

@@ -15,10 +15,23 @@ class ColombeDove extends StatelessWidget {
   );
 }
 
+/// La même colombe, dans un dessin animé.
+void paintDove(
+  Canvas canvas,
+  Size size,
+  Color color, {
+  double flap = 0,
+  bool asleep = false,
+}) => _DovePainter(color, flap: flap, asleep: asleep).paint(canvas, size);
+
 /// La colombe de l'icône : deux ailes, une queue en plumes, un rameau au bec.
 class _DovePainter extends CustomPainter {
-  const _DovePainter(this.color);
+  const _DovePainter(this.color, {this.flap = 0, this.asleep = false});
   final Color color;
+
+  /// -1 à 1 : les ailes montent et descendent. Endormie, elle ferme l'œil.
+  final double flap;
+  final bool asleep;
 
   static final _wing = _path(
     'M612 520 C616 420 560 300 452 216 C390 168 318 138 236 128 C242 172 258 208 284 238 C262 236 240 232 220 224 C232 268 258 304 296 330 C276 332 258 330 240 326 C262 372 302 404 350 420 C336 426 322 428 308 428 C350 486 430 530 520 540 C556 544 590 538 612 520 Z',
@@ -73,13 +86,39 @@ class _DovePainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
     final hole = Paint()..blendMode = BlendMode.clear;
     canvas.saveLayer(const Rect.fromLTRB(150, 60, 980, 780), Paint());
-    canvas.drawPath(_farWing, fill);
-    for (final part in [_body, _wing]) {
-      canvas.drawPath(part, cut);
-      canvas.drawPath(part, hole);
-      canvas.drawPath(part, fill);
+    void turned(double angle, VoidCallback draw) {
+      canvas
+        ..save()
+        ..translate(604, 500)
+        ..rotate(angle)
+        ..translate(-604, -500);
+      draw();
+      canvas.restore();
     }
-    canvas.drawCircle(const Offset(708, 372), 16, hole);
+
+    turned(flap * -.2, () => canvas.drawPath(_farWing, fill));
+    for (final part in [_body, _wing]) {
+      turned(part == _wing ? flap * .3 : 0, () {
+        canvas.drawPath(part, cut);
+        canvas.drawPath(part, hole);
+        canvas.drawPath(part, fill);
+      });
+    }
+    if (asleep) {
+      canvas.drawArc(
+        Rect.fromCircle(center: const Offset(708, 364), radius: 20),
+        .3,
+        2.5,
+        false,
+        Paint()
+          ..blendMode = BlendMode.clear
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 11,
+      );
+    } else {
+      canvas.drawCircle(const Offset(708, 372), 16, hole);
+    }
     canvas.restore();
     final olive = Paint()..color = const Color(0xFF8FE8AE);
     canvas.drawPath(
@@ -106,7 +145,8 @@ class _DovePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DovePainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(_DovePainter old) =>
+      old.color != color || old.flap != flap || old.asleep != asleep;
 }
 
 class ColombeBrand extends StatelessWidget {

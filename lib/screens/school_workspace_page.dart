@@ -1,13 +1,15 @@
+import 'dart:async';
+
 import '../ui.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/calendar.dart';
 import '../services/language_service.dart';
+import '../services/live.dart';
 import '../services/notice_service.dart';
 import '../widgets/fee_list.dart';
 import '../widgets/nuit.dart';
@@ -29,6 +31,7 @@ import 'calendar_page.dart';
 import 'lesson_page.dart';
 import 'school_chat_page.dart';
 import 'payment_page.dart';
+import 'plan_payment_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
 import 'school_directory_page.dart';
@@ -1091,10 +1094,20 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   void initState() {
     super.initState();
     _load();
+    Live.school.addListener(_changed);
   }
 
-  Future<void> _load() async {
-    if (mounted) {
+  @override
+  void dispose() {
+    Live.school.removeListener(_changed);
+    super.dispose();
+  }
+
+  /// Un cours, une note ou une présence vient de changer : la page se relit seule.
+  void _changed() => unawaited(_load(silent: true));
+
+  Future<void> _load({bool silent = false}) async {
+    if (mounted && !silent) {
       setState(() {
         _loading = true;
         _error = null;
@@ -1171,7 +1184,9 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         }
       }
     } catch (e) {
-      if (mounted) setState(() => _error = 'Chargement impossible : $e');
+      if (mounted && !silent) {
+        setState(() => _error = 'Chargement impossible : $e');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1811,65 +1826,13 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   }
 
   Future<void> _payment() async {
-    final plans = List<SchoolRow>.from(
-      await supabase.from('school_plans').select().eq('enabled', true),
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlanPaymentPage(school: _school, name: widget.name),
+      ),
     );
-    if (!mounted) return;
-    final data = await _form(context, 'Demander une facture', [
-      _Field(
-        'plan',
-        'Plan',
-        options: {
-          for (final p in plans)
-            _id(
-              p,
-            ): '${_label(p)} · ${markLabel((num.tryParse('${p['amount_minor']}') ?? 0) / 100)} ${p['currency']}',
-        },
-      ),
-      const _Field(
-        'provider',
-        'Moyen',
-        options: {
-          'orange_money': 'Orange Money',
-          'airtel_money': 'Airtel Money',
-          'mpesa': 'M-Pesa',
-          'card': 'Carte',
-        },
-      ),
-    ]);
-    if (data == null) return;
-    await _run(() async {
-      final payment = await supabase.rpc(
-        'colombe_request_payment',
-        params: {
-          'p_school': _school,
-          'p_plan': data['plan'],
-          'p_provider': data['provider'],
-        },
-      );
-      try {
-        final result = await supabase.functions.invoke(
-          'colombe-payment-checkout',
-          body: {'payment_id': payment},
-        );
-        final url = Uri.tryParse(
-          (result.data as Map)['checkout_url'].toString(),
-        );
-        if (url != null && url.scheme == 'https') {
-          await launchUrl(url, mode: LaunchMode.externalApplication);
-        }
-      } catch (_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Demande enregistrée. Le prestataire de test doit être configuré.',
-              ),
-            ),
-          );
-        }
-      }
-    });
+    await _load(silent: true);
   }
 
   Map<String, String> get _students => {

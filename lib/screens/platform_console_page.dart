@@ -4,6 +4,7 @@ import '../ui.dart';
 
 import '../config/supabase_config.dart';
 import '../utils/ui_helpers.dart';
+import 'live_page.dart';
 import 'project_ai_page.dart';
 import '../services/project_ai.dart';
 import '../widgets/live_dashboard.dart';
@@ -32,7 +33,7 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
     _load();
     unawaited(_loadLive());
     _timer = Timer.periodic(
-      const Duration(minutes: 1),
+      const Duration(seconds: 10),
       (_) => unawaited(_loadLive()),
     );
   }
@@ -185,6 +186,16 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
               padding: const EdgeInsets.all(16),
               children: [
                 if (_live != null) LiveDashboard(data: _live!),
+                GlowRow(
+                  icon: Icons.insights_rounded,
+                  color: Nuit.vert,
+                  title: 'COLOMBE en direct',
+                  subtitle: 'Élèves, étudiants, professeurs et pays',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => const LivePage()),
+                  ),
+                ),
                 if (_project)
                   GlowRow(
                     icon: Icons.hub_rounded,

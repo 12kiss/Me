@@ -27,6 +27,8 @@ import '../services/notice_service.dart';
 import '../services/phone_service.dart';
 import '../services/read_status_service.dart';
 import '../services/status_service.dart';
+import '../services/live.dart';
+import '../widgets/country_ask.dart';
 import '../utils/ui_helpers.dart';
 import 'account_page.dart';
 import 'ai_assistant_page.dart';
@@ -136,10 +138,16 @@ class _HomePageState extends State<HomePage> {
     if (widget.section != HomeSection.groups) unawaited(_loadCommunities());
     _prefs.addListener(_prefsChanged);
     _subscribeRealtime();
+    Live.groups.addListener(_groupsChanged);
+    Live.statuses.addListener(_loadStories);
   }
+
+  void _groupsChanged() => unawaited(_loadChats(silent: true));
 
   @override
   void dispose() {
+    Live.groups.removeListener(_groupsChanged);
+    Live.statuses.removeListener(_loadStories);
     _searchField.dispose();
     _searchDelay?.cancel();
     _refreshTimer?.cancel();
@@ -1687,7 +1695,7 @@ class _HomePageState extends State<HomePage> {
                         // Toujours deux places avant la recherche : sinon le
                         // champ perd le clavier dès la première lettre.
                         if (!groups && _loadError == null)
-                          _dayCard()
+                          Column(children: [const CountryAsk(), _dayCard()])
                         else
                           const SizedBox.shrink(),
                         if (!groups && query.isEmpty)

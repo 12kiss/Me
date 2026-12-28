@@ -615,6 +615,35 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  bool _gifBusy = false;
+
+  Future<void> _sendGif(String code, String label) async {
+    if (_gifBusy) return;
+    _gifBusy = true;
+    try {
+      await ChatService.sendGif(
+        widget.conversationId,
+        code,
+        label,
+        _replyingTo?['id']?.toString(),
+      );
+      if (mounted) {
+        setState(() => _replyingTo = null);
+        _toBottom();
+      }
+    } catch (_) {
+      if (mounted) {
+        showMsg(
+          context,
+          'GIF non envoyé. Vérifie la connexion.',
+          isError: true,
+        );
+      }
+    } finally {
+      _gifBusy = false;
+    }
+  }
+
   Map<String, int> _reactionsOf(Object? messageId) {
     final result = <String, int>{};
     for (final row in _reactions) {
@@ -2386,7 +2415,11 @@ class _ChatPageState extends State<ChatPage> {
             if (_emojiOpen && _canPost && !_recording)
               SafeArea(
                 top: false,
-                child: EmojiTray(onPick: _addEmoji, onErase: _erase),
+                child: EmojiTray(
+                  onPick: _addEmoji,
+                  onErase: _erase,
+                  onGif: _sendGif,
+                ),
               ),
           ],
         ),

@@ -10,6 +10,7 @@ import '../services/language_service.dart';
 import '../services/media_service.dart';
 import 'media_content.dart';
 import 'message_extras.dart';
+import 'colombe_gif.dart';
 import 'nuit.dart';
 
 const messageReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -36,7 +37,7 @@ Set<MessageAction> actionsFor({
   return {
     MessageAction.reply,
     if (media == null) MessageAction.copy,
-    if (media != null) MessageAction.save,
+    if (media != null && media['kind'] != 'gif') MessageAction.save,
     if (media == null || media['kind'] == 'photo') MessageAction.forward,
     if (mine && media == null && age < const Duration(minutes: 15))
       MessageAction.edit,
@@ -185,10 +186,9 @@ class MessageContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final deleted = message['deleted_at'] != null;
     final media = MediaService.of(message);
-    final hasCaption = !const [
-      '📷 Photo',
-      '🎤 Message vocal',
-    ].contains(message['body']);
+    final hasCaption =
+        media?['kind'] != 'gif' &&
+        !const ['📷 Photo', '🎤 Message vocal'].contains(message['body']);
     final pending = message['delivery_state'] == 'pending';
     final failed = message['failed'] == true;
     final time = DateTime.tryParse(message['created_at']?.toString() ?? '')
@@ -331,7 +331,9 @@ class MessageContent extends StatelessWidget {
               ],
             ),
           ),
-        if (media?['kind'] == 'photo')
+        if (media?['kind'] == 'gif')
+          GifContent(key: ValueKey('gif_${message['id']}'), '${media!['code']}')
+        else if (media?['kind'] == 'photo')
           PhotoContent(
             key: ValueKey('photo_${message['id']}'),
             message: message,

@@ -1,0 +1,10 @@
+// GIF, tableau partagé de l'IA, et COLOMBE en direct.
+import { readFileSync } from 'node:fs';
+import { open, browser, server, messages, msg, uid, me, rpc } from './scene.mjs';
+const shot = async (page, name, wait = 1500) => { await page.waitForTimeout(wait); const data = (await page.screenshot({ type: 'jpeg', quality: 60 })).toString('base64'); for (let i = 0; i * 6000 < data.length; i++) console.log(`IMG ${name} ${i} ${data.slice(i * 6000, (i + 1) * 6000)}`); };
+messages.push(msg(uid(23), 71, uid(13), 'GIF Bravo !', 6, { media: { kind: 'gif', code: 'colombe:bravo' } }), msg(uid(23), 72, me, 'GIF 😂', 4, { media: { kind: 'gif', code: 'monde:1f602' } }), msg(uid(23), 73, uid(13), 'GIF Bonne nuit', 2, { media: { kind: 'gif', code: 'colombe:bonnenuit' } }));
+rpc.colombe_public_stats = { accounts: 1284, online: 37, today: 412, pupils: 806, students: 143, teachers: 58, parents: 190, schools: 9, countries: 4, by_country: [{ code: 'CD', name: 'République démocratique du Congo', n: 1102 }, { code: 'UG', name: 'Ouganda', n: 96 }, { code: 'RW', name: 'Rwanda', n: 61 }, { code: 'FR', name: 'France', n: 25 }], growth: Array.from({ length: 30 }, (_, i) => ({ d: `2026-12-${i + 1}`, n: 400 + i * 22 + (i % 5) * 14 })) };
+const p = await open(430, 1000, true); await p.route(/colombeapp\.com\/gif\//, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/webp' }, body: readFileSync('site/gif/' + new URL(r.request().url()).pathname.split('/').pop()) }));
+await p.mouse.click(250, 298); await shot(p, 'di_messages', 4000); await p.mouse.click(30, 967); await p.waitForTimeout(2500); await p.mouse.click(215, 575); await shot(p, 'di_gif', 2500); await p.mouse.click(360, 575); await shot(p, 'di_monde', 2500); await p.close();
+for (const theme of ['nuit', 'blanc']) { process.env.THEME = theme; const o = await open(430, 1000, true); await o.mouse.click(380, 950); await o.waitForTimeout(2000); await o.mouse.click(316, 635); await shot(o, `di_outils_${theme}`, 2000); await o.mouse.wheel(0, 900); await shot(o, `di_outils2_${theme}`); await o.close(); }
+await browser.close(); server.close();

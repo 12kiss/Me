@@ -8,6 +8,7 @@ import 'calendar_page.dart';
 import 'help_page.dart';
 import 'home_page.dart';
 import 'lesson_page.dart';
+import 'live_page.dart';
 import 'payment_page.dart';
 import 'photo_studio.dart';
 import 'school_workspace_page.dart';
@@ -83,6 +84,12 @@ class ToolsPage extends StatelessWidget {
                   Nuit.vert,
                   'Paiement',
                   const PaymentPage(),
+                ),
+                (
+                  Icons.insights_rounded,
+                  Nuit.vert,
+                  'COLOMBE en direct',
+                  const LivePage(),
                 ),
                 (
                   Icons.photo_filter_rounded,

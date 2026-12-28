@@ -17,6 +17,7 @@ import 'profile_page.dart';
 import 'school_workspace_page.dart';
 import 'status_page.dart';
 import '../services/call_history.dart';
+import '../services/live.dart';
 import '../services/notice_service.dart';
 import '../services/ring_service.dart';
 import '../widgets/constellation.dart';
@@ -47,13 +48,16 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     unawaited(_listenForCallInvitations());
     unawaited(_checkCalls());
     _lifecycle = AppLifecycleListener(
+      onHide: Live.leave,
       onResume: () {
+        Live.back();
         unawaited(_checkCalls());
         unawaited(CallHistory.count());
         unawaited(offerUpdate(context, silent: true));
       },
     );
     unawaited(CallHistory.count());
+    Live.start();
     NoticeService.opened.addListener(_openNotice);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openNotice());
     // Un groupe créé à l'instant n'a pas encore de ligne directe.
@@ -308,6 +312,7 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
     _updateTimer?.cancel();
     _callTimer?.cancel();
     _lifecycle.dispose();
+    unawaited(Live.stop());
     NoticeService.opened.removeListener(_openNotice);
     for (final channel in _callInvitations) {
       unawaited(supabase.removeChannel(channel));

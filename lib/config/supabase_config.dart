@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const String appName = 'COLOMBE';
 const String appEmoji = '🕊️';
 const String defaultGroupName = 'Groupe COLOMBE';
-const int maxAuthorizedMembers = 1000;
+const int maxAuthorizedMembers = 2000000;
 
 const String supabaseUrl = String.fromEnvironment(
   'SUPABASE_URL',

@@ -1,0 +1,3 @@
+Emojis animés : Noto Emoji Animation, Google, licence CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Modifiés pour COLOMBE : taille réduite et moins d'images par seconde.

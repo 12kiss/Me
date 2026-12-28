@@ -341,3 +341,13 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Atelier photo avant chaque envoi, statut ou photo de profil, et dans les Outils : douze filtres avec leur force, « Améliorer », lumière, contraste, couleurs, chaleur, bords sombres, cadrage, rotation, miroir, zoom. Appui long : voir l'original. « Enregistrer dans la galerie » garde le résultat. Tout se fait sur l'appareil (`lib/services/photo_edit.dart`).
 - Photo d'école : un élève admis l'ajoute en entrant dans son école ; il a sept jours, puis elle devient obligatoire. Un parent relié ou la direction peut l'ajouter à sa place. Elle est privée (`school-photos`) et ne remplace pas la photo de profil, qui est publique.
 - Bulletin : nouveau document A4 avec la photo au format 3 × 4 cm, en gris contrasté pour la photocopie, les résultats en tableau et la place des signatures. La photo du jour de la publication reste sur le bulletin. Base : `20261228_photo_ecole.sql`. `colombe-purge-comptes` efface ces photos avec le compte.
+
+## Mise à jour 60 : en direct, tuteur, GIF et tarif
+
+- Tableau en direct sur le site (`#direct`) et dans l'application (Outils) : comptes, en ligne, élèves, étudiants, professeurs, parents, écoles, pays. De vrais totaux par `colombe_public_stats()`, recalculés au plus toutes les huit secondes ; aucun nom, aucune école. « Étudiant » : son école n'a que l'université.
+- Temps réel dans l'application (`lib/services/live.dart`) : école, calendrier, groupes et statuts se relisent seuls ; chacun ne reçoit que les lignes qu'il a le droit de lire.
+- Limite des comptes : 2 000 000, dans `private.app_settings`. L'offre de Supabase a ses propres limites, bien plus basses.
+- COLOMBE IA : tuteur socratique, une étape à la fois, tableau partagé (lignes `| … |`, « ? » pour la case de l'élève), suivi des lacunes, ressources variées.
+- GIF : 26 animations dessinées par l'application, sans données mobiles, et 205 emojis animés Noto (Google, CC BY 4.0) allégés dans `site/gif`. Fabrication : `tool/gif/monde.py`, branche `essai/gif`.
+- Tarif : la direction paie avec M-Pesa, Airtel Money, Orange Money ou Visa par FlexPay (`colombe-paiement`). Secrets `FLEXPAY_MERCHANT` et `FLEXPAY_TOKEN` à créer ; sans eux, la page dit que le paiement n'est pas ouvert. Jamais essayé avec un vrai compte marchand.
+- Base : `20261228_direct_paiement_gif.sql`.

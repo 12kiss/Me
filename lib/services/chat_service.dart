@@ -92,6 +92,22 @@ class ChatService {
     },
   );
 
+  static Future<void> sendGif(
+    String conversation,
+    String code,
+    String label,
+    String? replyTo,
+  ) => supabase.rpc(
+    'colombe_send_gif',
+    params: {
+      'p_conversation_id': conversation,
+      'p_client_message_id': MessageOutboxService.newClientMessageId(),
+      'p_code': code,
+      'p_label': label,
+      'p_reply_to': replyTo,
+    },
+  );
+
   static Future<void> vote(String id, int? choice) => supabase.rpc(
     'colombe_vote',
     params: {'p_message_id': id, 'p_choice': choice},

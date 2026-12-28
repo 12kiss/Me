@@ -57,6 +57,111 @@ Future<void> openLink(BuildContext context, String url) async {
   }
 }
 
+typedef BoardPart = ({String text, List<List<String>>? board});
+
+final _line = RegExp(r'^\s*\|.*\|\s*$');
+
+/// Sépare les phrases et les tableaux écrits « | Étape | Calcul | ».
+List<BoardPart> boardsIn(String text) {
+  final parts = <BoardPart>[];
+  final words = <String>[];
+  var board = <List<String>>[];
+  void close() {
+    if (board.isNotEmpty) parts.add((text: '', board: board));
+    board = [];
+  }
+
+  void say() {
+    final said = words.join('\n').trim();
+    if (said.isNotEmpty) parts.add((text: said, board: null));
+    words.clear();
+  }
+
+  for (final line in text.split('\n')) {
+    if (!_line.hasMatch(line)) {
+      close();
+      words.add(line);
+      continue;
+    }
+    say();
+    final clean = line.trim();
+    final cells = [
+      for (final cell in clean.substring(1, clean.length - 1).split('|'))
+        cell.trim(),
+    ];
+    // La ligne « |---|---| » sépare seulement le titre.
+    if (cells.every((cell) => RegExp(r'^:?-{2,}:?$').hasMatch(cell))) continue;
+    board.add(cells);
+  }
+  say();
+  close();
+  return parts.isEmpty ? [(text: text, board: null)] : parts;
+}
+
+/// Le tableau que COLOMBE et l'élève remplissent ensemble. « ? » : à lui de jouer.
+class SharedBoard extends StatelessWidget {
+  const SharedBoard(this.rows, {super.key});
+  final List<List<String>> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = rows.fold(
+      1,
+      (most, r) => r.length > most ? r.length : most,
+    );
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Nuit.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Nuit.trait),
+      ),
+      child: Table(
+        border: const TableBorder(
+          horizontalInside: BorderSide(color: Nuit.line),
+          verticalInside: BorderSide(color: Nuit.line),
+        ),
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        children: [
+          for (final (i, row) in rows.indexed)
+            TableRow(
+              decoration: BoxDecoration(
+                color: i == 0 ? Nuit.bleu.withValues(alpha: .16) : null,
+              ),
+              children: [
+                for (var c = 0; c < columns; c++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 9,
+                    ),
+                    child: c < row.length && row[c] == '?'
+                        ? const Text(
+                            'À toi',
+                            style: TextStyle(
+                              color: Nuit.aqua,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          )
+                        : SelectableText(
+                            c < row.length ? row[c].replaceAll('**', '') : '',
+                            style: TextStyle(
+                              color: Nuit.fort,
+                              fontWeight: i == 0
+                                  ? FontWeight.w800
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Une réponse où les vrais liens se touchent. [known] : les adresses vérifiées ;
 /// null quand le serveur a déjà retiré les autres.
 class AnswerText extends StatefulWidget {
@@ -91,6 +196,21 @@ class _AnswerTextState extends State<AnswerText> {
     final text = widget.live
         ? widget.text.replaceFirst(_begun, '')
         : widget.text;
+    final parts = boardsIn(text);
+    if (parts.length == 1 && parts.first.board == null) return _words(text);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final part in parts)
+          if (part.board case final board?)
+            SharedBoard(board)
+          else
+            _words(part.text),
+      ],
+    );
+  }
+
+  Widget _words(String text) {
     final spans = <InlineSpan>[];
     var from = 0;
     for (final match in _marked.allMatches(text)) {
