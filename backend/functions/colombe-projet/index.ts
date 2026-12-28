@@ -59,7 +59,7 @@ async function think(key: string, instructions: string, input: unknown, tokens: 
 
 // deno-lint-ignore no-explicit-any
 async function embedSome(admin: any): Promise<Response> {
-  const { data, error } = await admin.rpc("colombe_rag_pending", { p_limit: 6 });
+  const { data, error } = await admin.rpc("colombe_rag_pending", { p_limit: 1 });
   if (error) return json(503, { error: "unavailable" });
   const rows: { id: number; hash: string; v: string }[] = [];
   const stop = Date.now() + 4000;
@@ -127,7 +127,23 @@ Deno.serve(async (request: Request) => {
     if (known === null) return json(403, { error: "repo_not_allowed" });
     const body = await request.json().catch(() => null);
     if (body?.action === "known") return json(200, { files: known });
-    if (body?.action === "embed") return await embedSome(admin);
+    // GitHub calcule lui-même les vecteurs du code : c'est trop lourd pour cette fonction.
+    if (body?.action === "pending") {
+      const { data: rows, error: failed } = await admin.rpc("colombe_rag_pending_of", { p_repo: repo, p_limit: 20 });
+      return failed ? json(503, { error: "unavailable" }) : json(200, { rows });
+    }
+    if (body?.action === "vectors" && Array.isArray(body.rows) && body.rows.length <= 40) {
+      const { data: pending, error: failed } = await admin.rpc("colombe_rag_vectors", { p_rows: body.rows });
+      return failed ? json(400, { error: "not_saved" }) : json(200, { pending });
+    }
+    // Essai de la recherche. Les documents privés n'en sortent jamais par cette porte.
+    if (body?.action === "search") {
+      const text = String(body.text ?? "").slice(0, 500);
+      const { data: rows, error: failed } = await admin.rpc("colombe_rag_search", { p_text: text, p_vector: await vector(text), p_limit: 14 });
+      return failed ? json(503, { error: "unavailable" })
+        // deno-lint-ignore no-explicit-any
+        : json(200, { rows: rows.filter((row: any) => row.repo === repo).map((row: any) => ({ path: row.path, start: row.start_line })) });
+    }
     if (body?.action === "put" && Array.isArray(body.files) && body.files.length <= 40) {
       for (const file of body.files) {
         const { error: failed } = await admin.rpc("colombe_rag_put", {

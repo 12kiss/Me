@@ -2,7 +2,8 @@ name: IA du projet
 # Range le code dans la base de l'IA à chaque nouveauté. Aucun mot de passe : GitHub
 # prouve lui-même que la demande vient de ce dépôt, sur la branche principale.
 on:
-  # Sera relié à chaque publication dès que la base est prête.
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +17,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q onnxruntime tokenizers numpy
       - run: python3 -I tool/rag/indexer.py
         env:
           COLOMBE_PROJET_URL: https://tcwztbxkuuogwjhtykyl.supabase.co/functions/v1/colombe-projet

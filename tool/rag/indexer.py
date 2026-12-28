@@ -8,7 +8,6 @@ valable quelques minutes, que la fonction colombe-projet vérifie.
 
     python3 -I tool/rag/indexer.py --essai     montre le découpage, sans rien envoyer
 """
-import concurrent.futures as cf
 import hashlib
 import json
 import os
@@ -44,6 +43,14 @@ EXCLUS = re.compile(
     r"(^|/)(node_modules|build|dist|vendor|\.dart_tool|\.git)/|^assets/(langues|emojis)/|guides\.json$|(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|pubspec\.lock|Podfile\.lock|Cargo\.lock)$"
     r"|\.min\.(js|css)$|\.svg$|(^|/)\.env($|\.(?!example))|\.(pem|key|p12|jks|keystore|crt|cer)$|(secret|credential|firebase-adminsdk|google-services|GoogleService)[^/]*\.(json|txt|plist|yaml|yml)$", re.I)
 SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\bsk-[A-Za-z0-9_-]{24,}|\bsb_secret_[A-Za-z0-9_-]{10,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{20,}\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}")
+
+ESSAIS = [
+    ("Comment un appel vidéo se reconnecte quand le réseau change ?", "call_pages"),
+    ("Où est calculée la météo de Belle journée ?", "meteo"),
+    ("où choisit-on le fond des discussions", "wallpaper"),
+    ("who can publish a school report card", "school"),
+    ("communauté : code d'invitation", "commun"),
+]
 
 MOTS = r"(?:export|default|declare|public|private|protected|internal|static|final|abstract|async|sealed|base|open|override|const|inline|virtual|extern|pub(?:\([a-z]+\))?|unsafe|partial|data|suspend|factory|external|late)"
 DEBUT = re.compile(
@@ -186,6 +193,33 @@ class Porte:
             time.sleep(2 * 2 ** essai)
 
 
+class Sens:
+    """Le modèle gte-small, sur la machine de GitHub : le même que celui de Supabase pour les questions."""
+
+    def __init__(self):
+        import numpy
+        import onnxruntime
+        from tokenizers import Tokenizer
+
+        base = "https://huggingface.co/Supabase/gte-small/resolve/main/"
+        for nom in ("tokenizer.json", "onnx/model_quantized.onnx"):
+            urllib.request.urlretrieve(base + nom, "/tmp/" + nom.rsplit("/", 1)[-1])
+        self.np, self.mots = numpy, Tokenizer.from_file("/tmp/tokenizer.json")
+        self.mots.enable_truncation(512)
+        self.mots.enable_padding()
+        self.modele = onnxruntime.InferenceSession("/tmp/model_quantized.onnx", providers=["CPUExecutionProvider"])
+        self.entrees = {e.name for e in self.modele.get_inputs()}
+
+    def vecteurs(self, textes):
+        np = self.np
+        lus = self.mots.encode_batch([t[:4000] for t in textes])
+        masque = np.array([e.attention_mask for e in lus], dtype=np.int64)
+        tout = {"input_ids": np.array([e.ids for e in lus], dtype=np.int64), "attention_mask": masque, "token_type_ids": np.zeros_like(masque)}
+        sortie = self.modele.run(None, {k: v for k, v in tout.items() if k in self.entrees})[0]
+        moyenne = (sortie * masque[..., None]).sum(1) / masque.sum(1, keepdims=True)
+        return moyenne / np.linalg.norm(moyenne, axis=1, keepdims=True)
+
+
 def main():
     tout = {c: (langue(c), hashlib.sha256((DECOUPAGE + t).encode()).hexdigest()[:40], t) for c, t in fichiers()}
     if "--essai" in sys.argv:
@@ -219,16 +253,23 @@ def main():
         porte.demander("put", files=lot)
     oublies = porte.demander("finish", paths=list(tout))["removed"]
     print(f"{len(tout)} fichiers, {envoyes} modifiés, {oublies} oubliés")
-    reste, tours = porte.demander("embed")["pending"], 0
-    with cf.ThreadPoolExecutor(4) as equipe:
-        while reste > 0 and tours < 1500:
-            nombre = min(4, reste // 6 + 1)
-            reste = min(r["pending"] for r in equipe.map(lambda _: porte.demander("embed"), range(nombre)))
-            tours += nombre
-            if tours % 40 < 4:
-                print(f"Encore {reste} morceaux", flush=True)
-    if reste:
-        sys.exit(f"{reste} morceaux attendent encore")
+    sens = None
+    for tour in range(2000):
+        lot = porte.demander("pending")["rows"]
+        if not lot:
+            break
+        sens = sens or Sens()
+        reste = porte.demander("vectors", rows=[
+            {"id": r["id"], "hash": r["hash"], "v": json.dumps([round(float(x), 5) for x in v])}
+            for r, v in zip(lot, sens.vecteurs([r["content"] for r in lot]))])["pending"]
+        if tour % 10 == 0:
+            print(f"Encore {reste} morceaux", flush=True)
+    else:
+        sys.exit("Des morceaux attendent encore")
+    # Une vraie recherche, comme celle de la direction : la question passe par Supabase.
+    for question, attendu in ESSAIS:
+        trouves = [r["path"] for r in porte.demander("search", text=question)["rows"]]
+        print("OK   " if any(attendu in t for t in trouves[:6]) else "AUTRE", question, "→", ", ".join(dict.fromkeys(trouves[:6])))
     print("L'IA du projet connaît tout le code.")
 
 
