@@ -693,6 +693,8 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
         GlowCard(
           child: ExpansionTile(
             initiallyExpanded: true,
+            backgroundColor: Colors.transparent,
+            collapsedBackgroundColor: Colors.transparent,
             shape: const Border(),
             title: Text.user(
               '${index + 1}. ${module['title']}',

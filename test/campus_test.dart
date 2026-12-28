@@ -242,7 +242,7 @@ void main() {
       await show(tester, page);
       expect(tester.takeException(), isNull);
     }
-    await tester.ensureVisible(find.text('Suivi'));
+    await tester.drag(find.text('Leçons'), const Offset(-300, 0));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Suivi'));
     await tester.pumpAndSettle();
