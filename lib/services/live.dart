@@ -34,6 +34,7 @@ class Live {
     'school_lessons',
     'school_lesson_progress',
     'school_library',
+    'school_live_sessions',
   ];
 
   static RealtimeChannel? _channel;

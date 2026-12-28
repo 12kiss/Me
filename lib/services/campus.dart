@@ -16,6 +16,17 @@ String campusError(Object error) {
   if (text.contains('permission_staff_only')) {
     return 'Cette permission est réservée au personnel de l’école.';
   }
+  for (final (code, words) in const [
+    ('live_running', 'Un direct est déjà ouvert dans ce cours.'),
+    ('live_ended', 'Ce direct est terminé.'),
+    ('live_not_started', 'Ce direct n’a pas encore commencé.'),
+    ('live_removed', 'Le professeur t’a fait sortir de ce direct.'),
+    ('live_full', 'Ce direct est complet pour le moment.'),
+    ('live_date', 'Choisissez une date à venir.'),
+    ('live_', 'Le direct n’est pas disponible. Réessayez dans un instant.'),
+  ]) {
+    if (text.contains(code)) return words;
+  }
   if (text.contains('row-level') ||
       text.contains('Forbidden') ||
       text.contains('42501')) {
@@ -138,6 +149,49 @@ class Campus {
 
   Future<void> read(String course) =>
       supabase.rpc('colombe_course_read', params: {'p_course': course});
+
+  Future<List<Line>> lives(String course) async => List<Line>.from(
+    await supabase
+        .from('school_live_sessions')
+        .select()
+        .eq('course_id', course)
+        .order('starts_at', ascending: false)
+        .limit(60),
+  );
+
+  Future<String> openLive(String course, String title, String? starts) async =>
+      (await supabase.rpc(
+        'colombe_live_open',
+        params: {'p_course': course, 'p_title': title, 'p_starts': starts},
+      )).toString();
+
+  Future<void> startLive(String session) =>
+      supabase.rpc('colombe_live_start', params: {'p_session': session});
+
+  /// Entrer, donner le micro, faire sortir ou terminer : le serveur vérifie.
+  Future<Line> live(String session, String act, [String? user]) async =>
+      Line.from(
+        (await supabase.functions.invoke(
+              'colombe-live',
+              body: {'session': session, 'act': act, 'user': ?user},
+            )).data
+            as Map,
+      );
+
+  Future<Line> beat(String session) async => Line.from(
+    await supabase.rpc('colombe_live_beat', params: {'p_session': session})
+        as Map,
+  );
+
+  Future<void> hand(String session, bool up) => supabase.rpc(
+    'colombe_live_hand',
+    params: {'p_session': session, 'p_up': up},
+  );
+
+  Future<List<Line>> livePeople(String session) async => List<Line>.from(
+    await supabase.rpc('colombe_live_people', params: {'p_session': session})
+        as List,
+  );
 
   Future<void> opened(String document) =>
       supabase.rpc('colombe_library_open', params: {'p_document': document});

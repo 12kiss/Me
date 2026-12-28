@@ -3,7 +3,7 @@ description: Plateforme COLOMBE de communication et d’apprentissage pour 1000 
 publish_to: 'none'
 # La version (avant le +) ne change qu'avec l'accord de David.
 # Une simple mise à jour augmente seulement le nombre après le +.
-version: 0.1.0+61
+version: 0.1.0+62
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -29,6 +29,7 @@ dependencies:
   pdf: ^3.11.3
   barcode: ^2.2.8
   flutter_webrtc: ^1.7.0
+  livekit_client: ^2.16.0
   record: ^7.1.0
   audioplayers: ^6.8.0
   image_picker: ^1.2.0

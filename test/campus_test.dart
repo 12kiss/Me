@@ -1,5 +1,7 @@
 import 'package:colombe/screens/campus_page.dart';
+import 'package:colombe/screens/live_room_page.dart';
 import 'package:colombe/services/campus.dart';
+import 'package:colombe/services/live_class.dart';
 import 'package:colombe/services/theme_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -127,6 +129,39 @@ class _Campus extends Campus {
   ]);
   @override
   Future<void> read(String course) async => calls.add('lu');
+  bool host = false, open = true;
+  List<Line> sessions = [];
+  @override
+  Future<List<Line>> lives(String course) async => sessions;
+  @override
+  Future<Line> live(String session, String act, [String? user]) async {
+    calls.add('$act ${user ?? ''}'.trim());
+    return {'url': 'wss://exemple', 'token': 't', 'host': host};
+  }
+
+  @override
+  Future<Line> beat(String session) async => {
+    'open': open,
+    'hand': false,
+    'talking': false,
+    'here': 2,
+  };
+  @override
+  Future<void> hand(String session, bool up) async => calls.add('main $up');
+  @override
+  Future<List<Line>> livePeople(String session) async => [
+    {
+      'id': 'x',
+      'name': 'Samuel',
+      'minutes': 12,
+      'hand': true,
+      'talking': false,
+      'came': true,
+      'here': true,
+    },
+    {'id': 'y', 'name': 'Nadia', 'minutes': 0, 'came': false, 'here': false},
+  ];
+
   @override
   Future<Line> journal() async => {
     'intact': true,
@@ -139,6 +174,38 @@ class _Campus extends Campus {
       {'action': 'chose.inconnue', 'who': '', 'at': null},
     ],
   };
+}
+
+class _Room extends LiveClass {
+  @override
+  LiveState state = LiveState.joining;
+  @override
+  bool canTalk = false, mic = false, camera = false, screen = false;
+  @override
+  bool get silent => false;
+  @override
+  Widget? view() => null;
+  void tell() => notifyListeners();
+  @override
+  Future<void> join(String url, String token) async {
+    state = LiveState.open;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setMic(bool on) async {
+    mic = on;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setCamera(bool on) async => camera = on;
+  @override
+  Future<bool> setScreen(BuildContext context, bool on) async => screen = on;
+  @override
+  Future<void> hear() async {}
+  @override
+  Future<void> leave() async {}
 }
 
 void main() {
@@ -247,5 +314,96 @@ void main() {
     await tester.tap(find.text('Suivi'));
     await tester.pumpAndSettle();
     expect(find.text('0 / 2'), findsNWidgets(2));
+  });
+
+  testWidgets('un élève regarde le direct et demande la parole', (
+    tester,
+  ) async {
+    final campus = _Campus(), room = _Room();
+    await show(
+      tester,
+      LiveRoomPage(campus: campus, session: 'v', title: 'Boucles', room: room),
+    );
+    expect(find.text('En direct'), findsOneWidget);
+    expect(find.byTooltip('Ouvrir mon micro'), findsNothing);
+    expect(find.byTooltip('Ouvrir ma caméra'), findsNothing);
+    expect(find.byTooltip('Terminer le direct'), findsNothing);
+    await tester.tap(find.byTooltip('Lever la main'));
+    await tester.pumpAndSettle();
+    expect(campus.calls, ['join', 'main true']);
+    // Le professeur donne le micro : il s'ouvre seulement si l'élève le veut.
+    room.canTalk = true;
+    room.tell();
+    await tester.pumpAndSettle();
+    expect(room.mic, isFalse);
+    await tester.tap(find.byTooltip('Ouvrir mon micro'));
+    await tester.pumpAndSettle();
+    expect(room.mic, isTrue);
+    campus.open = false;
+    await tester.pump(const Duration(seconds: 26));
+    await tester.pumpAndSettle();
+    expect(find.text('Le direct est terminé'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('le professeur donne le micro, puis termine', (tester) async {
+    final campus = _Campus()..host = true, room = _Room()..canTalk = true;
+    await show(
+      tester,
+      LiveRoomPage(campus: campus, session: 'v', title: 'Boucles', room: room),
+    );
+    expect(room.mic, isTrue);
+    expect(room.camera, isFalse);
+    await tester.tap(find.byTooltip('La classe'));
+    await tester.pumpAndSettle();
+    expect(find.text('Demande la parole'), findsOneWidget);
+    expect(find.text('Nadia'), findsNothing);
+    await tester.tap(find.byTooltip('Donner le micro'));
+    await tester.pumpAndSettle();
+    expect(campus.calls, ['join', 'talk x']);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Terminer le direct'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Terminer'));
+    await tester.pumpAndSettle();
+    expect(campus.calls.last, 'end');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('le cours montre le direct, et la présence après', (
+    tester,
+  ) async {
+    final campus = _Campus()
+      ..sessions = [
+        {
+          'id': 'v',
+          'title': 'Les boucles',
+          'starts_at': '2026-12-28T10:00:00Z',
+          'started_at': '2026-12-28T10:00:00Z',
+          'ended_at': null,
+        },
+        {
+          'id': 'w',
+          'title': 'Révision',
+          'starts_at': '2026-12-20T10:00:00Z',
+          'started_at': '2026-12-20T10:00:00Z',
+          'ended_at': '2026-12-20T11:00:00Z',
+        },
+      ];
+    final course = (await campus.courses()).first;
+    await show(
+      tester,
+      CampusCoursePage(campus: campus, role: 'student', course: course),
+    );
+    expect(find.text('Entrer dans le cours'), findsOneWidget);
+    await tester.tap(find.text('Direct'));
+    await tester.pumpAndSettle();
+    expect(find.text('Révision'), findsOneWidget);
+    expect(find.text('Programmer'), findsNothing);
+    await show(tester, LivePresencePage(campus: campus, session: 'w'));
+    expect(find.text('1 / 2 présents'), findsOneWidget);
+    expect(find.text('12 min'), findsOneWidget);
+    expect(find.text('Absent'), findsOneWidget);
   });
 }

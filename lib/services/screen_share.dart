@@ -81,6 +81,29 @@ class ScreenShare {
         TargetPlatform.macOS,
       }.contains(defaultTargetPlatform);
 
+  /// Demande l'accord, puis rend l'écran choisi (« '' » : le système choisit),
+  /// ou null si la personne a renoncé. [finish] range l'avis à la fin.
+  static Future<String?> prepare(BuildContext context) async {
+    if (_desktop) return _choose(context);
+    if (_android) {
+      if (!await Helper.requestCapturePermission()) return null;
+      await _channel.invokeMethod<bool>('start');
+    }
+    return '';
+  }
+
+  static Future<void> finish() => _hideNotice();
+
+  /// L'écran reste allumé pendant un cours en direct.
+  static Future<void> awake(bool on) async {
+    if (!_android) return;
+    try {
+      await _channel.invokeMethod<void>('awake', on);
+    } catch (_) {
+      // Une version plus ancienne ne connaît pas cette demande.
+    }
+  }
+
   /// Rend l'écran choisi, ou null si la personne a renoncé.
   static Future<MediaStream?> open(BuildContext context) async {
     final Object video;

@@ -155,6 +155,12 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 val service = Intent(this, ScreenService::class.java)
                 when (call.method) {
+                    // L'écran reste allumé pendant un cours en direct.
+                    "awake" -> {
+                        val keep = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                        if (call.arguments == true) window.addFlags(keep) else window.clearFlags(keep)
+                        result.success(null)
+                    }
                     "start" -> try {
                         ScreenService.ready = { ok -> result.success(ok) }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service) else startService(service)

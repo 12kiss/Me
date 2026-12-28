@@ -8,9 +8,11 @@ import '../services/calendar.dart';
 import '../services/campus.dart';
 import '../services/live.dart';
 import '../services/notice_service.dart';
+import '../services/live_class.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_form.dart';
 import '../widgets/school_spaces.dart';
+import 'live_room_page.dart';
 import 'school_wizard_page.dart' show shownDay;
 
 String _t(Object? value) => value?.toString() ?? '';
@@ -445,7 +447,7 @@ class _CourseCard extends StatelessWidget {
   }
 }
 
-enum _Part { lessons, homework, channel, follow }
+enum _Part { lessons, live, homework, channel, follow }
 
 /// Un cours : ses modules, ses devoirs, son canal et le suivi.
 class CampusCoursePage extends StatefulWidget {
@@ -467,7 +469,7 @@ class CampusCoursePage extends StatefulWidget {
 
 class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
   late Line _course = widget.course;
-  List<Line> _modules = [], _homework = [], _people = [];
+  List<Line> _modules = [], _homework = [], _people = [], _lives = [];
   _Part _part = _Part.lessons;
 
   String get _id => _t(_course['id']);
@@ -479,11 +481,13 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
     final all = await Future.wait([
       widget.campus.modules(_id),
       widget.campus.homework(_id),
+      widget.campus.lives(_id),
       if (widget.role != 'parent') widget.campus.people(_id),
     ]);
     _modules = all[0];
     _homework = all[1];
-    if (all.length > 2) _people = all[2];
+    _lives = all[2];
+    if (all.length > 3) _people = all[3];
   }
 
   List<Line> _lessons(Line module) =>
@@ -665,9 +669,177 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
     if (mounted) await load();
   }
 
+  Line? get _running => _lives
+      .where((l) => l['started_at'] != null && l['ended_at'] == null)
+      .firstOrNull;
+
+  Future<void> _enter(String session, String title) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => LiveRoomPage(
+          campus: widget.campus,
+          session: session,
+          title: title,
+          room: LiveKitClass(),
+        ),
+      ),
+    );
+    if (mounted) await load();
+  }
+
+  Future<void> _newLive({required bool later}) async {
+    final data = await schoolForm(
+      context,
+      later ? 'Programmer un direct' : 'Commencer un direct',
+      [
+        const SchoolField('title', 'Sujet du cours'),
+        if (later)
+          const SchoolField('starts_at', 'Quand', kind: FieldKind.moment),
+      ],
+    );
+    if (data == null) return;
+    String? session;
+    await act(
+      () async => session = await widget.campus.openLive(
+        _id,
+        data['title']!,
+        data['starts_at'],
+      ),
+    );
+    if (!later && session != null && mounted) {
+      await _enter(session!, data['title']!);
+    }
+  }
+
+  Widget _joinCard(Line live) => GlowCard(
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const GlowIcon(Icons.sensors_rounded, color: Nuit.rouge, size: 42),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'En direct maintenant',
+                    style: TextStyle(
+                      color: Nuit.alerte,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text.user(
+                    _t(live['title']),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        EnvolButton(
+          label: 'Entrer dans le cours',
+          onPressed: () => _enter(_t(live['id']), _t(live['title'])),
+        ),
+      ],
+    ),
+  );
+
+  Widget _liveView() {
+    final running = _running;
+    final others = _lives.where((l) => l['id'] != running?['id']).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (running != null) _joinCard(running),
+        if (_lives.isEmpty)
+          _Empty(
+            Icons.sensors_rounded,
+            'Aucun direct pour le moment',
+            _staff
+                ? 'Votre classe reçoit une notification quand vous commencez.'
+                : 'Quand ton professeur commence, tu reçois une notification.',
+          ),
+        for (final live in others)
+          GlowRow(
+            icon: live['ended_at'] != null
+                ? Icons.history_rounded
+                : Icons.event_rounded,
+            color: live['ended_at'] != null ? Nuit.bleu : Nuit.orange,
+            title: _t(live['title']),
+            subtitle: [
+              if (DateTime.tryParse(_t(live['starts_at']))?.toLocal()
+                  case final at?)
+                '${shownDay(at)}, ${'${at.hour}'.padLeft(2, '0')}:${'${at.minute}'.padLeft(2, '0')}',
+              tr(live['ended_at'] != null ? 'Terminé' : 'Prévu'),
+            ].join(' · '),
+            onTap: !_staff
+                ? null
+                : live['ended_at'] != null
+                ? () => go(
+                    LivePresencePage(
+                      campus: widget.campus,
+                      session: _t(live['id']),
+                    ),
+                  )
+                : () async {
+                    if (await act(
+                          () => widget.campus.startLive(_t(live['id'])),
+                        ) &&
+                        mounted) {
+                      await _enter(_t(live['id']), _t(live['title']));
+                    }
+                  },
+          ),
+        if (_staff && _course['published'] != true)
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Text(
+              'Publiez d’abord le cours : la classe pourra entrer.',
+              style: TextStyle(color: Nuit.soft),
+            ),
+          )
+        else if (_staff)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                if (running == null)
+                  FilledButton.icon(
+                    onPressed: () => _newLive(later: false),
+                    icon: const Icon(Icons.sensors_rounded),
+                    label: const Text('Commencer un direct'),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: () => _newLive(later: true),
+                  icon: const Icon(Icons.event_rounded),
+                  label: const Text('Programmer'),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _lessonsView() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      if (_running case final live? when widget.role != 'parent')
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _joinCard(live),
+        ),
       if (_t(_course['about']).isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -854,6 +1026,7 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
   Widget build(BuildContext context) {
     final parts = {
       _Part.lessons: 'Leçons',
+      if (widget.role != 'parent') _Part.live: 'Direct',
       _Part.homework: 'Devoirs',
       if (widget.role != 'parent') _Part.channel: 'Canal',
       if (_staff) _Part.follow: 'Suivi',
@@ -911,6 +1084,7 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
                 : SpaceBody(
                     child: state(
                       () => switch (_part) {
+                        _Part.live => _liveView(),
                         _Part.homework => _homeworkView(),
                         _Part.follow => _followView(),
                         _ => _lessonsView(),
@@ -1653,6 +1827,7 @@ class _PermissionsPageState extends State<PermissionsPage> with _Reads {
     'library.manage': 'Gérer la bibliothèque',
     'library.read': 'Lire la bibliothèque',
     'channel.post': 'Écrire dans le canal d’un cours',
+    'live.host': 'Donner un cours en direct',
   };
   List<Line> _members = [], _set = [], _classes = [], _faculties = [];
   Line? _who;
@@ -1843,12 +2018,14 @@ class _JournalPageState extends State<JournalPage> with _Reads {
     'school': 'École',
     'subscription': 'Abonnement',
     'membership': 'Adhésion',
+    'live': 'Direct',
   };
   static const _acts = {
     'insert': 'ajout',
     'update': 'changement',
     'delete': 'suppression',
     'graded': 'note',
+    'started': 'début',
     'signed': 'signature',
     'justified': 'justification',
     'removed': 'retrait',

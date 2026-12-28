@@ -362,3 +362,13 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Journal (`private.colombe_school_audit`) : ajout seulement ; modifier, effacer ou vider est refusé, même au propriétaire de la base. Chaque ligne porte l'empreinte de la précédente : si quelqu'un coupe la protection et change une ligne, la page Journal le montre.
 - Toujours Supabase, pas NestJS, Redis ni BullMQ. Cours en direct filmés, enregistrement HLS et présence au direct : pas faits, ils demandent un service vidéo payant.
 - Base : `20261228_universite.sql`.
+
+## Mise à jour 62 : le cours en direct
+
+- Dans un cours publié, onglet « Direct » : le professeur commence tout de suite ou programme ; la classe reçoit une notification et entre. Il parle, ouvre sa caméra, partage son écran, donne ou reprend le micro, fait sortir quelqu'un et termine.
+- Un élève regarde et écoute. Sa caméra reste fermée ; il lève la main et ne parle que si le professeur lui donne le micro. Le droit est posé par LiveKit, pas par l'application.
+- Présence : le serveur compte les minutes de chacun (`colombe_live_beat`, toutes les 25 secondes). Le professeur voit la liste après le cours.
+- Un direct sans professeur pendant dix minutes, ou de plus de trois heures, se ferme seul. 90 élèves au plus : l'offre gratuite LiveKit s'arrête à 100 connexions et 5 000 minutes.
+- `colombe-live` signe le billet d'entrée ; les réglages LiveKit sont dans le coffre Supabase (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`), lus seulement par le serveur.
+- Pas encore : enregistrement (HLS). Il demande un espace de stockage et l'accord des familles pour les mineurs.
+- Base : `20261228_cours_direct.sql`.

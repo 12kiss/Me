@@ -10,9 +10,10 @@ tables.school_modules = [{ id: uid(75), course_id: uid(72), title: 'Les bases', 
 rpc.colombe_course_people = [{ id: uid(12), role: 'teacher', name: 'Prof. Exemple', seen: ago(1) }, { id: me, role: 'student', name: 'David Exemple', seen: null }, { id: uid(11), role: 'student', name: 'Amina Exemple', seen: ago(1) }];
 tables.school_course_messages = [[84, uid(12), 'Bienvenue au cours d’algorithmique. Le TP 1 est à rendre vendredi.', 60], [85, me, 'Merci. Peut-on travailler à deux ?', 40], [86, uid(12), 'Oui, mais chacun remet sa copie.', 30]].map(([n, sender_id, body, m]) => ({ id: uid(n), course_id: uid(72), sender_id, body, created_at: ago(m) }));
 tables.school_library = [['Introduction aux algorithmes', 'book'], ['Exercices corrigés de l’année passée', 'other'], ['Comprendre la récursivité', 'video']].map(([title, kind], i) => ({ id: uid(87 + i), school_id: school, title, author: 'Auteur Exemple', kind, published: true, resource_url: 'https://example.org' }));
+tables.school_live_sessions = [{ id: uid(97), school_id: school, course_id: uid(72), title: 'Les boucles, pas à pas', starts_at: ago(4), started_at: ago(4), ended_at: null }, { id: uid(98), school_id: school, course_id: uid(72), title: 'Révision avant le TP', starts_at: ago(-3000), started_at: null, ended_at: null }, { id: uid(99), school_id: school, course_id: uid(72), title: 'Les conditions', starts_at: ago(9000), started_at: ago(9000), ended_at: ago(8950) }];
 for (const theme of ['nuit', 'blanc']) {
   process.env.THEME = theme; const p = await open(430, 1000, true); await p.mouse.click(300, 950); await shot(p, `ca_ecole_${theme}`, 3000);
   await p.mouse.click(+(process.env.TX ?? 316), +(process.env.TY ?? 382)); await shot(p, `ca_cours_${theme}`, 3000);
-  await p.mouse.click(215, 510); await shot(p, `ca_un_${theme}`, 3000); await p.mouse.click(230, 82); await shot(p, `ca_canal_${theme}`, 3000); await p.mouse.click(60, 82); await p.waitForTimeout(800); await p.mouse.click(215, 300); await shot(p, `ca_lecon_${theme}`); await p.close();
+  await p.mouse.click(215, 510); await shot(p, `ca_un_${theme}`, 3000); await p.mouse.click(140, 82); await shot(p, `ca_canal_${theme}`); await p.mouse.click(215, 192); await shot(p, `ca_lecon_${theme}`, 3500); await p.close();
 }
 await browser.close(); server.close();
