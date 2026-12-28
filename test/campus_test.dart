@@ -146,7 +146,9 @@ void main() {
     tester.view.physicalSize = const Size(320, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(theme: colombeTheme(), home: page));
+    await tester.pumpWidget(
+      MaterialApp(key: UniqueKey(), theme: colombeTheme(), home: page),
+    );
     await tester.pumpAndSettle();
   }
 

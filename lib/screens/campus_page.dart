@@ -280,18 +280,27 @@ class _CampusPageState extends State<CampusPage> with _Reads {
                 ),
                 const SizedBox(height: 8),
               ],
-              GlowGrid(
-                children: [
-                  GlowTile(
-                    icon: Icons.local_library_rounded,
-                    color: Nuit.bleu,
-                    title: 'Bibliothèque',
-                    subtitle: 'Livres et documents',
-                    onTap: () => go(
-                      LibraryPage(campus: widget.campus, role: widget.role),
+              if (!_admin)
+                GlowRow(
+                  icon: Icons.local_library_rounded,
+                  color: Nuit.bleu,
+                  title: 'Bibliothèque',
+                  subtitle: 'Livres et documents',
+                  onTap: () =>
+                      go(LibraryPage(campus: widget.campus, role: widget.role)),
+                )
+              else
+                GlowGrid(
+                  children: [
+                    GlowTile(
+                      icon: Icons.local_library_rounded,
+                      color: Nuit.bleu,
+                      title: 'Bibliothèque',
+                      subtitle: 'Livres et documents',
+                      onTap: () => go(
+                        LibraryPage(campus: widget.campus, role: widget.role),
+                      ),
                     ),
-                  ),
-                  if (_admin) ...[
                     GlowTile(
                       icon: Icons.account_balance_rounded,
                       color: Nuit.violet,
@@ -314,8 +323,7 @@ class _CampusPageState extends State<CampusPage> with _Reads {
                       onTap: () => go(JournalPage(campus: widget.campus)),
                     ),
                   ],
-                ],
-              ),
+                ),
               const SizedBox(height: 16),
               if (_courses.isEmpty)
                 _Empty(
