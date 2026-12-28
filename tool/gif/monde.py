@@ -37,16 +37,16 @@ def lire(nom):
 def petit(brut):
     source = Image.open(io.BytesIO(brut))
     images, temps = [], []
-    for i, image in enumerate(ImageSequence.Iterator(source)):
+    for image in ImageSequence.Iterator(source):
         duree = image.info.get("duration", 33)
-        # Une image sur deux suffit : le mouvement reste fluide, le fichier est deux fois plus léger.
-        if i % 2 and images:
+        # Quinze images par seconde suffisent : le mouvement reste fluide, le fichier est bien plus léger.
+        if images and temps[-1] < 60:
             temps[-1] += duree
             continue
-        images.append(image.convert("RGBA").resize((176, 176), Image.LANCZOS))
+        images.append(image.convert("RGBA").resize((144, 144), Image.LANCZOS))
         temps.append(duree)
     sortie = io.BytesIO()
-    images[0].save(sortie, "WEBP", save_all=True, append_images=images[1:], duration=temps, loop=0, quality=62, method=5, alpha_quality=70)
+    images[0].save(sortie, "WEBP", save_all=True, append_images=images[1:], duration=temps, loop=0, quality=48, method=6, alpha_quality=55)
     return sortie.getvalue(), len(images)
 
 
@@ -75,7 +75,7 @@ def main():
     (dossier / "liste.json").write_text(json.dumps(garde, ensure_ascii=False), encoding="utf-8")
     (dossier / "LICENCE.txt").write_text(
         "Emojis animés : Noto Emoji Animation, Google, licence CC BY 4.0\nhttps://creativecommons.org/licenses/by/4.0/\n"
-        "Modifiés pour COLOMBE : taille réduite et une image sur deux.\n", encoding="utf-8")
+        "Modifiés pour COLOMBE : taille réduite et moins d'images par seconde.\n", encoding="utf-8")
     print(len(garde), "animations,", total // 1024, "Ko")
 
 
