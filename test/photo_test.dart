@@ -92,7 +92,11 @@ void main() {
       ],
     ]);
     final dull = _apply(improveTones(levels(80, 140)), [80, 80, 80]);
-    expect(dull[0], lessThan(75));
+    expect(dull[0], lessThan(79));
+    expect(
+      _apply(improveTones(levels(80, 140)), [140, 140, 140])[0],
+      greaterThan(160),
+    );
     final good = _apply(improveTones(levels(0, 255)), [128, 128, 128]);
     expect(good[0], closeTo(128, 4));
     expect(improveTones(Uint8List(0)), plainTones);

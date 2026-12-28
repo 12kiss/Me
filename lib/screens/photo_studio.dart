@@ -519,15 +519,26 @@ class _PhotoStudioState extends State<PhotoStudio> {
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       for (final tab in _Tab.values)
-                        TextButton.icon(
-                          style: TextButton.styleFrom(
-                            foregroundColor: tab == _tab
-                                ? Nuit.aqua
-                                : Nuit.soft,
+                        Expanded(
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: tab == _tab
+                                  ? Nuit.aqua
+                                  : Nuit.soft,
+                            ),
+                            onPressed: () => setState(() => _tab = tab),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(tab.icon, size: 20),
+                                  const SizedBox(width: 7),
+                                  Text(tab.label),
+                                ],
+                              ),
+                            ),
                           ),
-                          onPressed: () => setState(() => _tab = tab),
-                          icon: Icon(tab.icon, size: 20),
-                          label: Text(tab.label),
                         ),
                     ],
                   ),

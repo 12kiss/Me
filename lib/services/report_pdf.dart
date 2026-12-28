@@ -29,8 +29,8 @@ Uint8List? copyPhoto(Uint8List jpeg) {
   final image = img.decodeImage(jpeg);
   if (image == null) return null;
   final small = image.width > 480 ? img.copyResize(image, width: 480) : image;
-  final gray = img.normalize(img.grayscale(small), min: 8, max: 250);
-  return img.encodeJpg(img.adjustColor(gray, contrast: 1.12), quality: 90);
+  final gray = img.normalize(img.grayscale(small), min: 22, max: 246);
+  return img.encodeJpg(img.adjustColor(gray, contrast: 1.04), quality: 90);
 }
 
 // La police du PDF connaît seulement les lettres d'Europe de l'Ouest.
@@ -43,7 +43,7 @@ String _latin(String text) => text
 /// Un bulletin A4, prêt à imprimer et à photocopier.
 Future<Uint8List> reportPdf(ReportSheet sheet) async {
   final photo = sheet.photo == null ? null : copyPhoto(sheet.photo!);
-  final bold = pdf.TextStyle(fontWeight: pdf.FontWeight.bold);
+  const bold = pdf.TextStyle(fontWeight: pdf.FontWeight.bold);
   final thin = pdf.Border.all(width: .8);
   pdf.Widget line(String label, String value) => pdf.Padding(
     padding: const pdf.EdgeInsets.only(bottom: 9),
@@ -99,7 +99,10 @@ Future<Uint8List> reportPdf(ReportSheet sheet) async {
       build: (_) => [
         pdf.Text(
           _latin(sheet.school),
-          style: pdf.TextStyle(fontSize: 19, fontWeight: pdf.FontWeight.bold),
+          style: const pdf.TextStyle(
+            fontSize: 19,
+            fontWeight: pdf.FontWeight.bold,
+          ),
         ),
         pdf.SizedBox(height: 3),
         pdf.Text('Bulletin scolaire', style: const pdf.TextStyle(fontSize: 14)),
@@ -125,11 +128,18 @@ Future<Uint8List> reportPdf(ReportSheet sheet) async {
             pdf.Container(
               width: 3 * PdfPageFormat.cm,
               height: 4 * PdfPageFormat.cm,
-              decoration: pdf.BoxDecoration(border: thin),
+              foregroundDecoration: pdf.BoxDecoration(border: thin),
               alignment: pdf.Alignment.center,
               child: photo == null
                   ? pdf.Text('Photo')
-                  : pdf.Image(pdf.MemoryImage(photo), fit: pdf.BoxFit.cover),
+                  : pdf.ClipRect(
+                      child: pdf.Image(
+                        pdf.MemoryImage(photo),
+                        width: 3 * PdfPageFormat.cm,
+                        height: 4 * PdfPageFormat.cm,
+                        fit: pdf.BoxFit.cover,
+                      ),
+                    ),
             ),
           ],
         ),
