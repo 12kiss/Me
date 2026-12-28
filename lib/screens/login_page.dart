@@ -22,6 +22,9 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _displayNameController = TextEditingController();
+
+  /// Demandé une seule fois, ici : il protège les moins de 18 ans.
+  bool? _adult;
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -143,7 +146,10 @@ class _LoginPageState extends State<LoginPage> {
         final response = await supabase.auth.signUp(
           email: email,
           password: password,
-          data: {'display_name': _displayNameController.text.trim()},
+          data: {
+            'display_name': _displayNameController.text.trim(),
+            'adult': _adult,
+          },
         );
         if (mounted) {
           showMsg(
@@ -253,6 +259,47 @@ class _LoginPageState extends State<LoginPage> {
                               }
                               return null;
                             },
+                          ),
+                          const SizedBox(height: 14),
+                          FormField<bool>(
+                            validator: (_) =>
+                                _adult == null ? 'Choisis ton âge.' : null,
+                            builder: (field) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SegmentedButton<bool>(
+                                  emptySelectionAllowed: true,
+                                  showSelectedIcon: false,
+                                  segments: const [
+                                    ButtonSegment(
+                                      value: false,
+                                      label: Text('Moins de 18 ans'),
+                                    ),
+                                    ButtonSegment(
+                                      value: true,
+                                      label: Text('18 ans ou plus'),
+                                    ),
+                                  ],
+                                  selected: {?_adult},
+                                  onSelectionChanged: (choice) => setState(() {
+                                    _adult = choice.firstOrNull;
+                                    field.didChange(_adult);
+                                  }),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(
+                                    field.errorText ?? 'Les adultes se trouvent par leur nom et s’écrivent. Avant 18 ans, seule ton école te voit.',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: field.hasError
+                                          ? Nuit.alerte
+                                          : Nuit.soft,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 14),
                         ],

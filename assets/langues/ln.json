@@ -2603,5 +2603,20 @@
 "Visible dans la recherche": "Emonanaka na boluki",
 "On voit son nom et le nombre de membres, jamais les messages.": "Bato bamonaka nkombo mpe motango ya bato, nsango te.",
 "La recherche par nom est réservée aux personnes de 18 ans ou plus.": "Boluki na nkombo ezali mpo na bato ya mbula 18 to koleka.",
-"Écrivez le début du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.": "Koma ebandeli ya nkombo ya moto. Na eteyelo na yo, baninga na balakisi na yo bamonanaka awa."
+"Écrivez le début du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.": "Koma ebandeli ya nkombo ya moto. Na eteyelo na yo, baninga na balakisi na yo bamonanaka awa.",
+"Vous avez écrit à 20 nouvelles personnes aujourd’hui. Réessayez demain.": "Okomeli bato ya sika 20 lelo. Meka lobi.",
+"Si oui, les autres adultes te trouvent avec ton nom, ou avec ton e-mail s’ils le connaissent déjà, et t’écrivent directement. Ton numéro et ton e-mail ne sont jamais montrés. Avant 18 ans, seule ton école te voit.": "Soki iyo, mikóló mosusu bakomona yo na nkombo na yo, to na e-mail na yo soki bayebi yango, mpe bakokomela yo mbala moko. Nimero na e-mail na yo emonisamaka te. Liboso ya mbula 18, kaka eteyelo na yo emonaka yo.",
+"Recevoir des messages d’inconnus": "Kozwa bansango ya bato oyo oyebi te",
+"Choisis ton âge.": "Pona mbula na yo.",
+"Moins de 18 ans": "Na nse ya mbula 18",
+"18 ans ou plus": "Mbula 18 to koleka",
+"Les adultes se trouvent par leur nom et s’écrivent. Avant 18 ans, seule ton école te voit.": "Mikóló bamonanaka na nkombo mpe bakomelanaka. Liboso ya mbula 18, kaka eteyelo na yo emonaka yo.",
+"Cette personne ne peut plus t’écrire.": "Moto oyo akoki lisusu kokomela yo te.",
+"Première discussion : 5 messages au plus avant sa réponse. Photos, vocaux et appels ensuite.": "Lisolo ya liboso : bansango 5 liboso ya eyano. Bafoto, mingongo na ba appels na nsima.",
+"Tu as écrit 5 messages. La suite s’ouvre dès sa réponse.": "Okomi bansango 5. Okokoba soki ayanoli.",
+"Tu ne connais pas cette personne ? Réponds pour accepter, ou bloque-la.": "Oyebi moto oyo te? Yanola mpo na kondima, to kanga ye.",
+"Bloquer": "Kanga",
+"Signaler et bloquer": "Funda mpe kanga",
+"Le message partira dès que la personne aura répondu.": "Nsango ekokende soki moto ayanoli.",
+"Les photos et les vocaux s’ouvrent après sa première réponse.": "Bafoto na mingongo efungwamaka na nsima ya eyano na ye ya liboso."
 }

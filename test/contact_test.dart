@@ -20,6 +20,7 @@ void main() {
                 'relation': 'stranger',
               },
           ],
+          write: (_) async => false,
           request: (id, message) async {
             sent.add('$id:$message');
             return 'sent';
@@ -50,6 +51,39 @@ void main() {
     await tester.tap(find.text('Envoyer la demande'));
     await tester.pumpAndSettle();
     expect(sent, ['f:Bonjour, je suis Léa']);
+  });
+
+  testWidgets('entre adultes, la discussion s’ouvre tout de suite', (
+    tester,
+  ) async {
+    Map<String, dynamic>? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => chosen = await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => FindPeoplePage(
+                  find: (_) async => [
+                    {'id': 'f', 'display_name': 'Fox', 'relation': 'stranger'},
+                  ],
+                  write: (_) async => true,
+                  myUsername: () async => null,
+                ),
+              ),
+            ),
+            child: const Text('ouvrir'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('ouvrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fox'));
+    await tester.pumpAndSettle();
+    expect(chosen?['id'], 'f');
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   testWidgets('une seule question avant d’être trouvé par son nom', (

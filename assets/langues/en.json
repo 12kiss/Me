@@ -2603,5 +2603,20 @@
 "Visible dans la recherche": "Visible in search",
 "On voit son nom et le nombre de membres, jamais les messages.": "People see its name and member count, never the messages.",
 "La recherche par nom est réservée aux personnes de 18 ans ou plus.": "Search by name is for people aged 18 or older.",
-"Écrivez le début du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.": "Type the start of the person's name. With your school, your classmates and teachers appear here."
+"Écrivez le début du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.": "Type the start of the person's name. With your school, your classmates and teachers appear here.",
+"Vous avez écrit à 20 nouvelles personnes aujourd’hui. Réessayez demain.": "You have written to 20 new people today. Try again tomorrow.",
+"Si oui, les autres adultes te trouvent avec ton nom, ou avec ton e-mail s’ils le connaissent déjà, et t’écrivent directement. Ton numéro et ton e-mail ne sont jamais montrés. Avant 18 ans, seule ton école te voit.": "If so, other adults can find you by your name, or by your e-mail if they already know it, and write to you directly. Your number and e-mail are never shown. Under 18, only your school sees you.",
+"Recevoir des messages d’inconnus": "Receive messages from strangers",
+"Choisis ton âge.": "Choose your age.",
+"Moins de 18 ans": "Under 18",
+"18 ans ou plus": "18 or older",
+"Les adultes se trouvent par leur nom et s’écrivent. Avant 18 ans, seule ton école te voit.": "Adults find each other by name and write. Under 18, only your school sees you.",
+"Cette personne ne peut plus t’écrire.": "This person can no longer write to you.",
+"Première discussion : 5 messages au plus avant sa réponse. Photos, vocaux et appels ensuite.": "First conversation: up to 5 messages before a reply. Photos, voice messages and calls come after.",
+"Tu as écrit 5 messages. La suite s’ouvre dès sa réponse.": "You have written 5 messages. You can continue once they reply.",
+"Tu ne connais pas cette personne ? Réponds pour accepter, ou bloque-la.": "Don't know this person? Reply to accept, or block them.",
+"Bloquer": "Block",
+"Signaler et bloquer": "Report and block",
+"Le message partira dès que la personne aura répondu.": "The message will be sent once the person replies.",
+"Les photos et les vocaux s’ouvrent après sa première réponse.": "Photos and voice messages open after their first reply."
 }

@@ -16,10 +16,12 @@ import '../widgets/nuit.dart';
 class FindPeoplePage extends StatefulWidget {
   const FindPeoplePage({
     super.key,
-    this.find = ContactService.find,
+    this.find = ContactService.search,
     this.request = ContactService.request,
+    this.write = ContactService.open,
     this.myUsername = ContactService.myUsername,
   });
+  final Future<bool> Function(String userId) write;
   final Future<String?> Function() myUsername;
   final Future<List<Map<String, dynamic>>> Function(String query) find;
   final Future<String> Function(String userId, String message) request;
@@ -144,6 +146,18 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
       Navigator.pop(context, person);
       return;
     }
+    try {
+      if (await widget.write(person['id'].toString())) {
+        if (mounted) Navigator.pop(context, person);
+        return;
+      }
+    } catch (error) {
+      if (mounted) {
+        showMsg(context, ContactService.friendlyError(error), isError: true);
+      }
+      return;
+    }
+    if (!mounted) return;
     final message = await showDialog<String>(
       context: context,
       builder: (_) => _RequestDialog(name: person['display_name'].toString()),
@@ -231,7 +245,7 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
                             switch (relation) {
                               Relation.contact => 'Déjà en discussion',
                               Relation.school => 'Même école',
-                              Relation.stranger => 'Demande nécessaire',
+                              Relation.stranger => 'Sur COLOMBE',
                             },
                           ].join(' · '),
                         ),

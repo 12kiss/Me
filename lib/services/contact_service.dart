@@ -93,6 +93,50 @@ class ContactService {
   static Future<void> hideSuggestion(String userId) =>
       supabase.rpc('colombe_hide_suggestion', params: {'p_user': userId});
 
+  static final _email = RegExp(r'^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$');
+
+  /// Par le nom, le @nom, ou l'adresse e-mail entière.
+  static Future<List<Map<String, dynamic>>> search(String query) async {
+    if (!_email.hasMatch(query.trim())) return find(query);
+    return [
+      for (final row in await supabase.rpc(
+        'colombe_find_email',
+        params: {'p_email': query.trim()},
+      ) as List)
+        Map<String, dynamic>.from(row as Map),
+    ];
+  }
+
+  /// Vrai si l'on peut écrire tout de suite ; faux s'il faut une demande.
+  static Future<bool> open(String userId) async {
+    try {
+      await supabase.rpc(
+        'create_direct_conversation',
+        params: {'other_user_id': userId},
+      );
+      return true;
+    } catch (error) {
+      if ('$error'.contains('request_needed')) return false;
+      rethrow;
+    }
+  }
+
+  /// Une discussion ouverte par un inconnu, encore sans réponse.
+  static Future<({bool fresh, bool mine})> talk(String conversationId) async {
+    final row = await supabase.rpc(
+      'colombe_talk',
+      params: {'p_conversation': conversationId},
+    ) as Map;
+    return (fresh: row['new'] == true, mine: row['mine'] == true);
+  }
+
+  /// accept, block ou report.
+  static Future<void> answerTalk(String conversationId, String action) =>
+      supabase.rpc(
+        'colombe_talk_answer',
+        params: {'p_conversation': conversationId, 'p_action': action},
+      );
+
   /// Les communautés à moi, et celles qui se montrent dans la recherche.
   static Future<List<Map<String, dynamic>>> communities(String query) async => [
     for (final row in await supabase.rpc(
@@ -173,6 +217,9 @@ class ContactService {
     }
     if (text.contains('too_many_requests')) {
       return 'Vous avez envoyé 10 demandes aujourd’hui. Réessayez demain.';
+    }
+    if (text.contains('too_many_talks')) {
+      return 'Vous avez écrit à 20 nouvelles personnes aujourd’hui. Réessayez demain.';
     }
     if (text.contains('request_closed')) {
       return 'Cette demande n’est plus disponible.';

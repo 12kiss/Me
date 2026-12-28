@@ -332,7 +332,9 @@ class _HomePageState extends State<HomePage> {
 
       final memberRows = await supabase
           .from('conversation_members')
-          .select('conversation_id, conversations(id, kind, title, created_at)')
+          .select(
+            'conversation_id, conversations(id, kind, title, created_at, created_by)',
+          )
           .eq('user_id', _myId);
 
       final rawConvs = <Map<String, dynamic>>[];
@@ -412,6 +414,10 @@ class _HomePageState extends State<HomePage> {
         final cid = c['id'].toString();
         final kind = (c['kind'] ?? 'direct').toString();
         final last = latestByConv[cid];
+        // Quelqu'un a ouvert la discussion sans rien écrire encore.
+        if (last == null && kind == 'direct' && c['created_by'] != _myId) {
+          continue;
+        }
         final lastAt = DateTime.tryParse(
           last?['created_at']?.toString() ?? c['created_at']?.toString() ?? '',
         );
@@ -674,7 +680,9 @@ class _HomePageState extends State<HomePage> {
       final prefs = await SharedPreferences.getInstance();
       final key = 'colombe_adult_asked_$_myId';
       if (prefs.getBool(key) == true || !mounted) return;
-      final adult = await askAdult(context);
+      // Déjà dit à l'inscription : on ne redemande pas.
+      final said = supabase.auth.currentUser?.userMetadata?['adult'];
+      final adult = said is bool ? said : await askAdult(context);
       if (adult == null) return;
       await prefs.setBool(key, true);
       if (adult) await ContactService.setFindable(adult: true);
@@ -699,7 +707,7 @@ class _HomePageState extends State<HomePage> {
     _searchDelay = Timer(const Duration(milliseconds: 250), () async {
       final people = widget.section == HomeSection.groups
           ? Future.value(const <Map<String, dynamic>>[])
-          : ContactService.find(query);
+          : ContactService.search(query);
       final places = ContactService.communities(query);
       // L'une peut manquer sans cacher l'autre.
       Future<List<Map<String, dynamic>>> safe(

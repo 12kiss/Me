@@ -123,6 +123,9 @@ class _ChatPageState extends State<ChatPage> {
   Map<String, dynamic>? _replyingTo;
   Map<String, dynamic>? _editing;
   bool _canPost = true;
+
+  /// Une discussion ouverte par un inconnu, encore sans réponse.
+  ({bool fresh, bool mine})? _talk;
   bool _recording = false;
   bool _hasText = false;
   final List<OutgoingMedia> _pendingMedia = [];
@@ -202,6 +205,90 @@ class _ChatPageState extends State<ChatPage> {
     super.dispose();
   }
 
+  Future<void> _loadTalk() async {
+    try {
+      final talk = await ContactService.talk(widget.conversationId);
+      if (mounted) setState(() => _talk = talk.fresh ? talk : null);
+    } catch (_) {
+      // La discussion marche aussi sans ce bandeau.
+    }
+  }
+
+  /// Le bandeau disparaît dès que l'autre personne a répondu.
+  ({bool fresh, bool mine})? get _freshTalk {
+    final talk = _talk;
+    if (talk == null) return null;
+    final answered = [
+      ..._messages,
+      for (final pending in _pendingMessages) pending.toMessageRow(),
+    ].any((m) => (m['sender_id'] == _myId) != talk.mine);
+    return answered ? null : talk;
+  }
+
+  Future<void> _answerTalk(String action) async {
+    try {
+      await ContactService.answerTalk(widget.conversationId, action);
+      if (!mounted) return;
+      if (action == 'accept') {
+        setState(() => _talk = null);
+      } else {
+        showMsg(context, 'Cette personne ne peut plus t’écrire.');
+        await Navigator.maybePop(context);
+      }
+    } catch (error) {
+      if (mounted) {
+        showMsg(context, ContactService.friendlyError(error), isError: true);
+      }
+    }
+  }
+
+  Widget _talkBar(bool mine) {
+    final left =
+        5 -
+        _pendingMessages.length -
+        _messages.where((m) => m['sender_id'] == _myId).length;
+    return Container(
+      width: double.infinity,
+      color: Nuit.panel,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      child: mine
+          ? Text(
+              left > 0
+                  ? 'Première discussion : 5 messages au plus avant sa réponse. Photos, vocaux et appels ensuite.'
+                  : 'Tu as écrit 5 messages. La suite s’ouvre dès sa réponse.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Nuit.soft, fontSize: 13.5),
+            )
+          : Column(
+              children: [
+                const Text(
+                  'Tu ne connais pas cette personne ? Réponds pour accepter, ou bloque-la.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Nuit.soft, fontSize: 13.5),
+                ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  children: [
+                    TextButton(
+                      onPressed: () => _answerTalk('accept'),
+                      child: const Text('Accepter'),
+                    ),
+                    TextButton(
+                      onPressed: () => _answerTalk('block'),
+                      child: const Text('Bloquer'),
+                    ),
+                    TextButton(
+                      onPressed: () => _answerTalk('report'),
+                      child: const Text('Signaler et bloquer'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+
   /// Réactions, lecture, présence et « écrit… ». Rien ici ne bloque les messages.
   void _subscribeExtras() {
     if (widget.isGroup) {
@@ -213,6 +300,7 @@ class _ChatPageState extends State<ChatPage> {
         }),
       );
     }
+    if (!widget.isGroup) unawaited(_loadTalk());
     if (widget.isGroup) unawaited(_countMembers());
     _reactionsSubscription = supabase
         .from('message_reactions')
@@ -1503,7 +1591,9 @@ class _ChatPageState extends State<ChatPage> {
           if (mounted) {
             setState(() {
               _messagesError = ChatService.isRefused(error)
-                  ? 'Cette discussion n’accepte pas de nouveaux messages pour le moment.'
+                  ? '$error'.contains('wait_reply')
+                        ? 'Le message partira dès que la personne aura répondu.'
+                        : 'Cette discussion n’accepte pas de nouveaux messages pour le moment.'
                   : 'Envoi en attente : le message sera réessayé dès que possible.';
             });
           }
@@ -2303,6 +2393,7 @@ class _ChatPageState extends State<ChatPage> {
                   ],
                 ),
               ),
+            if (_freshTalk case final talk?) _talkBar(talk.mine),
             if (!_canPost)
               SafeArea(
                 child: Padding(

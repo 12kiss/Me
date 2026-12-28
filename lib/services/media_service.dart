@@ -262,6 +262,9 @@ class MediaService {
     if (text.contains('media_not_allowed')) {
       return 'Ce fichier n’est pas accepté.';
     }
+    if (text.contains('wait_reply')) {
+      return 'Les photos et les vocaux s’ouvrent après sa première réponse.';
+    }
     if (text.contains('announcements_only')) {
       return 'Seule la direction publie ici.';
     }

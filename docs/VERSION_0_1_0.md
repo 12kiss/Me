@@ -379,3 +379,11 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Chercher ne demande plus aucun réglage. Pour être trouvé par son nom, une seule question : « As-tu 18 ans ou plus ? ». Le réglage reste dans Mon compte. Un élève n'est visible que dans son école et ne cherche pas d'inconnus.
 - Une communauté peut se montrer dans la recherche ; ses responsables le décident. On y entre avec les mêmes règles qu'avec le code.
 - Base : `20261228_recherche_directe.sql`. `colombe_people_near` reste pour les anciennes versions.
+
+## Mise à jour 64 : écrire directement
+
+- Entre adultes qui ont dit oui (18 ans ou plus), on écrit tout de suite, sans demande. Avant la première réponse : cinq messages au plus, ni photo, ni vocal, ni appel, ni accès aux statuts ; l'autre accepte, bloque ou signale. Vingt nouvelles personnes par jour au plus.
+- Les moins de 18 ans, les élèves et ceux qui n'ont rien dit gardent la demande à accepter.
+- L'adresse e-mail entière trouve la personne. L'adresse n'est jamais renvoyée ; vingt essais par jour.
+- L'âge est demandé une seule fois, à l'inscription. Avec Google, la question vient à la première ouverture.
+- Base : `20261228_ecrire_directement.sql`.

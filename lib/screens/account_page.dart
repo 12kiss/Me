@@ -469,7 +469,7 @@ class _AccountPageState extends State<AccountPage> {
                         ),
                       SwitchListTile(
                         secondary: const Icon(Icons.person_add_alt_1_outlined),
-                        title: const Text('Recevoir des demandes d’inconnus'),
+                        title: const Text('Recevoir des messages d’inconnus'),
                         subtitle: const Text(
                           'Si vous le désactivez, seule votre école peut vous écrire en premier.',
                         ),

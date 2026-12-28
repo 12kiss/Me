@@ -2603,5 +2603,20 @@
 "Visible dans la recherche": "Inaonekana kwenye utafutaji",
 "On voit son nom et le nombre de membres, jamais les messages.": "Watu wanaona jina na idadi ya wanachama, kamwe si ujumbe.",
 "La recherche par nom est réservée aux personnes de 18 ans ou plus.": "Utafutaji kwa jina ni kwa watu wa miaka 18 au zaidi.",
-"Écrivez le début du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.": "Andika mwanzo wa jina la mtu. Ukiwa na shule yako, wenzako na walimu wako huonekana hapa."
+"Écrivez le début du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.": "Andika mwanzo wa jina la mtu. Ukiwa na shule yako, wenzako na walimu wako huonekana hapa.",
+"Vous avez écrit à 20 nouvelles personnes aujourd’hui. Réessayez demain.": "Umeandikia watu wapya 20 leo. Jaribu tena kesho.",
+"Si oui, les autres adultes te trouvent avec ton nom, ou avec ton e-mail s’ils le connaissent déjà, et t’écrivent directement. Ton numéro et ton e-mail ne sont jamais montrés. Avant 18 ans, seule ton école te voit.": "Kama ndiyo, watu wazima wengine watakupata kwa jina lako, au kwa barua pepe yako kama tayari wanaijua, na kukuandikia moja kwa moja. Nambari na barua pepe yako hazionyeshwi kamwe. Chini ya miaka 18, shule yako tu ndiyo inakuona.",
+"Recevoir des messages d’inconnus": "Kupokea ujumbe kutoka kwa wageni",
+"Choisis ton âge.": "Chagua umri wako.",
+"Moins de 18 ans": "Chini ya miaka 18",
+"18 ans ou plus": "Miaka 18 au zaidi",
+"Les adultes se trouvent par leur nom et s’écrivent. Avant 18 ans, seule ton école te voit.": "Watu wazima hupatana kwa majina na kuandikiana. Chini ya miaka 18, shule yako tu ndiyo inakuona.",
+"Cette personne ne peut plus t’écrire.": "Mtu huyu hawezi tena kukuandikia.",
+"Première discussion : 5 messages au plus avant sa réponse. Photos, vocaux et appels ensuite.": "Mazungumzo ya kwanza: ujumbe 5 tu kabla ya jibu. Picha, sauti na simu baadaye.",
+"Tu as écrit 5 messages. La suite s’ouvre dès sa réponse.": "Umeandika ujumbe 5. Utaendelea akijibu.",
+"Tu ne connais pas cette personne ? Réponds pour accepter, ou bloque-la.": "Humjui mtu huyu? Jibu ili kukubali, au umzuie.",
+"Bloquer": "Zuia",
+"Signaler et bloquer": "Ripoti na uzuie",
+"Le message partira dès que la personne aura répondu.": "Ujumbe utatumwa mtu akijibu.",
+"Les photos et les vocaux s’ouvrent après sa première réponse.": "Picha na sauti hufunguka baada ya jibu lake la kwanza."
 }
