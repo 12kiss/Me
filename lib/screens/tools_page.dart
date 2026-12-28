@@ -9,6 +9,7 @@ import 'help_page.dart';
 import 'home_page.dart';
 import 'lesson_page.dart';
 import 'payment_page.dart';
+import 'photo_studio.dart';
 import 'school_workspace_page.dart';
 
 /// « Outils » du profil : tout ce qui n'est pas dans la barre du bas.
@@ -83,13 +84,21 @@ class ToolsPage extends StatelessWidget {
                   'Paiement',
                   const PaymentPage(),
                 ),
+                (
+                  Icons.photo_filter_rounded,
+                  Nuit.rose,
+                  'Atelier photo',
+                  const SizedBox.shrink(),
+                ),
                 (Icons.help_rounded, Nuit.orange, 'Aide', const HelpPage()),
               ])
             GlowTile(
               icon: icon,
               color: color,
               title: title,
-              onTap: () => go(page),
+              onTap: () => title == 'Atelier photo'
+                  ? PhotoStudio.retouch(context)
+                  : go(page),
             ),
         ],
       ),

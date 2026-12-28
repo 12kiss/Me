@@ -24,6 +24,9 @@ import '../services/device_files.dart';
 import '../services/language_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/nuit.dart';
+import '../widgets/school_photo.dart';
+import '../services/media_service.dart';
+import 'photo_studio.dart';
 import '../widgets/lock_gate.dart';
 import 'about_page.dart';
 import 'account_page.dart';
@@ -155,44 +158,29 @@ class _ProfilePageState extends State<ProfilePage> {
       );
       if (files.isEmpty) return;
 
-      final file = files.single;
-      final bytes = await file.readAsBytes();
-      if (bytes.lengthInBytes > 5 * 1024 * 1024) {
-        if (mounted) {
-          showMsg(context, 'La photo doit faire 5 Mo maximum.', isError: true);
-        }
-        return;
-      }
-
-      final extension = (file.extension ?? '').toLowerCase();
-      final contentType = switch (extension) {
-        'jpg' || 'jpeg' => 'image/jpeg',
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        _ => null,
-      };
-      if (contentType == null) {
-        if (mounted) {
-          showMsg(
-            context,
-            'Choisissez une image JPG, PNG ou WebP.',
-            isError: true,
-          );
-        }
-        return;
-      }
+      final source = await files.single.readAsBytes();
+      if (!mounted) return;
+      final done = await PhotoStudio.open(
+        context,
+        source,
+        title: 'Photo de profil',
+        action: 'Utiliser cette photo',
+        caption: false,
+        ratio: 1,
+      );
+      if (done == null) return;
+      final bytes = (await preparePhoto(done.bytes, maxSide: 1080)).bytes;
 
       final user = supabase.auth.currentUser;
       if (user == null) return;
       setState(() => _uploadingAvatar = true);
 
-      final path =
-          '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$extension';
+      final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
       final storage = supabase.storage.from('profile-photos');
       await storage.uploadBinary(
         path,
         bytes,
-        fileOptions: FileOptions(contentType: contentType),
+        fileOptions: const FileOptions(contentType: 'image/jpeg'),
       );
       final newUrl = storage.getPublicUrl(path);
       try {
@@ -479,6 +467,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   subtitle: 'Nom, numéro, e-mail, suppression',
                   onTap: _openAccount,
                 ),
+                const SchoolPhotoRows(),
                 GlowRow(
                   icon: Icons.palette_rounded,
                   color: Nuit.violet,

@@ -38,6 +38,7 @@ import 'wallpaper_page.dart';
 import 'forward_page.dart';
 import 'group_pages.dart';
 import 'private_chat.dart';
+import 'photo_studio.dart';
 
 class ChatPage extends StatefulWidget {
   final String conversationId;
@@ -816,13 +817,11 @@ class _ChatPageState extends State<ChatPage> {
       if (picked == null || !mounted) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      final caption = await Navigator.push<String>(
-        context,
-        MaterialPageRoute(builder: (_) => PhotoPreviewPage(bytes: bytes)),
-      );
-      if (caption == null || !mounted) return;
+      final done = await PhotoStudio.open(context, bytes);
+      if (done == null || !mounted) return;
+      final caption = done.caption;
       final media = await preparePhoto(
-        bytes,
+        done.bytes,
         caption: caption,
         replyTo: _replyingTo?['id']?.toString(),
       );

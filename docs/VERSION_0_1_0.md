@@ -326,7 +326,7 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Couleurs : sept teintes nettes, dessin toujours blanc sur couleur pleine (`Nuit.plein`), sans gris ni transparence. Les portraits sans photo suivent la même règle.
 - Fond des discussions : dix fonds ou une photo, avec ou sans petits dessins, pour toutes les discussions ou pour une seule. Le choix reste sur l'appareil.
 - IA du projet (Console COLOMBE, direction avec double vérification) : elle retrouve les bons passages du code et des documents, puis répond en montrant les lignes. `tool/rag/indexer.py` découpe tous les fichiers de texte (une cinquantaine de langages reconnus, les autres par blocs) ; seuls les morceaux changés sont refaits. Le découpage suit des règles, ce n'est pas un analyseur complet de chaque langage.
-- Recherche : vecteurs de 384 nombres calculés gratuitement dans Supabase (`gte-small`, index HNSW), mots sans accents (index GIN), puis un classement commun. Base : `20261228_projet_ia.sql`. Fonction : `colombe-projet`. Action : `ia-projet.yml`, sans mot de passe (carte d'identité OIDC de GitHub).
+- Recherche : vecteurs de 384 nombres (`gte-small`, index HNSW), calculés gratuitement sur la machine de GitHub pour le code et dans Supabase pour la question, mots sans accents (index GIN), puis un classement commun. Base : `20261228_projet_ia.sql`. Fonction : `colombe-projet`. Action : `ia-projet.yml`, sans mot de passe (carte d'identité OIDC de GitHub).
 - Jamais envoyé : fichiers binaires, traductions, clés, `.env`, et tout fichier qui ressemble à un secret.
 
 ## Mise à jour 58 : mise à jour automatique et événements datés
@@ -335,3 +335,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Android vérifie que la signature est la même : une très ancienne application signée autrement doit être retirée puis réinstallée une fois.
 - « Belle journée » montre la date du jour et les événements des trente prochains jours, chacun avec sa date, son heure et l'attente.
 - Le nom sous l'icône est COLOMBE, en majuscules.
+
+## Mise à jour 59 : atelier photo et photo d'école
+
+- Atelier photo avant chaque envoi, statut ou photo de profil, et dans les Outils : douze filtres avec leur force, « Améliorer », lumière, contraste, couleurs, chaleur, bords sombres, cadrage, rotation, miroir, zoom. Appui long : voir l'original. « Enregistrer dans la galerie » garde le résultat. Tout se fait sur l'appareil (`lib/services/photo_edit.dart`).
+- Photo d'école : un élève admis l'ajoute en entrant dans son école ; il a sept jours, puis elle devient obligatoire. Un parent relié ou la direction peut l'ajouter à sa place. Elle est privée (`school-photos`) et ne remplace pas la photo de profil, qui est publique.
+- Bulletin : nouveau document A4 avec la photo au format 3 × 4 cm, en gris contrasté pour la photocopie, les résultats en tableau et la place des signatures. La photo du jour de la publication reste sur le bulletin. Base : `20261228_photo_ecole.sql`. `colombe-purge-comptes` efface ces photos avec le compte.

@@ -2,6 +2,7 @@ import '../ui.dart';
 
 import '../services/language_service.dart';
 import 'nuit.dart';
+import 'school_photo.dart';
 
 typedef SpaceRow = Map<String, dynamic>;
 
@@ -835,7 +836,9 @@ class ReportsView extends StatefulWidget {
     required this.classes,
     required this.nameFor,
     required this.onDownload,
+    this.photoFor,
   });
+  final String? Function(SpaceRow)? photoFor;
   final String school;
   final List<SpaceRow> reports, terms, classes;
   final String Function(String) nameFor;
@@ -893,16 +896,32 @@ class _ReportsViewState extends State<ReportsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(widget.school),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Bulletin de ${widget.nameFor(report['student_id'].toString())}',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text.user(widget.school),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Bulletin de ${widget.nameFor(report['student_id'].toString())}',
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                'Classe ${classes[report['class_id']] ?? '—'}',
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        IdPhoto(widget.photoFor?.call(report), width: 72),
+                      ],
                     ),
-                    Text('Classe ${classes[report['class_id']] ?? '—'}'),
                     const Divider(height: 24, color: Color(0x33080B22)),
                     Text(report['summary'].toString()),
                     if (report['signed_at'] != null) ...[

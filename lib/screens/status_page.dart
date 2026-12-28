@@ -15,6 +15,7 @@ import '../utils/ui_helpers.dart';
 import '../widgets/colombe_avatar.dart';
 import '../widgets/media_content.dart';
 import '../widgets/nuit.dart';
+import 'photo_studio.dart';
 
 const _maxBytes = 10 * 1024 * 1024;
 
@@ -104,13 +105,11 @@ class _StatusPageState extends State<StatusPage> {
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      final caption = await Navigator.push<String>(
-        context,
-        MaterialPageRoute(builder: (_) => PhotoPreviewPage(bytes: bytes)),
-      );
-      if (caption == null || !mounted) return;
+      final done = await PhotoStudio.open(context, bytes);
+      if (done == null || !mounted) return;
+      final caption = done.caption;
       await _publish(() async {
-        final photo = await preparePhoto(bytes);
+        final photo = await preparePhoto(done.bytes);
         await StatusService.publish(
           kind: 'photo',
           body: caption.length > 300 ? caption.substring(0, 300) : caption,

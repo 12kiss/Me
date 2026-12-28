@@ -37,6 +37,13 @@ Deno.serve(async (request: Request) => {
         const removed = await photos.remove(listed.data.map((file) => `${id}/${file.name}`));
         if (removed.error) throw removed.error;
       }
+      // Les photos d'école aussi : les bulletins restent, sans visage.
+      const faces = await admin.rpc("colombe_purge_school_photos", { p_user: id });
+      if (faces.error) throw faces.error;
+      if (faces.data?.length) {
+        const removed = await admin.storage.from("school-photos").remove(faces.data as string[]);
+        if (removed.error) throw removed.error;
+      }
       // 2. Fermeture définitive de la connexion : la ligne reste, sans adresse lisible,
       //    pour que le registre de l'école et les anciens messages gardent leur lien.
       const closed = await admin.auth.admin.deleteUser(id, true);
