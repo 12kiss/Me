@@ -111,8 +111,9 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 12),
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GlowIcon(icon, color: Nuit.violet, size: 64),
+        Center(child: GlowIcon(icon, color: Nuit.violet, size: 64)),
         const SizedBox(height: 14),
         Text(
           title,
@@ -1033,6 +1034,7 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
     };
     final tabs = SizedBox(
       height: 52,
+      width: double.infinity,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(
