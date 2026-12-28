@@ -268,8 +268,12 @@ class _Scene extends CustomPainter {
 
   static double _wave(double t, [double times = 1]) =>
       math.sin(t * times * 2 * math.pi);
-  static double _some(int i, int salt) =>
-      ((i * 7919 + salt * 104729) % 997) / 997;
+
+  /// Un hasard toujours pareil, de 0 à 1.
+  static double _some(int i, int salt) {
+    final x = math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+    return x - x.floorToDouble();
+  }
 
   void _props(Canvas canvas, Size size) {
     final w = size.width, h = size.height;

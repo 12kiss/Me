@@ -191,13 +191,15 @@ class LiveNumbers extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        GridView.extent(
+        GridView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          maxCrossAxisExtent: 220,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.32,
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 220,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            mainAxisExtent: MediaQuery.textScalerOf(context).scale(56) + 84,
+          ),
           children: [
             for (final (icon, color, name, value) in [
               (Icons.backpack_rounded, Nuit.orange, 'Élèves', _n('pupils')),
@@ -225,7 +227,7 @@ class LiveNumbers extends StatelessWidget {
                     children: [
                       GlowIcon(icon, color: color, size: 34),
                       const Spacer(),
-                      _count(value, 30),
+                      SizedBox(height: 34, child: _count(value, 30)),
                       Text(
                         name,
                         style: const TextStyle(color: Nuit.soft, fontSize: 13),
