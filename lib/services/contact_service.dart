@@ -35,14 +35,12 @@ class ContactRequest {
 /// Peut-on me trouver en écrivant mon nom ?
 class Listing {
   const Listing({
-    this.visible = false,
     this.byName = false,
     this.pupil = false,
     this.city,
     this.country,
   });
   factory Listing.fromMap(Map<String, dynamic> row) => Listing(
-    visible: row['visible'] == true,
     byName: row['by_name'] == true,
     pupil: row['pupil'] == true,
     city: row['city']?.toString(),
@@ -51,8 +49,7 @@ class Listing {
 
   final bool byName, pupil;
 
-  /// Dans la liste « Personnes » de sa ville. La ville sert aussi pour la météo.
-  final bool visible;
+  /// La ville choisie autrefois : elle sert encore pour la météo.
   final String? city, country;
 }
 
@@ -70,21 +67,6 @@ class ContactService {
 
   static Future<Listing> myListing() async => Listing.fromMap(
     Map<String, dynamic>.from(await supabase.rpc('colombe_my_listing') as Map),
-  );
-
-  static Future<void> setListing({
-    required bool visible,
-    String city = '',
-    String country = '',
-    bool adult = false,
-  }) => supabase.rpc(
-    'colombe_set_listing',
-    params: {
-      'p_visible': visible,
-      'p_city': city,
-      'p_country': country,
-      'p_adult': adult,
-    },
   );
 
   /// Ne plus être trouvé par son nom.
@@ -115,15 +97,6 @@ class ContactService {
   static Future<List<Map<String, dynamic>>> communities(String query) async => [
     for (final row in await supabase.rpc(
       'colombe_find_communities',
-      params: {'p_query': query},
-    ) as List)
-      Map<String, dynamic>.from(row as Map),
-  ];
-
-  /// Les inscrits de la liste « Personnes », ceux de ma ville d'abord.
-  static Future<List<Map<String, dynamic>>> near([String query = '']) async => [
-    for (final row in await supabase.rpc(
-      'colombe_people_near',
       params: {'p_query': query},
     ) as List)
       Map<String, dynamic>.from(row as Map),
@@ -206,9 +179,6 @@ class ContactService {
     }
     if (text.contains('adults_only')) {
       return 'La recherche par nom est réservée aux personnes de 18 ans ou plus.';
-    }
-    if (text.contains('city_invalid')) {
-      return 'Écrivez seulement le nom de votre ville.';
     }
     if (text.contains('recipient_unavailable')) {
       return 'Cette personne n’est pas disponible.';
