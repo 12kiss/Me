@@ -1688,7 +1688,7 @@ class _HomePageState extends State<HomePage> {
                             leading: const CircleAvatar(
                               radius: 28,
                               backgroundColor: Nuit.raised,
-                              child: ColombeDove(size: 32),
+                              child: ColombeDove(size: 32, color: Nuit.marque),
                             ),
                             title: const Text(
                               'Demander à COLOMBE IA',
