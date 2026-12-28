@@ -351,3 +351,14 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - GIF : 26 animations dessinées par l'application, sans données mobiles, et 205 emojis animés Noto (Google, CC BY 4.0) allégés dans `site/gif`. Fabrication : `tool/gif/monde.py`, branche `essai/gif`.
 - Tarif : la direction paie avec M-Pesa, Airtel Money, Orange Money ou Visa par FlexPay (`colombe-paiement`). Secrets `FLEXPAY_MERCHANT` et `FLEXPAY_TOKEN` à créer ; sans eux, la page dit que le paiement n'est pas ouvert. Jamais essayé avec un vrai compte marchand.
 - Base : `20261228_direct_paiement_gif.sql`.
+
+## Mise à jour 61 : l'université
+
+- École → « Cours et modules » : facultés, cours (classe, matière, crédits), modules, leçons (texte, lien, fichier privé, durée) et progression de chaque étudiant. Brouillon tant que le cours n'est pas publié. Un parent relié voit les cours et la progression de son enfant.
+- Un devoir peut appartenir à un cours et avoir un nombre de remises limité, compté par la base (`count_attempt`).
+- Canal du cours : il existe dès que le cours est publié. L'heure de lecture est écrite par le serveur ; « Vu par » respecte le réglage des accusés de lecture.
+- Bibliothèque : un document est ouvert à l'école, à une faculté ou à une classe ; le nombre de lecteurs est compté.
+- Permissions : ce que donne le rôle (`school_role_permissions`), puis les exceptions par personne, pour l'école, une faculté ou une classe (`school_member_permissions`). Un refus passe avant un accord. Un élève ne reçoit jamais un pouvoir du personnel. Tout passe par `private.school_can()`.
+- Journal (`private.colombe_school_audit`) : ajout seulement ; modifier, effacer ou vider est refusé, même au propriétaire de la base. Chaque ligne porte l'empreinte de la précédente : si quelqu'un coupe la protection et change une ligne, la page Journal le montre.
+- Toujours Supabase, pas NestJS, Redis ni BullMQ. Cours en direct filmés, enregistrement HLS et présence au direct : pas faits, ils demandent un service vidéo payant.
+- Base : `20261228_universite.sql`.

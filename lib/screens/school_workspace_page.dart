@@ -8,11 +8,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/calendar.dart';
-import '../services/language_service.dart';
+import '../services/campus.dart';
 import '../services/live.dart';
 import '../services/notice_service.dart';
 import '../widgets/fee_list.dart';
 import '../widgets/nuit.dart';
+import '../widgets/school_form.dart';
 import '../widgets/school_orbit.dart';
 import '../widgets/school_spaces.dart';
 import '../widgets/school_strip.dart';
@@ -23,6 +24,7 @@ import '../services/report_pdf.dart';
 import '../services/school_photos.dart';
 import '../widgets/school_photo.dart';
 import '../widgets/school_overview.dart';
+import 'campus_page.dart';
 import 'chat_page.dart';
 import 'contact_pages.dart';
 import 'fee_page.dart';
@@ -46,207 +48,6 @@ String _id(SchoolRow row) => row['id'].toString();
 String _label(SchoolRow row) =>
     (row['name'] ?? row['title'] ?? row['display_name'] ?? row['id'])
         .toString();
-
-enum _Kind { text, day, moment, number }
-
-class _Field {
-  const _Field(
-    this.key,
-    this.label, {
-    this.options,
-    this.optional = false,
-    this.initial = '',
-    this.kind = _Kind.text,
-  });
-  final _Kind kind;
-  final String key;
-  final String label;
-  final Map<String, String>? options;
-  final bool optional;
-  final String initial;
-}
-
-Future<Map<String, String>?> _form(
-  BuildContext context,
-  String title,
-  List<_Field> fields,
-) {
-  return showDialog<Map<String, String>>(
-    context: context,
-    builder: (_) => _SchoolForm(title: title, fields: fields),
-  );
-}
-
-class _SchoolForm extends StatefulWidget {
-  const _SchoolForm({required this.title, required this.fields});
-  final String title;
-  final List<_Field> fields;
-  @override
-  State<_SchoolForm> createState() => _SchoolFormState();
-}
-
-class _SchoolFormState extends State<_SchoolForm> {
-  final _formKey = GlobalKey<FormState>();
-  final _values = <String, String>{};
-  final _controllers = <String, TextEditingController>{};
-  @override
-  void initState() {
-    super.initState();
-    for (final field in widget.fields) {
-      _values[field.key] = field.initial;
-      if (field.options == null) {
-        _controllers[field.key] = TextEditingController(text: field.initial);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    for (final controller in _controllers.values) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
-  bool _dated(_Field field) =>
-      field.kind == _Kind.day || field.kind == _Kind.moment;
-
-  /// Le calendrier remplit le champ ; la valeur envoyée garde le format du serveur.
-  Future<void> _pickDate(_Field field) async {
-    final current =
-        DateTime.tryParse(_values[field.key] ?? '')?.toLocal() ??
-        DateTime.now();
-    final day = await showDatePicker(
-      context: context,
-      initialDate: current,
-      firstDate: DateTime(current.year - 5),
-      lastDate: DateTime(current.year + 6),
-    );
-    if (day == null || !mounted) return;
-    if (field.kind == _Kind.day) {
-      _values[field.key] = isoDay(day);
-      _controllers[field.key]!.text = shownDay(day);
-      return;
-    }
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(current),
-    );
-    if (time == null || !mounted) return;
-    _values[field.key] = DateTime(
-      day.year,
-      day.month,
-      day.day,
-      time.hour,
-      time.minute,
-    ).toUtc().toIso8601String();
-    _controllers[field.key]!.text =
-        '${shownDay(day)} à ${time.hour} h ${time.minute.toString().padLeft(2, '0')}';
-  }
-
-  String? _check(_Field field, String? value) {
-    final text = value?.trim() ?? '';
-    if (text.isEmpty) return field.optional ? null : 'Champ obligatoire';
-    if (field.kind == _Kind.number &&
-        (num.tryParse(text.replaceAll(',', '.')) ?? -1) < 0) {
-      return 'Écrivez un nombre';
-    }
-    return null;
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(translate(context, widget.title)),
-    content: SizedBox(
-      width: 420,
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final field in widget.fields)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: field.options == null
-                      ? TextFormField(
-                          controller: _controllers[field.key],
-                          readOnly: _dated(field),
-                          onTap: _dated(field) ? () => _pickDate(field) : null,
-                          keyboardType: field.kind == _Kind.number
-                              ? const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                )
-                              : null,
-                          decoration: InputDecoration(
-                            labelText: translate(context, field.label),
-                            suffixIcon: _dated(field)
-                                ? const Icon(Icons.event_outlined)
-                                : null,
-                          ),
-                          validator: (value) => _check(field, value),
-                        )
-                      : DropdownButtonFormField<String>(
-                          initialValue:
-                              field.options!.containsKey(field.initial)
-                              ? field.initial
-                              : null,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            labelText: translate(context, field.label),
-                          ),
-                          items: [
-                            if (field.optional)
-                              const DropdownMenuItem(
-                                value: '',
-                                child: Text('Aucun'),
-                              ),
-                            for (final entry in field.options!.entries)
-                              DropdownMenuItem(
-                                value: entry.key,
-                                child: Text(
-                                  translate(context, entry.value),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (value) =>
-                              _values[field.key] = value ?? '',
-                          validator: (value) =>
-                              !field.optional &&
-                                  (value == null || value.isEmpty)
-                              ? 'Choisissez une valeur'
-                              : null,
-                        ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(translate(context, 'Annuler')),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (!_formKey.currentState!.validate()) return;
-          for (final field in widget.fields) {
-            final controller = _controllers[field.key];
-            if (controller == null || _dated(field)) continue;
-            final text = controller.text.trim();
-            _values[field.key] = field.kind == _Kind.number
-                ? text.replaceAll(',', '.')
-                : text;
-          }
-          Navigator.pop(context, Map<String, String>.from(_values));
-        },
-        child: Text(translate(context, 'Valider')),
-      ),
-    ],
-  );
-}
 
 class SchoolWorkspacePage extends StatefulWidget {
   const SchoolWorkspacePage({super.key});
@@ -357,8 +158,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
         ),
       );
       if (!context.mounted) return false;
-      final data = await _form(context, 'Demander une adhésion', [
-        _Field(
+      final data = await schoolForm(context, 'Demander une adhésion', [
+        SchoolField(
           'class',
           'Classe souhaitée',
           options: {for (final c in classes) _id(c): _label(c)},
@@ -385,10 +186,10 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
   }
 
   Future<bool> _requestChild(BuildContext context, SchoolRow school) async {
-    final data = await _form(context, 'Suivre mon enfant', const [
-      _Field('name', 'Nom et prénom de l’enfant'),
-      _Field('class', 'Sa classe (facultatif)', optional: true),
-      _Field('relation', 'Je suis', options: parentRelations),
+    final data = await schoolForm(context, 'Suivre mon enfant', const [
+      SchoolField('name', 'Nom et prénom de l’enfant'),
+      SchoolField('class', 'Sa classe (facultatif)', optional: true),
+      SchoolField('relation', 'Je suis', options: parentRelations),
     ]);
     if (data == null) return false;
     try {
@@ -514,14 +315,14 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       await supabase.from('school_plans').select().eq('enabled', true),
     );
     if (!mounted) return;
-    final data = await _form(context, 'Gérer l’abonnement', [
-      _Field(
+    final data = await schoolForm(context, 'Gérer l’abonnement', [
+      SchoolField(
         'plan',
         'Plan',
         options: {for (final p in plans) _id(p): _label(p)},
         optional: true,
       ),
-      const _Field(
+      const SchoolField(
         'status',
         'État',
         options: {
@@ -531,7 +332,12 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
           'expired': 'Expiré',
         },
       ),
-      const _Field('until', 'Date de fin', optional: true, kind: _Kind.moment),
+      const SchoolField(
+        'until',
+        'Date de fin',
+        optional: true,
+        kind: FieldKind.moment,
+      ),
     ]);
     if (data == null) return;
     await _run(
@@ -865,11 +671,11 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                           ),
                         );
                         if (!context.mounted) return;
-                        final data = await _form(
+                        final data = await schoolForm(
                           context,
                           'Demander une adhésion',
                           [
-                            _Field(
+                            SchoolField(
                               'class',
                               'Classe souhaitée',
                               options: {
@@ -1256,7 +1062,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Action impossible : $e')));
+            .showSnackBar(SnackBar(content: Text(campusError(e))));
       }
     }
   }
@@ -1264,10 +1070,10 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   Future<void> _insert(
     String table,
     String title,
-    List<_Field> fields, {
+    List<SchoolField> fields, {
     SchoolRow extra = const {},
   }) async {
-    final data = await _form(context, title, fields);
+    final data = await schoolForm(context, title, fields);
     if (data == null) return;
     await _run(() async {
       final values = <String, dynamic>{'school_id': _school, ...extra};
@@ -1282,8 +1088,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   }
 
   Future<void> _item() async {
-    final data = await _form(context, 'Publier ou préparer un contenu', [
-      const _Field(
+    final data = await schoolForm(context, 'Publier ou préparer un contenu', [
+      const SchoolField(
         'kind',
         'Type',
         options: {
@@ -1294,40 +1100,50 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           'timetable': 'Horaire',
         },
       ),
-      const _Field('title', 'Titre'),
-      const _Field('body', 'Contenu', optional: true),
-      _Field(
+      const SchoolField('title', 'Titre'),
+      const SchoolField('body', 'Contenu', optional: true),
+      SchoolField(
         'class_id',
         'Classe',
         options: options('school_classes'),
         optional: _admin,
       ),
-      _Field(
+      SchoolField(
         'subject_id',
         'Matière',
         options: options('school_subjects'),
         optional: _admin,
       ),
-      const _Field('resource_url', 'Lien HTTPS ou document', optional: true),
-      const _Field(
+      const SchoolField(
+        'resource_url',
+        'Lien HTTPS ou document',
+        optional: true,
+      ),
+      const SchoolField(
         'starts_at',
         'Début du cours',
         optional: true,
-        kind: _Kind.moment,
+        kind: FieldKind.moment,
       ),
-      const _Field(
+      const SchoolField(
         'due_at',
         'À rendre pour',
         optional: true,
-        kind: _Kind.moment,
+        kind: FieldKind.moment,
       ),
-      const _Field(
+      const SchoolField(
         'max_points',
         'Barème du devoir (ex. 20)',
         optional: true,
-        kind: _Kind.number,
+        kind: FieldKind.number,
       ),
-      const _Field(
+      const SchoolField(
+        'max_attempts',
+        'Nombre de remises (vide = sans limite)',
+        optional: true,
+        kind: FieldKind.number,
+      ),
+      const SchoolField(
         'published',
         'Publication',
         options: {'false': 'Brouillon', 'true': 'Publié'},
@@ -1347,6 +1163,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           values[entry.key] = entry.value.isEmpty
               ? null
               : num.parse(entry.value);
+        } else if (entry.key == 'max_attempts') {
+          values[entry.key] = num.tryParse(entry.value)?.round();
         } else if (entry.value.isNotEmpty) {
           values[entry.key] = entry.value;
         }
@@ -1356,13 +1174,13 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   }
 
   Future<void> _review(SchoolRow request) async {
-    final data = await _form(context, 'Examiner la demande', const [
-      _Field(
+    final data = await schoolForm(context, 'Examiner la demande', const [
+      SchoolField(
         'decision',
         'Décision',
         options: {'accept': 'Accepter', 'refuse': 'Refuser'},
       ),
-      _Field(
+      SchoolField(
         'role',
         'Rôle si accepté',
         options: {
@@ -1427,16 +1245,16 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         if (r['role'] == 'student')
           r['user_id'].toString(): _name(r['user_id']),
     };
-    final data = await _form(
+    final data = await schoolForm(
       context,
       'Vérifiez l’identité du parent avant d’accepter',
       [
-        const _Field(
+        const SchoolField(
           'decision',
           'Décision',
           options: {'accept': 'Accepter', 'refuse': 'Refuser'},
         ),
-        _Field(
+        SchoolField(
           'student',
           'Élève à relier : ${link['child_name']} ${link['child_class'] ?? ''}',
           options: students,
@@ -1524,9 +1342,11 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   }
 
   Future<void> _justify(SchoolRow absence) async {
-    final data = await _form(context, 'Justifier auprès de l’école', const [
-      _Field('text', 'Raison de l’absence ou du retard'),
-    ]);
+    final data = await schoolForm(
+      context,
+      'Justifier auprès de l’école',
+      const [SchoolField('text', 'Raison de l’absence ou du retard')],
+    );
     if (data == null) return;
     await _runParent(
       () => supabase.rpc(
@@ -1559,10 +1379,10 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   }
 
   Future<void> _createFee() async {
-    final data = await _form(context, 'Demander un frais', [
-      const _Field('title', 'Nom (ex. Minerval 2e trimestre)'),
-      const _Field('amount', 'Montant par élève', kind: _Kind.number),
-      const _Field(
+    final data = await schoolForm(context, 'Demander un frais', [
+      const SchoolField('title', 'Nom (ex. Minerval 2e trimestre)'),
+      const SchoolField('amount', 'Montant par élève', kind: FieldKind.number),
+      const SchoolField(
         'currency',
         'Devise',
         options: {
@@ -1577,13 +1397,13 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         },
         initial: 'USD',
       ),
-      _Field(
+      SchoolField(
         'class',
         'Classe (vide = toute l’école)',
         options: options('school_classes'),
         optional: true,
       ),
-      const _Field('due', 'À payer avant le', kind: _Kind.day),
+      const SchoolField('due', 'À payer avant le', kind: FieldKind.day),
     ]);
     if (data == null) return;
     try {
@@ -1696,7 +1516,10 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             (item['body'] ?? '').toString() +
                 (item['resource_url'] == null
                     ? ''
-                    : '\n${item['resource_url']}'),
+                    : '\n${item['resource_url']}') +
+                (item['max_attempts'] == null
+                    ? ''
+                    : '\n\n${tr('Remises possibles')} : ${item['max_attempts']}'),
           ),
         ),
         actions: [
@@ -1733,21 +1556,21 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       return _downloadFile(item['object_path'] as String);
     }
     if (action == 'edit') {
-      final data = await _form(context, 'Modifier le contenu', [
-        _Field('title', 'Titre', initial: _label(item)),
-        _Field(
+      final data = await schoolForm(context, 'Modifier le contenu', [
+        SchoolField('title', 'Titre', initial: _label(item)),
+        SchoolField(
           'body',
           'Contenu',
           optional: true,
           initial: (item['body'] ?? '').toString(),
         ),
-        _Field(
+        SchoolField(
           'resource_url',
           'Lien HTTPS',
           optional: true,
           initial: (item['resource_url'] ?? '').toString(),
         ),
-        _Field(
+        SchoolField(
           'published',
           'Publication',
           options: const {'false': 'Brouillon', 'true': 'Publié'},
@@ -1775,8 +1598,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       return;
     }
     if (action != 'submit') return;
-    final data = await _form(context, 'Réponse au devoir', const [
-      _Field('answer', 'Réponse'),
+    final data = await schoolForm(context, 'Réponse au devoir', const [
+      SchoolField('answer', 'Réponse'),
     ]);
     if (data == null) return;
     final existing = rows('school_submissions')
@@ -1808,9 +1631,9 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   }
 
   Future<void> _grade(SchoolRow submission) async {
-    final data = await _form(context, 'Corriger la remise', const [
-      _Field('score', 'Note', kind: _Kind.number),
-      _Field('feedback', 'Commentaire', optional: true),
+    final data = await schoolForm(context, 'Corriger la remise', const [
+      SchoolField('score', 'Note', kind: FieldKind.number),
+      SchoolField('feedback', 'Commentaire', optional: true),
     ]);
     if (data == null) return;
     await _run(
@@ -1843,22 +1666,22 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
 
   Future<void> _attendance() =>
       _insert('school_attendance', 'Enregistrer une présence', [
-        _Field('class_id', 'Classe', options: options('school_classes')),
-        _Field('student_id', 'Élève', options: _students),
-        const _Field('day', 'Date', kind: _Kind.day),
-        const _Field(
+        SchoolField('class_id', 'Classe', options: options('school_classes')),
+        SchoolField('student_id', 'Élève', options: _students),
+        const SchoolField('day', 'Date', kind: FieldKind.day),
+        const SchoolField(
           'status',
           'Présence',
           options: {'present': 'Présent', 'absent': 'Absent', 'late': 'Retard'},
         ),
-        const _Field('justification', 'Justification', optional: true),
+        const SchoolField('justification', 'Justification', optional: true),
       ]);
 
   Future<void> _report() async {
-    final data = await _form(context, 'Valider et publier un bulletin', [
-      _Field('class', 'Classe', options: options('school_classes')),
-      _Field('student', 'Élève', options: _students),
-      _Field('term', 'Période', options: options('school_terms')),
+    final data = await schoolForm(context, 'Valider et publier un bulletin', [
+      SchoolField('class', 'Classe', options: options('school_classes')),
+      SchoolField('student', 'Élève', options: _students),
+      SchoolField('term', 'Période', options: options('school_terms')),
     ]);
     if (data == null) return;
     await _run(
@@ -1918,6 +1741,23 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       }
     }
   }
+
+  Widget _campusTile() => GlowTile(
+    icon: Icons.account_balance_rounded,
+    color: Nuit.violet,
+    title: 'Cours et modules',
+    subtitle: 'Leçons, progression, canal',
+    onTap: () => Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CampusPage(
+          campus: Campus(_school),
+          role: widget.role,
+          onItem: _openItem,
+        ),
+      ),
+    ),
+  );
 
   void _openClassChat(SchoolRow row) {
     Navigator.push(
@@ -2263,6 +2103,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               title: 'Faire l’appel',
               onTap: _attendance,
             ),
+            _campusTile(),
             GlowTile(
               icon: Icons.videocam_rounded,
               color: Nuit.rouge,
@@ -2374,6 +2215,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               subtitle: '${assignments.length} à rendre',
               onTap: () => _show('Mes devoirs', _homework()),
             ),
+            _campusTile(),
             GlowTile(
               icon: Icons.videocam_rounded,
               color: Nuit.rose,
@@ -2718,42 +2560,50 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       'Années',
                       rows('school_years'),
                       add: () => _insert('school_years', 'Année', const [
-                        _Field('name', 'Nom'),
-                        _Field('starts_on', 'Début', kind: _Kind.day),
-                        _Field('ends_on', 'Fin', kind: _Kind.day),
+                        SchoolField('name', 'Nom'),
+                        SchoolField('starts_on', 'Début', kind: FieldKind.day),
+                        SchoolField('ends_on', 'Fin', kind: FieldKind.day),
                       ]),
                     ),
                     _section(
                       'Périodes',
                       rows('school_terms'),
                       add: () => _insert('school_terms', 'Période', [
-                        _Field(
+                        SchoolField(
                           'year_id',
                           'Année',
                           options: options('school_years'),
                         ),
-                        const _Field('name', 'Nom'),
-                        const _Field('starts_on', 'Début', kind: _Kind.day),
-                        const _Field('ends_on', 'Fin', kind: _Kind.day),
+                        const SchoolField('name', 'Nom'),
+                        const SchoolField(
+                          'starts_on',
+                          'Début',
+                          kind: FieldKind.day,
+                        ),
+                        const SchoolField(
+                          'ends_on',
+                          'Fin',
+                          kind: FieldKind.day,
+                        ),
                       ]),
                     ),
                     _section(
                       'Classes',
                       rows('school_classes'),
                       add: () => _insert('school_classes', 'Classe', [
-                        _Field(
+                        SchoolField(
                           'year_id',
                           'Année',
                           options: options('school_years'),
                         ),
-                        const _Field('name', 'Nom'),
+                        const SchoolField('name', 'Nom'),
                       ]),
                     ),
                     _section(
                       'Matières',
                       rows('school_subjects'),
                       add: () => _insert('school_subjects', 'Matière', const [
-                        _Field('name', 'Nom'),
+                        SchoolField('name', 'Nom'),
                       ]),
                     ),
                     _section(
@@ -2768,12 +2618,12 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       label: (r) =>
                           '${_name(r['user_id'])} · ${options('school_classes')[r['class_id']] ?? r['class_id']}',
                       add: () => _insert('school_enrollments', 'Inscription', [
-                        _Field(
+                        SchoolField(
                           'class_id',
                           'Classe',
                           options: options('school_classes'),
                         ),
-                        _Field(
+                        SchoolField(
                           'user_id',
                           'Élève',
                           options: {
@@ -2793,17 +2643,17 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                         'school_teacher_assignments',
                         'Affectation',
                         [
-                          _Field(
+                          SchoolField(
                             'class_id',
                             'Classe',
                             options: options('school_classes'),
                           ),
-                          _Field(
+                          SchoolField(
                             'subject_id',
                             'Matière',
                             options: options('school_subjects'),
                           ),
-                          _Field(
+                          SchoolField(
                             'user_id',
                             'Enseignant',
                             options: {

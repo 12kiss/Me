@@ -28,6 +28,12 @@ class Live {
     'school_payments',
     'school_subscriptions',
     'school_photos',
+    'school_faculties',
+    'school_courses',
+    'school_modules',
+    'school_lessons',
+    'school_lesson_progress',
+    'school_library',
   ];
 
   static RealtimeChannel? _channel;

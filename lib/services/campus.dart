@@ -1,0 +1,214 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config/supabase_config.dart';
+
+typedef Line = Map<String, dynamic>;
+
+/// Une phrase claire à la place d'une erreur de la base.
+String campusError(Object error) {
+  final text = error.toString();
+  if (text.contains('attempts_reached')) {
+    return 'Toutes les remises permises sont déjà utilisées.';
+  }
+  if (text.contains('permission_staff_only')) {
+    return 'Cette permission est réservée au personnel de l’école.';
+  }
+  if (text.contains('row-level') ||
+      text.contains('Forbidden') ||
+      text.contains('42501')) {
+    return 'Votre rôle ne permet pas cette action ici.';
+  }
+  if (text.contains('23505')) return 'Ce nom existe déjà.';
+  if (text.contains('23503')) {
+    return 'Cet élément est encore utilisé ailleurs.';
+  }
+  return 'Action impossible. Vérifiez la connexion, puis réessayez.';
+}
+
+/// Combien de leçons publiées sont terminées, de 0 à 1.
+double courseProgress(Line course) {
+  final all = (course['lessons'] as num?) ?? 0;
+  return all == 0 ? 0 : ((course['done'] as num?) ?? 0) / all;
+}
+
+/// Les cours d'un établissement. La base décide seule de ce que chacun voit.
+class Campus {
+  const Campus(this.school);
+  final String school;
+
+  String get me => supabase.auth.currentUser?.id ?? '';
+
+  Future<List<Line>> rows(String table) async => List<Line>.from(
+    await supabase.from(table).select().eq('school_id', school),
+  );
+
+  Future<List<Line>> courses() async => List<Line>.from(
+    await supabase.rpc('colombe_courses', params: {'p_school': school}) as List,
+  );
+
+  /// Les modules du cours, avec leurs leçons et qui les a terminées.
+  Future<List<Line>> modules(String course) async {
+    final list = List<Line>.from(
+      await supabase
+          .from('school_modules')
+          .select('*, school_lessons(*, school_lesson_progress(student_id))')
+          .eq('course_id', course)
+          .order('position'),
+    );
+    for (final module in list) {
+      (module['school_lessons'] as List).sort(
+        (a, b) => (a['position'] as int).compareTo(b['position'] as int),
+      );
+    }
+    return list;
+  }
+
+  Future<List<Line>> homework(String course) async => List<Line>.from(
+    await supabase
+        .from('school_items')
+        .select()
+        .eq('course_id', course)
+        .order('created_at', ascending: false),
+  );
+
+  Future<List<Line>> people(String course) async => List<Line>.from(
+    await supabase.rpc('colombe_course_people', params: {'p_course': course})
+        as List,
+  );
+
+  /// Les membres de l'école, avec leur nom.
+  Future<List<Line>> members() async {
+    final list = await rows('school_memberships');
+    final names = await supabase
+        .from('profiles')
+        .select('id, display_name')
+        .inFilter('id', [for (final m in list) m['user_id']]);
+    final byId = {for (final n in names) n['id']: n['display_name']};
+    return [
+      for (final m in list)
+        {...m, 'name': m['registry_name'] ?? byId[m['user_id']] ?? ''},
+    ]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+  }
+
+  Future<Line> add(String table, Line values) async => await supabase
+      .from(table)
+      .insert({'school_id': school, ...values})
+      .select()
+      .single();
+
+  Future<void> change(String table, String id, Line values) =>
+      supabase.from(table).update(values).eq('id', id).select().single();
+
+  Future<void> remove(String table, String id) =>
+      supabase.from(table).delete().eq('id', id).select().single();
+
+  Future<void> done(String lesson, bool value) async {
+    if (value) {
+      await supabase.from('school_lesson_progress').insert({
+        'school_id': school,
+        'lesson_id': lesson,
+        'student_id': me,
+      });
+    } else {
+      await supabase
+          .from('school_lesson_progress')
+          .delete()
+          .eq('lesson_id', lesson)
+          .eq('student_id', me);
+    }
+  }
+
+  Stream<List<Line>> messages(String course) => supabase
+      .from('school_course_messages')
+      .stream(primaryKey: ['id'])
+      .eq('course_id', course)
+      .order('created_at', ascending: false)
+      .limit(100);
+
+  Future<void> send(String course, String body) =>
+      supabase.from('school_course_messages').insert({
+        'school_id': school,
+        'course_id': course,
+        'sender_id': me,
+        'body': body,
+      });
+
+  Future<void> read(String course) =>
+      supabase.rpc('colombe_course_read', params: {'p_course': course});
+
+  Future<void> opened(String document) =>
+      supabase.rpc('colombe_library_open', params: {'p_document': document});
+
+  Future<void> permit(
+    String user,
+    String permission,
+    String effect, {
+    String? classId,
+    String? faculty,
+  }) => supabase.rpc(
+    'colombe_school_permit',
+    params: {
+      'p_school': school,
+      'p_user': user,
+      'p_permission': permission,
+      'p_effect': effect,
+      'p_class': classId,
+      'p_faculty': faculty,
+    },
+  );
+
+  Future<Line> journal() async => Line.from(
+    await supabase.rpc('colombe_school_journal', params: {'p_school': school})
+        as Map,
+  );
+
+  static const _types = {
+    'pdf': 'application/pdf',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'webp': 'image/webp',
+    'mp4': 'video/mp4',
+    'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  };
+
+  /// Joint un fichier à une leçon ou à un document. Faux si rien n'est choisi.
+  Future<bool> attach(String table, String id) async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: _types.keys.toList(),
+    );
+    if (files.isEmpty) return false;
+    final file = files.single;
+    final Uint8List bytes = await file.readAsBytes();
+    final mime = _types[file.extension?.toLowerCase()];
+    if (mime == null || bytes.lengthInBytes > 26214400) {
+      throw const FormatException('file');
+    }
+    final name = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final path =
+        '$school/$id/$me/${DateTime.now().microsecondsSinceEpoch}_$name';
+    final bucket = supabase.storage.from('school-files');
+    await bucket.uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(contentType: mime),
+    );
+    try {
+      await change(table, id, {'object_path': path});
+    } catch (_) {
+      await bucket.remove([path]);
+      rethrow;
+    }
+    return true;
+  }
+
+  Future<void> download(String path) async {
+    final bytes = await supabase.storage.from('school-files').download(path);
+    await FilePicker.saveFile(fileName: path.split('/').last, bytes: bytes);
+  }
+}

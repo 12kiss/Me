@@ -1,0 +1,18 @@
+// Cours et modules : la liste, un cours, une leçon, le canal et la bibliothèque.
+import { open, browser, server, tables, rpc, uid, school, me, ago } from './scene.mjs';
+const shot = async (page, name, wait = 1800) => { await page.waitForTimeout(wait); const data = (await page.screenshot({ type: 'jpeg', quality: 60 })).toString('base64'); for (let i = 0; i * 6000 < data.length; i++) console.log(`IMG ${name} ${i} ${data.slice(i * 6000, (i + 1) * 6000)}`); };
+tables.school_faculties = [{ id: uid(70), school_id: school, name: 'Faculté des sciences' }, { id: uid(71), school_id: school, name: 'Faculté de droit' }];
+tables.school_classes = [{ id: uid(52), school_id: school, name: 'L1 Informatique', faculty_id: uid(70) }, { id: uid(59), school_id: school, name: 'L1 Droit', faculty_id: uid(71) }];
+const course = (n, title, k, s, lessons, done, unread) => ({ id: uid(n), school_id: school, class_id: uid(k), subject_id: uid(s), title, about: 'Comprendre un problème, l’écrire en étapes, puis le vérifier.', credits: 6, published: true, lessons, done, unread });
+rpc.colombe_courses = [course(72, 'Algorithmique', 52, 61, 4, 2, 3), course(73, 'Analyse mathématique', 52, 61, 9, 7, 0), course(74, 'Introduction au droit', 59, 62, 6, 1, 0)];
+const lesson = (n, title, position, minutes, done, more = {}) => ({ id: uid(n), title, position, minutes, published: true, body: 'Une variable est une boîte qui porte un nom. On y range une valeur, on la lit, on la change.\n\nExemple : le prix d’un cahier est 1 500 FC. Si le prix augmente, la boîte garde son nom, mais sa valeur change.\n\nÀ toi : quelles variables faut-il pour calculer la moyenne de trois notes ?', resource_url: null, object_path: null, school_lesson_progress: done ? [{ student_id: me }] : [], ...more });
+tables.school_modules = [{ id: uid(75), course_id: uid(72), title: 'Les bases', position: 0, school_lessons: [lesson(80, 'Les variables', 0, 12, true), lesson(81, 'Les conditions', 1, 15, true, { resource_url: 'https://example.org' })] }, { id: uid(76), course_id: uid(72), title: 'Répéter', position: 1, school_lessons: [lesson(82, 'Les boucles', 0, 20, false), lesson(83, 'Exercices guidés', 1, 30, false)] }];
+rpc.colombe_course_people = [{ id: uid(12), role: 'teacher', name: 'Prof. Exemple', seen: ago(1) }, { id: me, role: 'student', name: 'David Exemple', seen: null }, { id: uid(11), role: 'student', name: 'Amina Exemple', seen: ago(1) }];
+tables.school_course_messages = [[84, uid(12), 'Bienvenue au cours d’algorithmique. Le TP 1 est à rendre vendredi.', 60], [85, me, 'Merci. Peut-on travailler à deux ?', 40], [86, uid(12), 'Oui, mais chacun remet sa copie.', 30]].map(([n, sender_id, body, m]) => ({ id: uid(n), course_id: uid(72), sender_id, body, created_at: ago(m) }));
+tables.school_library = [['Introduction aux algorithmes', 'book'], ['Exercices corrigés de l’année passée', 'other'], ['Comprendre la récursivité', 'video']].map(([title, kind], i) => ({ id: uid(87 + i), school_id: school, title, author: 'Auteur Exemple', kind, published: true, resource_url: 'https://example.org' }));
+for (const theme of ['nuit', 'blanc']) {
+  process.env.THEME = theme; const p = await open(430, 1000, true); await p.mouse.click(300, 950); await shot(p, `ca_ecole_${theme}`, 3000);
+  await p.mouse.click(+(process.env.TX ?? 316), +(process.env.TY ?? 260)); await shot(p, `ca_cours_${theme}`, 3000);
+  await p.mouse.click(215, 470); await shot(p, `ca_un_${theme}`, 3000); await p.mouse.click(275, 90); await shot(p, `ca_canal_${theme}`, 3000); await p.mouse.click(60, 90); await p.waitForTimeout(800); await p.mouse.click(215, 300); await shot(p, `ca_lecon_${theme}`); await p.close();
+}
+await browser.close(); server.close();
