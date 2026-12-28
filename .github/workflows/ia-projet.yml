@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -q onnxruntime tokenizers numpy
+      - run: pip install -q "onnxruntime<2" "tokenizers<1" "numpy<3"
       - run: python3 -I tool/rag/indexer.py
         env:
           COLOMBE_PROJET_URL: https://tcwztbxkuuogwjhtykyl.supabase.co/functions/v1/colombe-projet
