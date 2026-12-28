@@ -116,7 +116,7 @@ begin
 end $$;
 
 alter table private.phone_actions drop constraint phone_actions_kind_check;
-alter table private.phone_actions add constraint phone_actions_kind_check check (kind in ('mine', 'contact', 'email'));
+alter table private.phone_actions add constraint phone_actions_kind_check check (kind in ('mine', 'contact', 'import', 'email'));
 -- L'adresse entière, exacte : rien n'est montré, et vingt essais par jour au plus.
 create function public.colombe_find_email(p_email text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
