@@ -198,7 +198,7 @@ class LiveNumbers extends StatelessWidget {
             maxCrossAxisExtent: 220,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            mainAxisExtent: MediaQuery.textScalerOf(context).scale(56) + 84,
+            mainAxisExtent: MediaQuery.textScalerOf(context).scale(60) + 92,
           ),
           children: [
             for (final (icon, color, name, value) in [

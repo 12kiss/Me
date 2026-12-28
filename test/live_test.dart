@@ -7,6 +7,7 @@ import 'package:colombe/widgets/colombe_gif.dart';
 import 'package:colombe/widgets/emoji_tray.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Pay extends PlanPayments {
   _Pay(this.states, {this.ready = true});
@@ -167,6 +168,7 @@ void main() {
   });
 
   testWidgets('les GIF : ceux de COLOMBE et ceux du monde', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     for (final gif in ColombeGif.all) {
       expect(gif.code, matches(RegExp(r'^colombe:[a-z]{2,24}$')));
     }
