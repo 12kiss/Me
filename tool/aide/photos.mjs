@@ -1,6 +1,6 @@
 // Photographie chaque étape des guides (assets/guides.json) dans la vraie application.
 import { mkdir, readFile } from 'node:fs/promises';
-import { browser, open, rpc, server } from '../apercu/scene.mjs';
+import { browser, open, server } from '../apercu/scene.mjs';
 
 const guides = JSON.parse(await readFile('assets/guides.json', 'utf8')), out = 'build/aide';
 await mkdir(out, { recursive: true });
@@ -16,11 +16,6 @@ const film = async guide => {
   }
   await page.close(); console.log('GUIDE', guide.id, guide.steps.length);
 };
-// Le guide de la ville a besoin d'un compte qui n'a pas encore choisi : il passe seul.
-const listing = rpc.colombe_my_listing;
-rpc.colombe_my_listing = { decided: false, visible: false, pupil: false };
-await film(guides.find(g => g.start === 'ville'));
-rpc.colombe_my_listing = listing;
-const rest = guides.filter(g => g.start !== 'ville');
+const rest = [...guides];
 await Promise.all([0, 1, 2].map(async () => { while (rest.length) await film(rest.shift()); }));
 await browser.close(); server.close();

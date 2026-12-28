@@ -839,7 +839,14 @@ class _CommunityPageState extends State<CommunityPage> {
 
 /// Entrer avec un code : on voit d'abord où l'on met les pieds.
 class CommunityJoinPage extends StatefulWidget {
-  const CommunityJoinPage({super.key, this.service = const CommunityService()});
+  const CommunityJoinPage({
+    super.key,
+    this.code,
+    this.service = const CommunityService(),
+  });
+
+  /// Déjà connu quand on vient de la recherche.
+  final String? code;
   final CommunityService service;
 
   @override
@@ -847,10 +854,16 @@ class CommunityJoinPage extends StatefulWidget {
 }
 
 class _CommunityJoinPageState extends State<CommunityJoinPage> {
-  final _code = TextEditingController();
+  late final _code = TextEditingController(text: widget.code);
   CommunityLook? _look;
   String? _note;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.code != null) unawaited(_find());
+  }
 
   @override
   void dispose() {
@@ -898,28 +911,34 @@ class _CommunityJoinPageState extends State<CommunityJoinPage> {
   Widget build(BuildContext context) {
     final look = _look;
     return Scaffold(
-      appBar: AppBar(title: const GlowTitle('Entrer avec un code', size: 22)),
+      appBar: AppBar(
+        title: GlowTitle(
+          widget.code == null ? 'Entrer avec un code' : 'Communauté',
+          size: 22,
+        ),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: ListView(
             padding: const EdgeInsets.all(18),
             children: [
-              TextField(
-                controller: _code,
-                autocorrect: false,
-                textCapitalization: TextCapitalization.characters,
-                onChanged: (_) => setState(() {
-                  _look = null;
-                  _note = null;
-                }),
-                onSubmitted: (_) => _find(),
-                decoration: InputDecoration(
-                  labelText: tr('Code de la communauté'),
-                  hintText: 'ABCDE-FGHJK',
-                  prefixIcon: const Icon(Icons.vpn_key_rounded),
+              if (widget.code == null)
+                TextField(
+                  controller: _code,
+                  autocorrect: false,
+                  textCapitalization: TextCapitalization.characters,
+                  onChanged: (_) => setState(() {
+                    _look = null;
+                    _note = null;
+                  }),
+                  onSubmitted: (_) => _find(),
+                  decoration: InputDecoration(
+                    labelText: tr('Code de la communauté'),
+                    hintText: 'ABCDE-FGHJK',
+                    prefixIcon: const Icon(Icons.vpn_key_rounded),
+                  ),
                 ),
-              ),
               const SizedBox(height: 14),
               if (look == null)
                 FilledButton(
@@ -1023,6 +1042,10 @@ class _CommunityEditPageState extends State<CommunityEditPage> {
   late String _emoji = widget.community?.emoji ?? '🕊️';
   late int _color = widget.community?.color ?? 0;
   late bool _approval = widget.community?.approval ?? true;
+
+  /// Une nouvelle communauté se montre, sauf si l'on dit non ici.
+  /// Null tant qu'on ne sait pas : on ne change alors rien.
+  bool? _findable = true;
   Map<String, String> _schools = const {};
   String? _school;
   bool _busy = false;
@@ -1030,7 +1053,21 @@ class _CommunityEditPageState extends State<CommunityEditPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.community == null) unawaited(_loadSchools());
+    if (widget.community case final community?) {
+      _findable = null;
+      unawaited(_loadFindable(community.id));
+    } else {
+      unawaited(_loadSchools());
+    }
+  }
+
+  Future<void> _loadFindable(String id) async {
+    try {
+      final found = await widget.service.findable(id);
+      if (mounted) setState(() => _findable = found);
+    } catch (_) {
+      // Le réglage reste comme il est.
+    }
   }
 
   Future<void> _loadSchools() async {
@@ -1075,6 +1112,9 @@ class _CommunityEditPageState extends State<CommunityEditPage> {
         id = await widget.service.create(_draft, school: _school);
       } else {
         await widget.service.update(_draft);
+      }
+      if (_findable case final on?) {
+        await widget.service.setFindable(id!, on);
       }
     });
     if (!mounted) return;
@@ -1201,6 +1241,16 @@ class _CommunityEditPageState extends State<CommunityEditPage> {
                   ),
                 ),
               ],
+              if (_findable case final on?)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: on,
+                  onChanged: (value) => setState(() => _findable = value),
+                  title: const Text('Visible dans la recherche'),
+                  subtitle: const Text(
+                    'On voit son nom et le nombre de membres, jamais les messages.',
+                  ),
+                ),
               const SizedBox(height: 18),
               FilledButton(
                 onPressed: _busy ? null : _save,

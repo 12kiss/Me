@@ -372,3 +372,10 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - `colombe-live` signe le billet d'entrée ; les réglages LiveKit sont dans le coffre Supabase (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`), lus seulement par le serveur.
 - Pas encore : enregistrement (HLS). Il demande un espace de stockage et l'accord des familles pour les mineurs.
 - Base : `20261228_cours_direct.sql`.
+
+## Mise à jour 63 : une seule barre de recherche
+
+- La liste « Personnes · ville » est retirée de l'accueil et de « Nouvelle discussion ». La barre de recherche trouve tout de suite, dès deux lettres : discussions, personnes, groupes et communautés.
+- Chercher ne demande plus aucun réglage. Pour être trouvé par son nom, une seule question : « As-tu 18 ans ou plus ? ». Le réglage reste dans Mon compte. Un élève n'est visible que dans son école et ne cherche pas d'inconnus.
+- Une communauté peut se montrer dans la recherche ; ses responsables le décident. On y entre avec les mêmes règles qu'avec le code.
+- Base : `20261228_recherche_directe.sql`. `colombe_people_near` reste pour les anciennes versions.

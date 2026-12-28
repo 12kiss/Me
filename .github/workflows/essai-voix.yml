@@ -21,4 +21,4 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
-          sudo apt-get install -y -q poppler-utils >/dev/null; docker run -d --network host livekit/livekit-server:latest --dev --bind 0.0.0.0 >/dev/null; sleep 5; node tool/apercu/direct_video.mjs
+          sudo apt-get install -y -q poppler-utils >/dev/null; node tool/apercu/recherche.mjs

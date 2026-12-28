@@ -2592,5 +2592,16 @@
 "La classe": "Kelasi",
 "Terminer le direct": "Sukisa direct",
 "Présence au direct": "Présence na direct",
-"présents": "bazalaki"
+"présents": "bazalaki",
+"As-tu 18 ans ou plus ?": "Ozali na mbula 18 to koleka?",
+"Si oui, les gens te trouvent en écrivant ton nom dans la recherche. Ton numéro et ton e-mail restent cachés. Avant 18 ans, seule ton école te voit.": "Soki iyo, bato bakomona yo na kokoma nkombo na yo na boluki. Nimero na e-mail na yo ebombami. Liboso ya mbula 18, kaka eteyelo na yo emonaka yo.",
+"Oui, 18 ans ou plus": "Iyo, mbula 18 to koleka",
+"Groupes et communautés": "Bituluku na ba communautés",
+"Aucun résultat. Essaie avec son @nom d’utilisateur ou son numéro.": "Eloko te. Meka na @nkombo ya mosaleli to nimero na ye.",
+"Être trouvé par mon nom": "Komonana na nkombo na ngai",
+"Dans la barre de recherche. Votre numéro et votre e-mail restent cachés.": "Na esika ya boluki. Nimero na e-mail na yo ebombami.",
+"Visible dans la recherche": "Emonanaka na boluki",
+"On voit son nom et le nombre de membres, jamais les messages.": "Bato bamonaka nkombo mpe motango ya bato, nsango te.",
+"La recherche par nom est réservée aux personnes de 18 ans ou plus.": "Boluki na nkombo ezali mpo na bato ya mbula 18 to koleka.",
+"Écrivez le début du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.": "Koma ebandeli ya nkombo ya moto. Na eteyelo na yo, baninga na balakisi na yo bamonanaka awa."
 }

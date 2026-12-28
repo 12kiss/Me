@@ -10,7 +10,6 @@ import '../services/contact_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/colombe_avatar.dart';
 import '../widgets/nuit.dart';
-import 'people_listing.dart';
 
 /// Cherche une personne. Renvoie celle à qui l'on peut écrire tout de suite.
 /// Pour un inconnu, propose d'envoyer une demande.
@@ -20,11 +19,7 @@ class FindPeoplePage extends StatefulWidget {
     this.find = ContactService.find,
     this.request = ContactService.request,
     this.myUsername = ContactService.myUsername,
-    this.near = ContactService.near,
-    this.listing = ContactService.myListing,
   });
-  final Future<Listing> Function() listing;
-  final Future<List<Map<String, dynamic>>> Function(String query) near;
   final Future<String?> Function() myUsername;
   final Future<List<Map<String, dynamic>>> Function(String query) find;
   final Future<String> Function(String userId, String message) request;
@@ -40,14 +35,12 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
   List<Map<String, dynamic>>? _people;
   bool _failed = false;
   String? _mine;
-  Listing? _listing;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
     unawaited(_loadMine());
-    unawaited(_loadListing());
   }
 
   @override
@@ -60,20 +53,8 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
     final search = ++_search;
     try {
       final query = _query;
-      final known = await widget.find(query);
-      var near = const <Map<String, dynamic>>[];
-      try {
-        near = await widget.near(query);
-      } catch (_) {
-        // Les contacts et l'école s'affichent quand même.
-      }
+      final people = await widget.find(query);
       if (!mounted || search != _search) return;
-      final ids = {for (final person in known) person['id']};
-      final people = [
-        ...known,
-        for (final person in near)
-          if (!ids.contains(person['id'])) person,
-      ];
       setState(() {
         _people = people;
         _failed = false;
@@ -81,21 +62,6 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
     } catch (_) {
       if (mounted && search == _search) setState(() => _failed = true);
     }
-  }
-
-  Future<void> _loadListing() async {
-    try {
-      final listing = await widget.listing();
-      if (mounted) setState(() => _listing = listing);
-    } catch (_) {
-      // La recherche marche aussi sans cette information.
-    }
-  }
-
-  Future<void> _choose(Listing listing) async {
-    if (!await showListingSheet(context, listing)) return;
-    await _loadListing();
-    await _load();
   }
 
   Future<void> _loadMine() async {
@@ -219,18 +185,6 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
               ),
             ),
           ),
-          if (_listing case final listing?
-              when !listing.byName && !listing.pupil)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: GlowRow(
-                icon: Icons.person_search_rounded,
-                color: Nuit.bleu,
-                title: 'Chercher par le nom',
-                subtitle: 'Activez la recherche pour trouver et être trouvé',
-                onTap: () => _choose(listing),
-              ),
-            ),
           if (_mine != null && _query.trim().isEmpty) _inviteCard(_mine!),
           Expanded(
             child: _failed
@@ -248,7 +202,7 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
                       padding: const EdgeInsets.all(28),
                       child: Text(
                         _query.trim().isEmpty
-                            ? 'Écrivez au moins trois lettres du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.'
+                            ? 'Écrivez le début du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.'
                             : 'Personne ne correspond. La personne n’a peut-être pas activé la recherche par nom : demandez-lui son nom d’utilisateur ou son numéro.',
                         textAlign: TextAlign.center,
                       ),
@@ -277,9 +231,7 @@ class _FindPeoplePageState extends State<FindPeoplePage> {
                             switch (relation) {
                               Relation.contact => 'Déjà en discussion',
                               Relation.school => 'Même école',
-                              Relation.stranger =>
-                                person['city']?.toString() ??
-                                    'Demande nécessaire',
+                              Relation.stranger => 'Demande nécessaire',
                             },
                           ].join(' · '),
                         ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,6 +9,8 @@ import 'package:intl/intl.dart';
 import '../ui.dart';
 
 import '../services/account_service.dart';
+import '../services/contact_service.dart';
+import '../widgets/adult_ask.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/nuit.dart';
 import 'add_device_page.dart';
@@ -33,6 +37,7 @@ class AccountPage extends StatefulWidget {
 class _AccountPageState extends State<AccountPage> {
   late String _name = widget.displayName;
   AccountInfo? _info;
+  Listing? _listing;
   String? _error;
   bool _busy = false;
 
@@ -44,7 +49,17 @@ class _AccountPageState extends State<AccountPage> {
     _load();
   }
 
+  Future<void> _loadListing() async {
+    try {
+      final listing = await ContactService.myListing();
+      if (mounted) setState(() => _listing = listing);
+    } catch (_) {
+      // Le reste du compte s'affiche sans ce réglage.
+    }
+  }
+
   Future<void> _load() async {
+    unawaited(_loadListing());
     try {
       final info = await _api.load();
       if (mounted) {
@@ -75,6 +90,17 @@ class _AccountPageState extends State<AccountPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _findable(bool on) async {
+    if (on && await askAdult(context) != true) return;
+    if (!mounted) return;
+    await _run(
+      () => on
+          ? ContactService.setFindable(adult: true)
+          : ContactService.hideMyName(),
+      'Réglage enregistré.',
+    );
   }
 
   Future<String?> _ask({
@@ -431,6 +457,16 @@ class _AccountPageState extends State<AccountPage> {
                       ),
                     ]),
                     _section('Confidentialité', [
+                      if (_listing case final listing? when !listing.pupil)
+                        SwitchListTile(
+                          secondary: const Icon(Icons.person_search_rounded),
+                          title: const Text('Être trouvé par mon nom'),
+                          subtitle: const Text(
+                            'Dans la barre de recherche. Votre numéro et votre e-mail restent cachés.',
+                          ),
+                          value: listing.byName,
+                          onChanged: _busy ? null : _findable,
+                        ),
                       SwitchListTile(
                         secondary: const Icon(Icons.person_add_alt_1_outlined),
                         title: const Text('Recevoir des demandes d’inconnus'),

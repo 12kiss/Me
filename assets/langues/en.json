@@ -2592,5 +2592,16 @@
 "La classe": "The class",
 "Terminer le direct": "End the live class",
 "Présence au direct": "Live attendance",
-"présents": "present"
+"présents": "present",
+"As-tu 18 ans ou plus ?": "Are you 18 or older?",
+"Si oui, les gens te trouvent en écrivant ton nom dans la recherche. Ton numéro et ton e-mail restent cachés. Avant 18 ans, seule ton école te voit.": "If so, people find you by typing your name in the search. Your number and e-mail stay hidden. Under 18, only your school sees you.",
+"Oui, 18 ans ou plus": "Yes, 18 or older",
+"Groupes et communautés": "Groups and communities",
+"Aucun résultat. Essaie avec son @nom d’utilisateur ou son numéro.": "No results. Try their @username or phone number.",
+"Être trouvé par mon nom": "Be found by my name",
+"Dans la barre de recherche. Votre numéro et votre e-mail restent cachés.": "In the search bar. Your number and e-mail stay hidden.",
+"Visible dans la recherche": "Visible in search",
+"On voit son nom et le nombre de membres, jamais les messages.": "People see its name and member count, never the messages.",
+"La recherche par nom est réservée aux personnes de 18 ans ou plus.": "Search by name is for people aged 18 or older.",
+"Écrivez le début du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.": "Type the start of the person's name. With your school, your classmates and teachers appear here."
 }

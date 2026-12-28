@@ -39,7 +39,7 @@ import 'contact_pages.dart';
 import 'group_pages.dart';
 import 'my_code_page.dart';
 import 'notices_page.dart';
-import 'people_listing.dart';
+import '../widgets/adult_ask.dart';
 import 'phone_contacts.dart';
 import 'private_chat.dart';
 import 'profile_page.dart';
@@ -103,11 +103,11 @@ class _HomePageState extends State<HomePage> {
   List<StatusThread> _stories = const [];
   Map<String, DateTime> _readAt = const {};
   Map<String, DateTime> _deliveredAt = const {};
-  Listing? _listing;
   List<PhoneContact> _contacts = const [];
   bool _askPhone = false;
   List<Map<String, dynamic>> _suggestions = const [];
-  List<Map<String, dynamic>> _people = const [];
+  List<Map<String, dynamic>> _foundPlaces = const [];
+  bool _seeking = false;
   List<Map<String, dynamic>> _found = const [];
   Timer? _searchDelay;
   final _searchField = TextEditingController();
@@ -131,7 +131,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadChats();
-    unawaited(_loadPeople(first: true));
+    unawaited(_askAdult());
     unawaited(_loadStories());
     unawaited(_loadContacts());
     unawaited(_loadFavorites());
@@ -664,60 +664,84 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  /// La liste « Personnes ». La première fois, propose de choisir sa ville.
-  Future<void> _loadPeople({bool first = false}) async {
+  /// Une seule question, une seule fois : « As-tu 18 ans ou plus ? ». Après un
+  /// oui, les autres trouvent la personne en écrivant son nom.
+  Future<void> _askAdult() async {
     if (widget.section == HomeSection.groups) return;
     try {
       final listing = await ContactService.myListing();
-      final people = listing.visible
-          ? await ContactService.near()
-          : const <Map<String, dynamic>>[];
-      if (!mounted) return;
-      setState(() {
-        _listing = listing;
-        _people = people;
-      });
-      if (!first || listing.decided || listing.pupil) return;
+      if (listing.byName || listing.pupil) return;
       final prefs = await SharedPreferences.getInstance();
-      final key = 'colombe_name_search_asked_$_myId';
+      final key = 'colombe_adult_asked_$_myId';
       if (prefs.getBool(key) == true || !mounted) return;
+      final adult = await askAdult(context);
+      if (adult == null) return;
       await prefs.setBool(key, true);
-      await _chooseListing();
+      if (adult) await ContactService.setFindable(adult: true);
     } catch (_) {
-      // Les discussions s'affichent sans cette liste.
+      // Les discussions s'affichent sans cette question.
     }
   }
 
-  Future<void> _chooseListing() async {
-    final listing = _listing;
-    if (listing == null || !mounted) return;
-    if (await showListingSheet(context, listing)) await _loadPeople();
-  }
-
-  /// La recherche montre aussi les personnes, pas seulement les discussions.
+  /// La recherche montre aussi les personnes et les communautés.
   void _searchChanged(String value) {
+    final query = value.trim();
+    _searchDelay?.cancel();
     setState(() {
       _search = value;
-      _found = const [];
-    });
-    _searchDelay?.cancel();
-    final query = value.trim();
-    if (query.length < 3 || widget.section == HomeSection.groups) return;
-    _searchDelay = Timer(const Duration(milliseconds: 350), () async {
-      try {
-        final people = await ContactService.find(query);
-        if (mounted && _search.trim() == query) {
-          setState(
-            () => _found = [
-              for (final person in people)
-                if (relationOf(person) != Relation.contact) person,
-            ],
-          );
-        }
-      } catch (_) {
-        // Les discussions trouvées restent affichées.
+      _seeking = query.length > 1;
+      if (query.length < 2) {
+        _found = const [];
+        _foundPlaces = const [];
       }
     });
+    if (query.length < 2) return;
+    _searchDelay = Timer(const Duration(milliseconds: 250), () async {
+      final people = widget.section == HomeSection.groups
+          ? Future.value(const <Map<String, dynamic>>[])
+          : ContactService.find(query);
+      final places = ContactService.communities(query);
+      // L'une peut manquer sans cacher l'autre.
+      Future<List<Map<String, dynamic>>> safe(
+        Future<List<Map<String, dynamic>>> work,
+      ) => work.catchError((_) => const <Map<String, dynamic>>[]);
+      final [who, where] = await Future.wait([safe(people), safe(places)]);
+      if (!mounted || _search.trim() != query) return;
+      setState(() {
+        _seeking = false;
+        _foundPlaces = where;
+        _found = [
+          for (final person in who)
+            if (relationOf(person) != Relation.contact) person,
+        ];
+      });
+    });
+  }
+
+  Widget _placeTile(Map<String, dynamic> row) {
+    final place = Community.fromMap(row);
+    final joined = row['joined'] == true;
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 14, right: 10),
+      minVerticalPadding: 10,
+      leading: CommunityBadge(place, size: 56),
+      title: Text.user(
+        place.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+      ),
+      subtitle: Text(
+        '${place.members} membres',
+        style: const TextStyle(color: Nuit.soft, fontSize: 15),
+      ),
+      trailing: joined ? const Icon(Icons.chevron_right_rounded) : null,
+      onTap: () => _push(
+        joined
+            ? CommunityPage(id: place.id)
+            : CommunityJoinPage(code: place.code),
+      ),
+    );
   }
 
   Widget _personTile(Map<String, dynamic> person) {
@@ -741,10 +765,7 @@ class _HomePageState extends State<HomePage> {
         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
       ),
       subtitle: Text(
-        person['city']?.toString() ??
-            (person['username'] == null
-                ? 'Sur COLOMBE'
-                : '@${person['username']}'),
+        person['username'] == null ? 'Sur COLOMBE' : '@${person['username']}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(color: Nuit.soft, fontSize: 15),
@@ -875,67 +896,6 @@ class _HomePageState extends State<HomePage> {
         ),
       for (final (contact, person) in found.take(10))
         PhonePersonTile(contact: contact, person: person),
-    ];
-  }
-
-  List<Widget> _peopleSection() {
-    final listing = _listing;
-    if (listing == null || listing.pupil) return const [];
-    if (!listing.visible) {
-      return [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: GlowRow(
-            icon: Icons.location_city_rounded,
-            color: Nuit.orange,
-            title: 'Trouver des gens de votre ville',
-            subtitle: listing.byName
-                ? 'On vous trouve déjà par votre nom'
-                : 'Par leur nom, ou près de vous',
-            onTap: _chooseListing,
-          ),
-        ),
-      ];
-    }
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 6, 2),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Personnes · ${listing.city}',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: _chooseListing,
-              child: const Text('Modifier'),
-            ),
-          ],
-        ),
-      ),
-      if (_people.isEmpty)
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: Text(
-            'Vous êtes dans la liste. Les nouveaux inscrits apparaîtront ici.',
-            style: TextStyle(color: Nuit.soft),
-          ),
-        ),
-      for (final person
-          in _people
-              .where((p) => _suggestions.every((s) => s['id'] != p['id']))
-              .take(10))
-        _personTile(person),
-      if (_people.length > 10)
-        TextButton(
-          onPressed: _createPrivateChat,
-          child: const Text('Voir tout le monde'),
-        ),
     ];
   }
 
@@ -1556,6 +1516,7 @@ class _HomePageState extends State<HomePage> {
                       .toLowerCase()
                       .contains(query)) &&
               (_filter == 0 ||
+                  query.isNotEmpty ||
                   switch (_filter) {
                     1 => _isUnread(chat),
                     2 => _favorites.contains(chat.id),
@@ -1682,7 +1643,6 @@ class _HomePageState extends State<HomePage> {
                 ? const Center(child: CircularProgressIndicator())
                 : RefreshIndicator(
                     onRefresh: () async {
-                      unawaited(_loadPeople());
                       unawaited(_loadContacts());
                       unawaited(_loadStories());
                       CalendarService.changes.value++;
@@ -1744,69 +1704,72 @@ class _HomePageState extends State<HomePage> {
                               AiAssistantPage(question: _search.trim()),
                             ),
                           ),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            children: [
-                              for (final i
-                                  in groups
-                                      ? const [0, 1, 2]
-                                      : const [0, 4, 1, 3, 2]) ...[
-                                ChoiceChip(
-                                  label: Text(
-                                    translate(
-                                      context,
-                                      [
-                                        'Tous',
-                                        'Non lus',
-                                        'Favoris',
-                                        'Groupes',
-                                        'Privés',
-                                      ][i],
+                        if (query.isEmpty)
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              children: [
+                                for (final i
+                                    in groups
+                                        ? const [0, 1, 2]
+                                        : const [0, 4, 1, 3, 2]) ...[
+                                  ChoiceChip(
+                                    label: Text(
+                                      translate(
+                                        context,
+                                        [
+                                          'Tous',
+                                          'Non lus',
+                                          'Favoris',
+                                          'Groupes',
+                                          'Privés',
+                                        ][i],
+                                      ),
+                                    ),
+                                    selected: _filter == i,
+                                    backgroundColor: Colors.transparent,
+                                    selectedColor: Nuit.main.withValues(
+                                      alpha: .34,
+                                    ),
+                                    side: BorderSide(
+                                      color: _filter == i
+                                          ? Nuit.aqua.withValues(alpha: .45)
+                                          : Nuit.trait,
+                                    ),
+                                    labelStyle: TextStyle(
+                                      fontFamily: 'Figtree',
+                                      fontSize: 14.5,
+                                      color: _filter == i
+                                          ? Nuit.fort
+                                          : Nuit.soft,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    onSelected: (_) =>
+                                        setState(() => _filter = i),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                if (!groups)
+                                  IconButton(
+                                    tooltip: tr('Nouveau groupe'),
+                                    style: IconButton.styleFrom(
+                                      side: const BorderSide(color: Nuit.trait),
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: _createGroup,
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      size: 20,
+                                      color: Nuit.soft,
                                     ),
                                   ),
-                                  selected: _filter == i,
-                                  backgroundColor: Colors.transparent,
-                                  selectedColor: Nuit.main.withValues(
-                                    alpha: .34,
-                                  ),
-                                  side: BorderSide(
-                                    color: _filter == i
-                                        ? Nuit.aqua.withValues(alpha: .45)
-                                        : Nuit.trait,
-                                  ),
-                                  labelStyle: TextStyle(
-                                    fontFamily: 'Figtree',
-                                    fontSize: 14.5,
-                                    color: _filter == i ? Nuit.fort : Nuit.soft,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  onSelected: (_) =>
-                                      setState(() => _filter = i),
-                                ),
-                                const SizedBox(width: 8),
                               ],
-                              if (!groups)
-                                IconButton(
-                                  tooltip: tr('Nouveau groupe'),
-                                  style: IconButton.styleFrom(
-                                    side: const BorderSide(color: Nuit.trait),
-                                  ),
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: _createGroup,
-                                  icon: const Icon(
-                                    Icons.add_rounded,
-                                    size: 20,
-                                    color: Nuit.soft,
-                                  ),
-                                ),
-                            ],
+                            ),
                           ),
-                        ),
                         if (_loadError != null)
                           ListTile(
                             leading: const Icon(Icons.cloud_off_outlined),
@@ -1848,7 +1811,7 @@ class _HomePageState extends State<HomePage> {
                             onTap: () =>
                                 setState(() => _filter = _filter == 5 ? 0 : 5),
                           ),
-                        if (_requestCount > 0)
+                        if (_requestCount > 0 && query.isEmpty)
                           ListTile(
                             leading: const Icon(
                               Icons.person_add_alt_1_outlined,
@@ -1890,6 +1853,8 @@ class _HomePageState extends State<HomePage> {
                           ),
                         if (chats.isEmpty &&
                             _found.isEmpty &&
+                            _foundPlaces.isEmpty &&
+                            !_seeking &&
                             _loadError == null)
                           Padding(
                             padding: const EdgeInsets.all(32),
@@ -1902,7 +1867,9 @@ class _HomePageState extends State<HomePage> {
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
-                                  query.isNotEmpty || _filter != 0
+                                  query.isNotEmpty
+                                      ? 'Aucun résultat. Essaie avec son @nom d’utilisateur ou son numéro.'
+                                      : _filter != 0
                                       ? 'Aucune discussion ne correspond.'
                                       : groups
                                       ? 'Aucun groupe pour le moment.'
@@ -1915,20 +1882,6 @@ class _HomePageState extends State<HomePage> {
                         for (final chat in chats)
                           _buildChatTile(chat, isGroup: chat.kind == 'group'),
                         if (!groups && query.isNotEmpty) ...[
-                          if (_listing case final listing?
-                              when !listing.byName && !listing.pupil)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                              child: GlowRow(
-                                icon: Icons.person_search_rounded,
-                                color: Nuit.bleu,
-                                title: 'Chercher des personnes par leur nom',
-                                subtitle: 'Activer la recherche',
-                                onTap: _chooseListing,
-                              ),
-                            ),
                           if (_found.isNotEmpty)
                             const Padding(
                               padding: EdgeInsets.fromLTRB(16, 16, 16, 2),
@@ -1942,12 +1895,37 @@ class _HomePageState extends State<HomePage> {
                             ),
                           for (final person in _found) _personTile(person),
                         ],
+                        if (query.isNotEmpty) ...[
+                          if (_foundPlaces.isNotEmpty)
+                            const Padding(
+                              padding: EdgeInsets.fromLTRB(16, 16, 16, 2),
+                              child: Text(
+                                'Groupes et communautés',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          for (final place in _foundPlaces) _placeTile(place),
+                          if (_seeking)
+                            const Padding(
+                              padding: EdgeInsets.all(20),
+                              child: Center(
+                                child: SizedBox.square(
+                                  dimension: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.4,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                         if (!groups &&
                             query.isEmpty &&
                             (_filter == 0 || _filter == 4)) ...[
                           ..._contactSection(),
                           ..._suggestionSection(),
-                          ..._peopleSection(),
                         ],
                         if (groups && query.isEmpty && _filter == 0)
                           const SchoolGroups(),

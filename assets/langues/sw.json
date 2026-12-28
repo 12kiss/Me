@@ -2592,5 +2592,16 @@
 "La classe": "Darasa",
 "Terminer le direct": "Maliza kipindi",
 "Présence au direct": "Mahudhurio ya kipindi",
-"présents": "waliohudhuria"
+"présents": "waliohudhuria",
+"As-tu 18 ans ou plus ?": "Una miaka 18 au zaidi?",
+"Si oui, les gens te trouvent en écrivant ton nom dans la recherche. Ton numéro et ton e-mail restent cachés. Avant 18 ans, seule ton école te voit.": "Kama ndiyo, watu watakupata kwa kuandika jina lako kwenye utafutaji. Nambari na barua pepe yako hubaki siri. Chini ya miaka 18, shule yako tu ndiyo inakuona.",
+"Oui, 18 ans ou plus": "Ndiyo, miaka 18 au zaidi",
+"Groupes et communautés": "Vikundi na jumuiya",
+"Aucun résultat. Essaie avec son @nom d’utilisateur ou son numéro.": "Hakuna matokeo. Jaribu @jina la mtumiaji au nambari yake.",
+"Être trouvé par mon nom": "Kupatikana kwa jina langu",
+"Dans la barre de recherche. Votre numéro et votre e-mail restent cachés.": "Kwenye sehemu ya kutafuta. Nambari na barua pepe yako hubaki siri.",
+"Visible dans la recherche": "Inaonekana kwenye utafutaji",
+"On voit son nom et le nombre de membres, jamais les messages.": "Watu wanaona jina na idadi ya wanachama, kamwe si ujumbe.",
+"La recherche par nom est réservée aux personnes de 18 ans ou plus.": "Utafutaji kwa jina ni kwa watu wa miaka 18 au zaidi.",
+"Écrivez le début du nom de la personne. Avec votre école, vos camarades et vos enseignants apparaissent ici.": "Andika mwanzo wa jina la mtu. Ukiwa na shule yako, wenzako na walimu wako huonekana hapa."
 }

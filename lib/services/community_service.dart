@@ -140,6 +140,13 @@ class CommunityService {
     'p_approval': c.approval,
   });
 
+  Future<bool> findable(String id) =>
+      _call<bool>('is_findable', {'p_community': id});
+
+  /// La montrer, ou non, dans la barre de recherche.
+  Future<void> setFindable(String id, bool on) =>
+      _call<void>('findable', {'p_community': id, 'p_on': on});
+
   Future<CommunityLook?> look(String code) async {
     final row = await _call<Map<dynamic, dynamic>?>('look', {'p_code': code});
     return row == null
