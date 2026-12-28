@@ -1033,23 +1033,25 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
     };
     final tabs = SizedBox(
       height: 52,
-      child: ListView(
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(
           horizontal: sideRoom(context, most: 828),
           vertical: 6,
         ),
-        children: [
-          for (final entry in parts.entries)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(entry.value),
-                selected: _part == entry.key,
-                onSelected: (_) => setState(() => _part = entry.key),
+        child: Row(
+          children: [
+            for (final entry in parts.entries)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(entry.value),
+                  selected: _part == entry.key,
+                  onSelected: (_) => setState(() => _part = entry.key),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
     return Scaffold(
