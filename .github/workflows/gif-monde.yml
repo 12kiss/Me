@@ -1,0 +1,18 @@
+name: GIF du monde
+on:
+  push:
+    branches: ['essai/gif']
+permissions:
+  contents: write
+jobs:
+  preparer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q pillow && python3 -I tool/gif/monde.py site/gif
+      - run: |
+          git config user.name COLOMBE; git config user.email colombe@users.noreply.github.com
+          git add site/gif && git commit -qm "Emojis animés du monde" && git push -q origin HEAD:refs/heads/essai/gif-pret -f
