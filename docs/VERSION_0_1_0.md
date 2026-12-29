@@ -463,5 +463,5 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Chaque nuit, une copie chiffrée de la base, gardée quatorze jours. Voir `SAUVEGARDE_RESTAURATION.md`.
 - Quand l'application plante, `CrashService` garde l'erreur puis l'envoie (cinq par ouverture, vingt par jour). La base retire les adresses, les numéros et les textes cités, réunit les erreurs semblables et prévient les administrateurs.
 - Console : « Santé de COLOMBE » avec la dernière copie, la clé de secours et les pannes.
-- L'effacement automatique des comptes après 30 jours est prêt (`colombe-purge-comptes`), mais **aucune horloge ne le lance** : David doit d'abord le décider.
+- Chaque nuit à 3 h 47, `colombe-purge-comptes` efface pour toujours les comptes supprimés depuis plus de 30 jours (accord de David, 29 décembre 2026). Base : `20261231_horloge_effacement_comptes.sql`.
 - Base : `20261231_sauvegarde_pannes.sql`. Serveurs : `colombe-sauvegarde`, `colombe-purge-comptes`.
