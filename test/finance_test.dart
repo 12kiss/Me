@@ -248,7 +248,7 @@ void main() {
     List<FeeState> of(List<FeeRow> classes) => feesOf(
       'a',
       now: DateTime(2027, 1, 4),
-      fees: const [
+      fees: [
         {..._fee, 'year_id': 'y1'},
         {..._fee, 'id': 'g', 'year_id': 'y2'},
       ],
