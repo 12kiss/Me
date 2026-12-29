@@ -113,7 +113,7 @@ class Registry {
   Future<List<Line>> classes() async => List<Line>.from(
     await supabase
         .from('school_classes')
-        .select('id, name, year_id')
+        .select('id, name, year_id, school_years(starts_on, ends_on)')
         .eq('school_id', school)
         .order('name'),
   );

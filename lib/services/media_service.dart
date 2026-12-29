@@ -159,13 +159,13 @@ class MediaService {
     if (local != null) return local;
     if (media['gone'] == true) throw const MediaGone();
     final bytes = await supabase.storage
-        .from('colombe-files')
+        .from('${media['bucket'] ?? 'colombe-files'}')
         .download(media['path'].toString());
     await MediaStore.write(id, extension, bytes);
     unawaited(
       DeviceFiles.keep(id, DeviceFiles.mediaName(id, extension), bytes),
     );
-    if (!kIsWeb) {
+    if (!kIsWeb && media['bucket'] == null) {
       // Seulement une fois le fichier vraiment gardé dans cet appareil.
       unawaited(
         supabase

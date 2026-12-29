@@ -24,13 +24,14 @@ import '../widgets/parent_overview.dart';
 import '../services/registry.dart';
 import '../services/report_pdf.dart';
 import '../services/school_photos.dart';
+import '../services/school_work.dart';
 import '../widgets/school_photo.dart';
 import '../widgets/school_overview.dart';
 import 'campus_page.dart';
 import 'chat_page.dart';
-import 'contact_pages.dart';
 import 'fee_page.dart';
 import 'gradebook_page.dart';
+import 'news_page.dart';
 import 'notices_page.dart';
 import 'calendar_page.dart';
 import 'lesson_page.dart';
@@ -49,6 +50,7 @@ import 'school_identity_page.dart';
 import 'school_levels_page.dart';
 import 'school_plan_page.dart';
 import 'school_wizard_page.dart';
+import 'work_pages.dart';
 
 typedef SchoolRow = Map<String, dynamic>;
 
@@ -919,6 +921,80 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       _admin || widget.role == 'prefect' || widget.role == 'secretary';
   String get _school => widget.school;
   Registry get _registry => Registry(widget.school);
+  SchoolWork get _work => SchoolWork(widget.school);
+
+  /// L'année montrée : celle d'aujourd'hui, sinon la dernière.
+  String? _year;
+  String? get _shownYear {
+    final years = [...rows('school_years')]
+      ..sort((a, b) => '${b['starts_on']}'.compareTo('${a['starts_on']}'));
+    if (years.any((y) => _id(y) == _year)) return _year;
+    final today = isoDay(DateTime.now());
+    final now = years.where(
+      (y) =>
+          '${y['starts_on']}'.compareTo(today) <= 0 &&
+          '${y['ends_on']}'.compareTo(today) >= 0,
+    );
+    return (now.firstOrNull ?? years.firstOrNull)?['id']?.toString();
+  }
+
+  /// Les classes de l'année montrée ; les noms des anciennes restent connus.
+  List<SchoolRow> get _classes {
+    final year = _shownYear;
+    return [
+      for (final c in rows('school_classes'))
+        if (year == null || c['year_id'] == null || c['year_id'] == year) c,
+    ];
+  }
+
+  Map<String, String> get _classOptions => {
+    for (final c in _classes) _id(c): _label(c),
+  };
+
+  /// Seulement ce qui touche l'année montrée.
+  List<SchoolRow> _ofYear(String table) {
+    final ids = {for (final c in _classes) c['id']};
+    return [
+      for (final r in rows(table))
+        if (r['class_id'] == null || ids.contains(r['class_id'])) r,
+    ];
+  }
+
+  Widget _yearChoice() {
+    final years = rows('school_years');
+    if (years.length < 2) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DropdownButtonFormField<String>(
+        initialValue: _shownYear,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: tr('Année scolaire')),
+        items: [
+          for (final y in years)
+            DropdownMenuItem(value: _id(y), child: Text.user(_label(y))),
+        ],
+        onChanged: (v) => setState(() => _year = v),
+      ),
+    );
+  }
+
+  void _news([Set<String>? classes]) => _push(
+    NewsPage(
+      campus: Campus(_school),
+      work: _work,
+      onItem: _openItem,
+      plans: _registers,
+      classes: classes,
+    ),
+  );
+
+  Widget _newsTile() => GlowTile(
+    icon: Icons.campaign_rounded,
+    color: Nuit.rose,
+    title: 'Fil de l’école',
+    subtitle: 'Annonces, documents, agenda',
+    onTap: _news,
+  );
 
   /// Le registre, quand mon rôle me laisse le lire.
   List<SchoolRow> _people = const [];
@@ -1159,14 +1235,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       SchoolField(
         'class_id',
         'Classe',
-        options: options('school_classes'),
-        optional: _admin,
+        options: _classOptions,
+        optional: _admin || _office,
       ),
       SchoolField(
         'subject_id',
         'Matière',
         options: options('school_subjects'),
-        optional: _admin,
+        optional: _admin || _office,
       ),
       const SchoolField(
         'resource_url',
@@ -1342,6 +1418,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               subtitle: _registers ? 'Inscrire, classer, codes' : 'Le registre',
               onTap: _register,
             ),
+            _newsTile(),
             if (_registers) ...[
               GlowTile(
                 icon: Icons.pending_actions_rounded,
@@ -1597,16 +1674,20 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     );
   }
 
-  Future<void> _contact() async {
-    final chosen = await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(builder: (_) => const FindPeoplePage()),
-    );
-    if (chosen == null || !mounted) return;
+  Future<void> _contact(String child) => _push(
+    SchoolContactsPage(
+      work: _work,
+      student: child,
+      roles: memberRoles,
+      onWrite: _write,
+    ),
+  );
+
+  Future<void> _write(String user, String name) async {
     try {
       final conversation = await supabase.rpc(
         'create_direct_conversation',
-        params: {'other_user_id': chosen['id']},
+        params: {'other_user_id': user},
       );
       if (!mounted) return;
       await Navigator.push(
@@ -1614,8 +1695,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         MaterialPageRoute(
           builder: (_) => ChatPage(
             conversationId: conversation.toString(),
-            title: (chosen['display_name'] ?? 'Discussion').toString(),
-            counterpartId: chosen['id']?.toString(),
+            title: name,
+            counterpartId: user,
           ),
         ),
       );
@@ -1689,7 +1770,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       SchoolField(
         'class',
         'Classe (vide = toute l’école)',
-        options: options('school_classes'),
+        options: _classOptions,
         optional: true,
       ),
       const SchoolField('due', 'À payer avant le', kind: FieldKind.day),
@@ -1796,19 +1877,59 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
 
   Future<void> _openItem(SchoolRow item) async {
     if (!mounted) return;
+    final editor = _admin || _teacher || _registers;
+    final late =
+        DateTime.tryParse('${item['due_at']}')?.isBefore(DateTime.now()) ??
+        false;
+    final copy = rows('school_submissions')
+        .where((r) => r['item_id'] == _id(item) && r['student_id'] == _me)
+        .firstOrNull;
+    if (!editor) unawaited(SchoolWork.read(_id(item)));
+    final readers = editor && item['published'] == true
+        ? SchoolWork.readers(_id(item))
+        : null;
     final action = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(_label(item)),
         content: SingleChildScrollView(
-          child: Text(
-            (item['body'] ?? '').toString() +
-                (item['resource_url'] == null
-                    ? ''
-                    : '\n${item['resource_url']}') +
-                (item['max_attempts'] == null
-                    ? ''
-                    : '\n\n${tr('Remises possibles')} : ${item['max_attempts']}'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                (item['body'] ?? '').toString() +
+                    (item['resource_url'] == null
+                        ? ''
+                        : '\n${item['resource_url']}') +
+                    (item['max_attempts'] == null
+                        ? ''
+                        : '\n\n${tr('Remises possibles')} : ${item['max_attempts']}'),
+              ),
+              if (readers != null)
+                FutureBuilder(
+                  future: readers,
+                  builder: (_, seen) => seen.data == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            'Vu par ${seen.data!.read} personne(s) sur ${seen.data!.total}',
+                            style: const TextStyle(color: Nuit.soft),
+                          ),
+                        ),
+                ),
+              if (widget.role == 'student' &&
+                  item['kind'] == 'assignment' &&
+                  late &&
+                  copy == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text(
+                    'La date est passée : écris à ton professeur.',
+                    style: TextStyle(color: Nuit.attention),
+                  ),
+                ),
+            ],
           ),
         ),
         actions: [
@@ -1821,20 +1942,23 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               onPressed: () => Navigator.pop(context, 'download'),
               child: const Text('Télécharger le fichier'),
             ),
-          if (_admin || _teacher)
+          if (editor)
             TextButton(
               onPressed: () => Navigator.pop(context, 'attach'),
               child: const Text('Joindre un fichier'),
             ),
-          if (_admin || _teacher)
+          if (editor)
             TextButton(
               onPressed: () => Navigator.pop(context, 'edit'),
               child: const Text('Modifier'),
             ),
-          if (widget.role == 'student' && item['kind'] == 'assignment')
+          if (widget.role == 'student' &&
+              item['kind'] == 'assignment' &&
+              !late &&
+              copy?['score'] == null)
             FilledButton(
               onPressed: () => Navigator.pop(context, 'submit'),
-              child: const Text('Répondre'),
+              child: Text(copy == null ? 'Répondre' : 'Refaire ma copie'),
             ),
         ],
       ),
@@ -1886,56 +2010,51 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       }
       return;
     }
-    if (action != 'submit') return;
-    final data = await schoolForm(context, 'Réponse au devoir', const [
-      SchoolField('answer', 'Réponse'),
-    ]);
-    if (data == null) return;
-    final existing = rows('school_submissions')
-        .where(
-          (r) =>
-              r['item_id'] == _id(item) &&
-              r['student_id'] == supabase.auth.currentUser!.id,
-        )
-        .firstOrNull;
-    await _run(() async {
-      if (existing != null) {
-        await supabase
-            .from('school_submissions')
-            .update({'answer': data['answer']})
-            .eq('id', _id(existing))
-            .select()
-            .single();
-      } else {
-        await supabase.from('school_submissions').insert({
-          'school_id': _school,
-          'item_id': _id(item),
-          'student_id': supabase.auth.currentUser!.id,
-          'answer': data['answer'],
-        });
-      }
-      // Le rappel de ce devoir n'est plus utile.
-      NoticeService.soon();
-    });
+    if (action != 'submit' || !mounted) return;
+    final done = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SubmitPage(
+          item: item,
+          before: copy,
+          send: (answer, kept, added) => _work.submit(
+            _id(item),
+            submission: copy == null ? null : _id(copy),
+            answer: answer,
+            kept: kept,
+            added: added,
+          ),
+        ),
+      ),
+    );
+    if (done != true || !mounted) return;
+    // Le rappel de ce devoir n'est plus utile.
+    NoticeService.soon();
+    CalendarService.changes.value++;
+    await _load(silent: true);
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Copie rendue.')));
+    }
   }
 
-  Future<void> _grade(SchoolRow submission) async {
-    final data = await schoolForm(context, 'Corriger la remise', const [
-      SchoolField('score', 'Note', kind: FieldKind.number),
-      SchoolField('feedback', 'Commentaire', optional: true),
-    ]);
-    if (data == null) return;
-    await _run(
-      () => supabase.rpc(
+  Future<void> _grade(SchoolRow submission) => _push(
+    CopyPage(
+      item: rows('school_items')
+          .where((i) => i['id'] == submission['item_id'])
+          .firstOrNull,
+      copy: submission,
+      name: _name(submission['student_id']),
+      grade: (score, feedback) => supabase.rpc(
         'colombe_grade',
         params: {
           'p_submission': _id(submission),
-          'p_score': num.parse(data['score']!),
-          'p_feedback': data['feedback'],
+          'p_score': score,
+          'p_feedback': feedback,
         },
       ),
-    );
-  }
+    ),
+  );
 
   Future<void> _payment() async {
     await Navigator.push<void>(
@@ -2088,21 +2207,16 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     await _print(reports, 'bulletins-de-la-classe-COLOMBE.pdf');
   }
 
+  void _openCampus() => _push(
+    CampusPage(campus: Campus(_school), role: widget.role, onItem: _openItem),
+  );
+
   Widget _campusTile() => GlowTile(
     icon: Icons.account_balance_rounded,
     color: Nuit.violet,
     title: 'Cours et modules',
     subtitle: 'Leçons, progression, canal',
-    onTap: () => Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CampusPage(
-          campus: Campus(_school),
-          role: widget.role,
-          onItem: _openItem,
-        ),
-      ),
-    ),
+    onTap: _openCampus,
   );
 
   void _openClassChat(SchoolRow row) {
@@ -2311,7 +2425,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
 
   void _followStudents() => _openList(
     'Suivi par élève',
-    rows('school_enrollments'),
+    _ofYear('school_enrollments'),
     Nuit.orange,
     tap: _openStudent,
     label: (r) =>
@@ -2348,9 +2462,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     MaterialPageRoute(
       builder: (_) => SchoolHoursPage(
         school: _school,
-        classes: {
-          for (final r in rows('school_classes')) '${r['id']}': '${r['name']}',
-        },
+        classes: {for (final r in _classes) '${r['id']}': '${r['name']}'},
       ),
     ),
   );
@@ -2472,10 +2584,11 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               onTap: _results,
             ),
             _campusTile(),
+            _newsTile(),
             GlowTile(
-              icon: Icons.videocam_rounded,
+              icon: Icons.calendar_view_week_rounded,
               color: Nuit.rouge,
-              title: 'Cours',
+              title: 'Horaire des cours',
               onTap: () => _show('Cours en ligne', _courses()),
             ),
             GlowTile(
@@ -2491,7 +2604,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               title: 'Groupes de classe',
               onTap: () => _openList(
                 'Ma classe',
-                rows('school_classes'),
+                _classes,
                 Nuit.cyan,
                 tap: _openClassChat,
               ),
@@ -2584,10 +2697,11 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               onTap: () => _show('Mes devoirs', _homework()),
             ),
             _campusTile(),
+            _newsTile(),
             GlowTile(
-              icon: Icons.videocam_rounded,
+              icon: Icons.calendar_view_week_rounded,
               color: Nuit.rose,
-              title: 'Mes cours',
+              title: 'Mon horaire',
               subtitle: '${upcoming.length} à venir',
               onTap: () => _show('Cours en ligne', _courses()),
             ),
@@ -2626,7 +2740,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               title: 'Ma classe',
               onTap: () => _openList(
                 'Ma classe',
-                rows('school_classes'),
+                _classes,
                 Nuit.cyan,
                 tap: _openClassChat,
               ),
@@ -2759,6 +2873,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                 padding: const EdgeInsets.all(12),
                 children: [
                   SchoolToday(_school),
+                  if (_admin || _teacher || _office) _yearChoice(),
                   if (widget.role == 'student') _studentOverview(),
                   if (_admin || _teacher) _staffSpace(),
                   if (_office) _officeSpace(),
@@ -2784,6 +2899,23 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       life: (child, name) => Column(
                         children: [
                           _photoRow(child),
+                          GlowRow(
+                            icon: Icons.campaign_rounded,
+                            color: Nuit.rose,
+                            title: 'Fil de l’école',
+                            subtitle: 'Annonces, documents, agenda',
+                            onTap: () => _news({
+                              for (final e in rows('school_enrollments'))
+                                if (e['user_id'] == child) '${e['class_id']}',
+                            }),
+                          ),
+                          GlowRow(
+                            icon: Icons.account_balance_rounded,
+                            color: Nuit.violet,
+                            title: 'Cours et modules',
+                            subtitle: 'Ce que la classe apprend',
+                            onTap: _openCampus,
+                          ),
                           GlowRow(
                             icon: Icons.bar_chart_rounded,
                             color: Nuit.bleu,
@@ -2838,7 +2970,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                     ),
                     _section(
                       'Cours, devoirs et annonces',
-                      rows('school_items'),
+                      _ofYear('school_items'),
                       add: _admin || _teacher ? _item : null,
                       tap: _openItem,
                       label: (r) =>
@@ -2850,8 +2982,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                         rows('school_submissions'),
                         tap: _admin || _teacher ? _grade : null,
                         label: (r) =>
-                            (r['answer'] ?? '').toString() +
-                            (r['score'] == null ? '' : ' · ${r['score']}'),
+                            '${_name(r['student_id'])} · ${options('school_items')[r['item_id']] ?? ''}${r['score'] == null ? '' : ' · ${points(r['score'])}'}',
                       ),
                       _section(
                         'Bulletins',
@@ -3017,7 +3148,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                     ),
                     _section(
                       'Classes',
-                      rows('school_classes'),
+                      _classes,
                       tap: (r) => _change('school_classes', r, 'Classe', [
                         SchoolField('name', 'Nom', initial: _label(r)),
                       ]),
@@ -3062,7 +3193,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                           SchoolField(
                             'class_id',
                             'Classe',
-                            options: options('school_classes'),
+                            options: _classOptions,
                           ),
                           SchoolField(
                             'subject_id',

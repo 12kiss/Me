@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../ui.dart';
 
 import '../services/ai_memory.dart';
+import '../config/supabase_config.dart';
 import '../services/colombe_ai_service.dart';
 import '../services/guides.dart';
 import '../services/media_service.dart';
@@ -42,6 +43,10 @@ class _AiAssistantPageState extends State<AiAssistantPage>
   bool _preparing = false;
   AiFile? _file;
 
+  /// Mes devoirs et mes notes, envoyés seulement si je le demande.
+  String _school = '';
+  bool _withSchool = false;
+
   /// La discussion en cours, gardée si la personne le veut bien.
   String? _chat;
   AiChat? _last;
@@ -69,11 +74,21 @@ class _AiAssistantPageState extends State<AiAssistantPage>
     unawaited(_wakeIfWanted());
     unawaited(ColombeAiService.warm());
     unawaited(_findLast());
+    unawaited(_findSchool());
     final question = widget.question?.trim() ?? '';
     if (question.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _ask(question);
       });
+    }
+  }
+
+  Future<void> _findSchool() async {
+    try {
+      final found = await supabase.rpc('colombe_school_context');
+      if (mounted && found is String) setState(() => _school = found);
+    } catch (_) {
+      // Sans école, le choix ne s'affiche pas.
     }
   }
 
@@ -441,9 +456,17 @@ class _AiAssistantPageState extends State<AiAssistantPage>
           audio: audio == null
               ? null
               : (bytes: audio.bytes, type: audio.contentType),
-          history: history.length > 8
-              ? history.sublist(history.length - 8)
-              : history,
+          history: [
+            if (_withSchool && _school.isNotEmpty)
+              {
+                'role': 'user',
+                'text':
+                    'Pour m’aider, voici mes devoirs et mes notes à l’école :\n${_school.length > 1400 ? _school.substring(0, 1400) : _school}',
+              },
+            ...history.length > 7
+                ? history.sublist(history.length - 7)
+                : history,
+          ],
         ).listen(
           (piece) {
             if (!mounted) return;
@@ -773,6 +796,19 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                       icon: const Icon(Icons.close_rounded),
                     ),
                   ],
+                ),
+              ),
+            if (_school.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: FilterChip(
+                    avatar: const Icon(Icons.school_rounded, size: 18),
+                    label: const Text('Avec mes devoirs et mes notes'),
+                    selected: _withSchool,
+                    onSelected: (v) => setState(() => _withSchool = v),
+                  ),
                 ),
               ),
             SafeArea(

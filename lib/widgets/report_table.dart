@@ -80,7 +80,7 @@ class ReportTable extends StatelessWidget {
                 Text(
                   line['total_max'] == null
                       ? 'Aucune note'
-                      : 'sur ${points(line['total_max'])} · classe : ${points(line['class_percent'])} %',
+                      : 'sur ${points(line['total_max'])} · classe : ${points(line['class_percent'])} %${line['credits'] == null ? '' : ' · ${points(line['credits'])} ${tr('crédits')}'}',
                   style: TextStyle(color: soft, fontSize: 12),
                 ),
                 if ((line['remark'] ?? '').toString().isNotEmpty)

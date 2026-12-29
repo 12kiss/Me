@@ -87,7 +87,7 @@ class ParentOverview extends StatefulWidget {
   final String Function(String) nameFor;
   final ValueChanged<ParentRow> onOpenItem, onJustify, onSign, onDownload;
   final ValueChanged<ParentRow> onRemove;
-  final VoidCallback onContact;
+  final ValueChanged<String> onContact;
   final DateTime? now;
 
   /// La vie de l'enfant : félicitations, journée et fiche santé.
@@ -422,7 +422,7 @@ class _ParentOverviewState extends State<ParentOverview> {
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: widget.onContact,
+          onPressed: () => widget.onContact(child),
           icon: const Icon(Icons.chat_bubble_outline),
           label: const Text('Écrire à l’école'),
         ),

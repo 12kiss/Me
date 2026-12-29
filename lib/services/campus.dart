@@ -25,6 +25,8 @@ String campusError(Object error) {
     ('student_invalid', 'Cet élève n’est plus dans la classe.'),
     ('roll_day', 'Choisissez un jour récent, pas un jour à venir.'),
     ('remark_invalid', 'Texte trop long : 400 lettres au plus.'),
+    ('event_invalid', 'Vérifiez le titre et les heures.'),
+    ('file_missing', 'Un fichier n’est pas arrivé. Réessayez.'),
     ('live_running', 'Un direct est déjà ouvert dans ce cours.'),
     ('live_ended', 'Ce direct est terminé.'),
     ('live_not_started', 'Ce direct n’a pas encore commencé.'),
@@ -91,6 +93,18 @@ class Campus {
         .select()
         .eq('course_id', course)
         .order('created_at', ascending: false),
+  );
+
+  /// Annonces, leçons et documents publiés, du plus récent au plus ancien.
+  Future<List<Line>> published() async => List<Line>.from(
+    await supabase
+        .from('school_items')
+        .select()
+        .eq('school_id', school)
+        .eq('published', true)
+        .inFilter('kind', ['announcement', 'lesson', 'resource'])
+        .order('created_at', ascending: false)
+        .limit(300),
   );
 
   Future<List<Line>> people(String course) async => List<Line>.from(

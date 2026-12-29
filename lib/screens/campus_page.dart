@@ -336,7 +336,7 @@ class _CourseCard extends StatelessWidget {
   }
 }
 
-enum _Part { lessons, live, homework, channel, follow }
+enum _Part { lessons, documents, live, homework, channel, follow }
 
 /// Un cours : ses modules, ses devoirs, son canal et le suivi.
 class CampusCoursePage extends StatefulWidget {
@@ -358,7 +358,11 @@ class CampusCoursePage extends StatefulWidget {
 
 class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
   late Line _course = widget.course;
-  List<Line> _modules = [], _homework = [], _people = [], _lives = [];
+  List<Line> _modules = [],
+      _homework = [],
+      _documents = [],
+      _people = [],
+      _lives = [];
   _Part _part = _Part.lessons;
 
   String get _id => _t(_course['id']);
@@ -375,7 +379,8 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
       if (widget.role != 'parent') widget.campus.people(_id),
     ]);
     _modules = all[0];
-    _homework = all[1];
+    _homework = all[1].where((i) => i['kind'] == 'assignment').toList();
+    _documents = all[1].where((i) => i['kind'] != 'assignment').toList();
     _lives = all[2];
     if (all.length > 3) _people = all[3];
   }
@@ -831,6 +836,22 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
     ],
   );
 
+  /// Ce que le professeur a publié avec « Programmer » : tout est dans le cours.
+  Widget _documentsView() => Column(
+    children: [
+      for (final item in _documents)
+        GlowRow(
+          icon: item['kind'] == 'lesson'
+              ? Icons.menu_book_rounded
+              : Icons.description_rounded,
+          color: Nuit.bleu,
+          title: _t(item['title']),
+          subtitle: item['published'] == true ? null : 'Brouillon',
+          onTap: widget.onItem == null ? null : () => widget.onItem!(item),
+        ),
+    ],
+  );
+
   Widget _homeworkView() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -916,6 +937,7 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
   Widget build(BuildContext context) {
     final parts = {
       _Part.lessons: 'Leçons',
+      if (_documents.isNotEmpty) _Part.documents: 'Documents',
       if (widget.role != 'parent') _Part.live: 'Direct',
       _Part.homework: 'Devoirs',
       if (widget.role != 'parent') _Part.channel: 'Canal',
@@ -979,6 +1001,7 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
                       () => switch (_part) {
                         _Part.live => _liveView(),
                         _Part.homework => _homeworkView(),
+                        _Part.documents => _documentsView(),
                         _Part.follow => _followView(),
                         _ => _lessonsView(),
                       },

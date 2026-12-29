@@ -136,7 +136,7 @@ void main() {
               onJustify: (r) => calls.add('justifier ${r['day']}'),
               onSign: (r) => calls.add('signer ${r['id']}'),
               onDownload: (r) => calls.add('pdf ${r['id']}'),
-              onContact: () => calls.add('écrire'),
+              onContact: (_) => calls.add('écrire'),
               onRemove: (r) => calls.add('retirer ${r['id']}'),
             ),
           ),

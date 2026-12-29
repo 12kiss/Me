@@ -47,6 +47,19 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
     for (final c in _classes) _t(c['id']): _t(c['name']),
   };
 
+  /// Où l'on inscrit : l'année en cours, ou toutes si aucune ne court.
+  Map<String, String> get _open {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final now = {
+      for (final c in _classes)
+        if (c['school_years'] case final Map year)
+          if ('${year['starts_on']}'.compareTo(today) <= 0 &&
+              '${year['ends_on']}'.compareTo(today) >= 0)
+            _t(c['id']): _t(c['name']),
+    };
+    return now.isEmpty ? _names : now;
+  }
+
   @override
   Future<void> read() async {
     _data = await widget.registry.people();
@@ -113,7 +126,7 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
   SchoolField _classField([String initial = '']) => SchoolField(
     'class',
     'Classe',
-    options: _names,
+    options: _open,
     initial: initial == '-' ? '' : initial,
   );
 
@@ -141,11 +154,7 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
   Future<void> _import() async {
     final data = await schoolForm(context, 'Coller une liste', [
       _classField(_class),
-      const SchoolField(
-        'list',
-        'Nom ; M ou F ; date ; matricule',
-        lines: 10,
-      ),
+      const SchoolField('list', 'Nom ; M ou F ; date ; matricule', lines: 10),
     ]);
     if (data == null || !mounted) return;
     final list = readPupils(data['list']!);
@@ -299,7 +308,7 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
         'to',
         'Entre en',
         options: {
-          for (final c in _names.entries)
+          for (final c in _open.entries)
             if (!now.contains(c.key)) c.key: c.value,
         },
         optional: now.isNotEmpty,
@@ -359,7 +368,7 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
     );
   }
 
-  Future<void> _open(Line p) async {
+  Future<void> _show(Line p) async {
     final pupil = p['role'] == 'student', former = p['role'] == 'former';
     final classes = List<String>.from(p['classes'] as List);
     final born = DateTime.tryParse(_t(p['born_on']));
@@ -514,7 +523,7 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
                     value: '',
                     child: Text('Toute l’école'),
                   ),
-                  for (final c in _names.entries)
+                  for (final c in _open.entries)
                     DropdownMenuItem(value: c.key, child: Text.user(c.value)),
                   const DropdownMenuItem(
                     value: '-',
@@ -570,7 +579,7 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
                   for (final c in p['classes'] as List) _names[c] ?? '',
                   if (p['account'] != true) tr('sans compte'),
                 ].join(' · '),
-                onTap: () => _open(p),
+                onTap: () => _show(p),
               ),
             if (shown.length > 200)
               const Text('Cherchez un nom pour voir les autres.'),
