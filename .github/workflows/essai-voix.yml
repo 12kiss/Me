@@ -17,8 +17,6 @@ jobs:
         with:
           node-version: '22'
       - run: flutter pub get; flutter analyze || echo ANALYSE; flutter test || echo TESTS
-      - run: flutter build web --base-href /Me/app/ --no-wasm-dry-run
       - run: |
-          npm install --no-save --no-package-lock playwright
-          npx playwright install --with-deps chromium
-          sudo apt-get install -y -q poppler-utils >/dev/null; node tool/site/ecole.mjs || node tool/site/ecole.mjs; pip install -q pillow; for f in build/ecrans/*.png; do n=$(basename $f .png); python3 -c "import sys,io,base64;from PIL import Image;i=Image.open('$f').convert('RGB');i.thumbnail((360,760));b=io.BytesIO();i.save(b,'JPEG',quality=60);t=base64.b64encode(b.getvalue()).decode();[print('IMG','ca_'+'$n',k//6000,t[k:k+6000]) for k in range(0,len(t),6000)]"; done
+          flutter test --update-goldens tool/apercu/orbe_test.dart; pip install -q pillow
+          for f in tool/apercu/orbe_*.png; do n=$(basename $f .png); python3 -c "import io,base64;from PIL import Image;i=Image.open('$f').convert('RGB').crop((0,200,1600,600));b=io.BytesIO();i.save(b,'JPEG',quality=88);t=base64.b64encode(b.getvalue()).decode();[print('IMG','ca_'+'$n',k//6000,t[k:k+6000]) for k in range(0,len(t),6000)]"; done

@@ -19,6 +19,7 @@ import '../widgets/chat_motion.dart';
 import '../widgets/guide_card.dart';
 import '../widgets/media_content.dart';
 import '../widgets/nuit.dart';
+import '../widgets/voice_orb.dart';
 import 'ai_history_page.dart';
 import 'ai_voice_page.dart';
 import 'lesson_page.dart';
@@ -580,7 +581,17 @@ class _AiAssistantPageState extends State<AiAssistantPage>
                         padding: const EdgeInsets.all(28),
                         child: Column(
                           children: [
-                            const DoveOrb(),
+                            Semantics(
+                              button: true,
+                              label: tr('Parler à voix haute'),
+                              child: GestureDetector(
+                                onTap: _talk,
+                                child: const VoiceOrb(
+                                  mood: VoiceMood.listening,
+                                  size: 220,
+                                ),
+                              ),
+                            ),
                             const SizedBox(height: 6),
                             FilledButton.icon(
                               onPressed: _talk,

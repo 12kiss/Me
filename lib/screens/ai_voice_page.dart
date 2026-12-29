@@ -135,6 +135,7 @@ class AiVoicePage extends StatefulWidget {
 
 class _AiVoicePageState extends State<AiVoicePage> {
   final _level = ValueNotifier<double>(0);
+  bool _measuring = false;
   final _speaker = RTCVideoRenderer();
   RTCPeerConnection? _peer;
   RTCDataChannel? _events;
@@ -328,7 +329,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
         }
       });
       _meter = Timer.periodic(
-        const Duration(milliseconds: 140),
+        const Duration(milliseconds: 70),
         (_) => unawaited(_measure(peer)),
       );
     } on _VoiceProblem catch (problem) {
@@ -766,6 +767,8 @@ class _AiVoicePageState extends State<AiVoicePage> {
 
   /// Le volume de celui qui parle fait onduler la colombe.
   Future<void> _measure(RTCPeerConnection peer) async {
+    if (_measuring) return;
+    _measuring = true;
     try {
       var loud = 0.0;
       for (final report in await peer.getStats()) {
@@ -785,6 +788,8 @@ class _AiVoicePageState extends State<AiVoicePage> {
       }
     } catch (_) {
       // Sans mesure, la colombe garde son mouvement doux.
+    } finally {
+      _measuring = false;
     }
   }
 
@@ -853,7 +858,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
                           child: VoiceOrb(
                             mood: _started ? _mood : VoiceMood.listening,
                             level: _level,
-                            size: _shown == null && _links.isEmpty ? 280 : 150,
+                            size: _shown == null && _links.isEmpty ? 320 : 170,
                           ),
                         ),
                       ),
