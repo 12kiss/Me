@@ -446,3 +446,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - `colombe-ai` : recherche unique, écriture directe entre adultes, codes de l'école, cartes de chaque rôle, cours, direct, finances, documents, université. Le guide « Être trouvé par les autres », qui décrivait un ancien écran, est retiré.
 - L'assistant ne voit ni les notes ni les dossiers : seulement ce que la personne écrit, joint ou ajoute.
 - Les guides en images se lisent en anglais, swahili et lingala.
+
+## Site : l'école en détail (29 décembre 2026)
+
+- Page « Pour les écoles » : onze domaines avec de vrais écrans (`tool/site/ecole.mjs`), sécurité des données et mise en place corrigée (l'équipe COLOMBE crée l'établissement).
+- Quatorze écrans de plus dans « Découvrir », treize réponses de plus dans l'aide, confidentialité complétée. La version de l'application ne change pas.

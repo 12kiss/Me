@@ -11,7 +11,7 @@ const page = async (role, name, ...touches) => { const p = await ouvre(role); fo
 
 const K = uid(52), T = uid(200), noms = ['Amani', 'Baraka', 'Chance', 'Divine', 'Espoir', 'Furaha', 'Grâce'].map(n => n + ' Exemple'), pupils = noms.map((name, i) => ({ id: uid(210 + i), name }));
 tables.school_photos = [{ student_id: me, path: 'x' }];
-rpc.colombe_school_people = { manage: true, admin: false, people: [...pupils.map((p, i) => ({ ...p, role: 'student', account: i % 3 === 0, number: `26-000${i + 1}`, sex: i % 2 ? 'F' : 'M', born_on: '2014-03-0' + (i + 1), classes: [K] })), { id: uid(12), name: 'Prof. Samuel', role: 'teacher', account: true, classes: [] }] };
+rpc.colombe_school_people = { manage: true, admin: false, people: [...pupils.map((p, i) => ({ ...p, role: 'student', account: i % 3 === 0, number: `26-000${i + 1}`, sex: i % 2 ? 'F' : 'M', born_on: '2014-03-0' + (i + 1), classes: [K] })), { id: me, name: 'David Exemple', role: 'student', account: true, number: '26-0008', classes: [K] }, { id: uid(12), name: 'Prof. Samuel', role: 'teacher', account: true, classes: [] }] };
 rpc.colombe_school_desk = { admin: false, today: ago(0).slice(0, 10), teachers: [], terms: [{ id: T, name: 'Trimestre 2', year_id: uid(201), starts_on: ago(20000).slice(0, 10), ends_on: ago(-90000).slice(0, 10), closed_at: null }], classes: [{ id: K, name: '6e A', year_id: uid(201), year: '2026-2027', current: true, head: 'Prof. Samuel', results: true, roll: true, called: false, pupils: 7, subjects: [{ id: uid(61), name: 'Maths' }] }] };
 rpc.colombe_roll = { taken_at: null, off: null, pupils: pupils.map((p, i) => ({ ...p, status: ['present', 'present', 'late', 'present', 'absent', 'present', 'present'][i], reason: null, justified: false })) };
 const cours = [['Maths', 'Prof. Samuel', '07:30', '08:20', 'Salle 1'], ['Français', 'Mme Nadia', '08:20', '09:10', 'Salle 1'], ['Physique', 'Prof. Samuel', '09:30', '10:20', 'Labo'], ['Biologie', 'Mme Nadia', '10:20', '11:10', 'Labo'], ['Histoire', 'M. Patrick', '11:10', '12:00', 'Salle 1']];
@@ -25,7 +25,7 @@ tables.school_terms = [{ id: T, school_id: school, name: 'Trimestre 2' }]; table
 tables.school_report_cards = [{ id: uid(230), school_id: school, class_id: K, student_id: me, term_id: T, published: true, summary: 'Points obtenus : 221,5 / 300 · Moyenne : 73,83 % · Place : 3 / 34 · Mention : Bien', percent: 73.83, rank: 3, class_size: 34, conduct: 'TB', remark: 'Élève sérieux et ponctuel.', validated_at: ago(2000) }];
 rpc.colombe_student_marks = [];
 const devoir = tables.school_items.find(i => i.title === 'Fractions');
-rpc.colombe_quiz = { id: devoir.id, title: 'Quiz : l’Ituri', body: 'Réponds sans ton livre.', teacher: false, max: 6, count: 3, left: 1, over: false, done: false, minutes: 10, started_at: new Date(Date.now() + 25e3).toISOString(), now: new Date().toISOString(), copies: [], questions: [['one', 'Quel est le chef-lieu de l’Ituri ?', ['Bunia', 'Kisangani', 'Goma']], ['many', 'Quels lacs touchent la RDC ?', ['Albert', 'Tanganyika', 'Tchad']], ['text', 'Combien de provinces compte la RDC ?', []]].map(([kind, body, choices], i) => ({ id: uid(601 + i), kind, body, choices, points: 2, answer: null, given: null, right: false, why: '' })) };
+rpc.colombe_quiz = { id: devoir.id, title: 'Quiz : l’Ituri', body: 'Réponds sans ton livre.', teacher: false, max: 6, count: 3, left: 1, over: false, done: false, minutes: 10, started_at: new Date(Date.now()).toISOString(), now: new Date().toISOString(), copies: [], questions: [['one', 'Quel est le chef-lieu de l’Ituri ?', ['Bunia', 'Kisangani', 'Goma']], ['many', 'Quels lacs touchent la RDC ?', ['Albert', 'Tanganyika', 'Tchad']], ['text', 'Combien de provinces compte la RDC ?', []]].map(([kind, body, choices], i) => ({ id: uid(601 + i), kind, body, choices, points: 2, answer: null, given: null, right: false, why: '' })) };
 rpc.colombe_courses = [{ id: uid(72), school_id: school, class_id: K, subject_id: uid(61), title: 'Algorithmique', about: 'Comprendre un problème, l’écrire en étapes, puis le vérifier.', credits: 6, published: true, lessons: 4, done: 2, unread: 0 }]; rpc.colombe_course_people = [];
 const lesson = (n, title, position, minutes, done, more = {}) => ({ id: uid(n), title, position, minutes, published: true, body: 'Une variable est une boîte qui porte un nom.', resource_url: null, object_path: null, audio_path: null, school_lesson_progress: done ? [{ student_id: me }] : [], ...more });
 tables.school_modules = [{ id: uid(75), course_id: uid(72), title: 'Les bases', position: 0, school_lessons: [lesson(80, 'Les variables', 0, 12, true, { audio_path: 'a/b/c/1_l.m4a', audio_ms: 420000 }), lesson(81, 'Les conditions', 1, 15, true)] }, { id: uid(76), course_id: uid(72), title: 'Répéter', position: 1, school_lessons: [lesson(82, 'Les boucles', 0, 20, false), lesson(83, 'Exercices guidés', 1, 30, false)] }];
@@ -46,11 +46,12 @@ await page('student', 'fil', 'Fil de l’école');
 // Une carte de cours et les onglets n'ont pas de nom seul : on touche leur place.
 const place = (x, y) => async p => { await p.mouse.click(x, y); await p.waitForTimeout(2000); };
 await page('student', 'module', 'Cours et modules', place(215, 310));
-await page('student', 'question', 'Cours et modules', place(215, 310), place(295, 82));
+await page('student', 'question', 'Cours et modules', place(215, 310), place(410, 82));
 devoir.quiz = true; await page('student', 'quiz', 'Devoirs', 'Maths · Fractions');
 tables.schools = [{ ...tables.schools[0], name: 'Université Exemple', levels: ['university'] }];
 await page('student', 'credits', 'Mon parcours', place(203, 79));
 tables.schools = [{ ...tables.schools[0], name: 'Institut Exemple', levels: ['secondary'] }];
 tables.school_parent_links = [{ id: uid(330), school_id: school, parent_id: me, student_id: uid(11), child_name: 'Amina', relation: 'father', status: 'accepted' }]; tables.school_enrollments = [{ school_id: school, class_id: K, user_id: uid(11) }];
+tables.school_attendance.push(...Array.from({ length: 16 }, (_, i) => ({ school_id: school, class_id: K, student_id: uid(11), day: ago(1440 * i).slice(0, 10), status: i === 4 ? 'absent' : 'present' })));
 await page('parent', 'parent');
 await browser.close(); server.close();
