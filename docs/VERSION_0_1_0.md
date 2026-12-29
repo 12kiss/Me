@@ -412,3 +412,14 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Nouvelle année : copie les classes, les périodes, les maxima, les professeurs, les cours, les leçons et l'emploi du temps. Ni les élèves ni les notes : ils passent avec les décisions.
 - Quiz : un devoir avec `quiz = true`. Les questions et les réponses sont dans le schéma `private` ; l'élève reçoit la correction après son dernier essai ou la date limite. La note va seule dans les cotes, la meilleure copie compte, et une bonne réponse corrigée fait recompter toutes les copies.
 - Base : `20261229_horaire_annee_quiz.sql`.
+
+## Mise à jour 69 : finances, documents, statistiques et grandes écoles
+
+- Un frais appartient à une année (`school_fees.year_id`) : un ancien élève ne reçoit pas les frais de l'année suivante. `private.fee_owed()` est le seul calcul de ce que chacun doit.
+- Réductions (`school_fee_discounts`) : la direction seule les accorde. Caisse (`school_cash`) : entrées, dépenses et salaires s'ajoutent ou s'annulent, jamais réécrits. Les salaires ne se voient que par la direction et la personne ; la caisse voit le montant sans le nom, pour que son solde reste juste.
+- Retards : rappel à la famille, une fois tous les trois jours au plus.
+- L'argent ne passe pas par l'application. Le paiement en ligne des frais attend le compte marchand FlexPay.
+- Documents : cartes d'élève (le code ne porte que le matricule), attestations, listes, palmarès, Excel. Le cachet ne sort que pour la direction.
+- Statistiques (`colombe_school_stats`) : comptées par la base, pour la direction et le préfet.
+- Grandes écoles : tables lues par morceaux de 1 000 lignes (`everyRow`), fiche d'élève et paiements lus à l'ouverture, listes avec recherche.
+- Base : `20261230_finances_statistiques.sql`.

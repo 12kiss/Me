@@ -37,8 +37,9 @@ class _Bars extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
+                    Flexible(
                       child: Text.user(
                         name,
                         maxLines: 1,
@@ -137,7 +138,7 @@ class _StatsPageState extends State<StatsPage> with SchoolReads {
               ),
             const SizedBox(height: 8),
             GlowGrid(
-              height: 118,
+              height: 148,
               children: [
                 _tile(
                   'Élèves',
