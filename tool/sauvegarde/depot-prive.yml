@@ -1,0 +1,61 @@
+# À mettre dans le dépôt privé 12kiss/COLOMBE-sauvegardes : .github/workflows/sauvegarde.yml
+name: Copie de COLOMBE
+on:
+  schedule:
+    - cron: '43 2 * * *'
+  workflow_dispatch:
+permissions:
+  id-token: write
+jobs:
+  copie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          cat > copie.mjs <<'FIN'
+          import { mkdir, writeFile } from 'node:fs/promises';
+          const url = 'https://tcwztbxkuuogwjhtykyl.supabase.co/functions/v1/colombe-sauvegarde';
+          // La carte d'identité dure quelques minutes : une neuve toutes les deux minutes.
+          let card, until = 0;
+          const ask = async (body, raw) => {
+            if (Date.now() > until) {
+              const r = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=colombe-sauvegarde`, { headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } });
+              card = (await r.json()).value; until = Date.now() + 120000;
+            }
+            for (let turn = 1; ; turn++) {
+              const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${card}` }, body: JSON.stringify(body) });
+              if (r.ok) return raw ? Buffer.from(await r.arrayBuffer()) : r.json();
+              if (turn === 3) throw new Error(`Refus ${r.status} pour ${body.what}`);
+              await new Promise((done) => setTimeout(done, turn * 3000));
+            }
+          };
+          const { day, files } = await ask({ what: 'liste' });
+          await mkdir('copie/fichiers', { recursive: true });
+          for (const name of files) await writeFile(`copie/${name}`, await ask({ what: 'morceau', name: `${day}/${name}` }, true));
+          let count = 0;
+          if (new Date().getUTCDay() === 0 || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+            for (let after = ''; ;) {
+              const page = (await ask({ what: 'fichiers', after })).files;
+              for (const f of page) await writeFile(`copie/fichiers/${String(++count).padStart(6, '0')}.bin`, await ask({ what: 'fichier', bucket: f.bucket, name: f.name }, true));
+              if (page.length < 1000) break;
+              after = page.at(-1).key;
+            }
+          }
+          await writeFile('jour.txt', day);
+          console.log(`Copie du ${day} : ${files.length} morceaux, ${count} fichiers.`);
+          FIN
+          node copie.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: colombe-${{ github.run_id }}
+          path: copie
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+      - name: Dire que la copie est arrivée
+        run: |
+          CARTE=$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=colombe-sauvegarde" | jq -r .value)
+          curl -sS --fail -X POST https://tcwztbxkuuogwjhtykyl.supabase.co/functions/v1/colombe-sauvegarde -H 'Content-Type: application/json' -H "Authorization: Bearer $CARTE" -d "{\"what\":\"fini\",\"day\":\"$(cat jour.txt)\"}"

@@ -7,6 +7,7 @@ import '../utils/ui_helpers.dart';
 import 'live_page.dart';
 import 'project_ai_page.dart';
 import '../services/project_ai.dart';
+import '../widgets/health_section.dart';
 import '../widgets/live_dashboard.dart';
 import '../widgets/nuit.dart';
 
@@ -186,6 +187,7 @@ class _PlatformConsolePageState extends State<PlatformConsolePage> {
               padding: const EdgeInsets.all(16),
               children: [
                 if (_live != null) LiveDashboard(data: _live!),
+                const HealthSection(),
                 GlowRow(
                   icon: Icons.insights_rounded,
                   color: Nuit.vert,

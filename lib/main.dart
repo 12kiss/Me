@@ -8,6 +8,7 @@ import 'config/supabase_config.dart';
 import 'screens/feature_hub_page.dart';
 import 'screens/login_page.dart';
 import 'screens/security_page.dart';
+import 'services/crash_service.dart';
 import 'services/language_service.dart';
 import 'services/notice_service.dart';
 import 'services/screen_service.dart';
@@ -21,6 +22,7 @@ import 'widgets/water_ripple.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  CrashService.start();
   await Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
@@ -29,6 +31,7 @@ Future<void> main() async {
   await NuitTheme.load();
   await WallpaperService.load();
   await ScreenService.load();
+  unawaited(CrashService.send());
   runApp(const ColombeApp());
 }
 
@@ -53,6 +56,9 @@ class _ColombeAppState extends State<ColombeApp> {
       (event) {
         if (event.event == AuthChangeEvent.signedOut) {
           unawaited(NoticeService.forget());
+        }
+        if (event.event == AuthChangeEvent.signedIn) {
+          unawaited(CrashService.send());
         }
         if (!mounted) return;
         setState(() {

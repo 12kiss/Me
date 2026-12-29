@@ -457,3 +457,11 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - `VoiceOrb` refait : `OrbLife` calcule le mouvement (testé sans écran), le dessin suit. Elle aspire les sons quand elle écoute, tourbillonne quand elle réfléchit, envoie des vagues quand elle parle, dort quand le micro est coupé, et suit le doigt.
 - Avec « moins d'animations » ou l'économie de batterie, elle bouge lentement au lieu de s'arrêter.
 - Le volume est lu deux fois plus souvent. La même colombe est sur l'accueil de COLOMBE IA et sur le site.
+
+## Mise à jour 75 : sauvegardes et alerte de panne
+
+- Chaque nuit, une copie chiffrée de la base, gardée quatorze jours. Voir `SAUVEGARDE_RESTAURATION.md`.
+- Quand l'application plante, `CrashService` garde l'erreur puis l'envoie (cinq par ouverture, vingt par jour). La base retire les adresses, les numéros et les textes cités, réunit les erreurs semblables et prévient les administrateurs.
+- Console : « Santé de COLOMBE » avec la dernière copie, la clé de secours et les pannes.
+- L'effacement automatique des comptes après 30 jours est prêt (`colombe-purge-comptes`), mais **aucune horloge ne le lance** : David doit d'abord le décider.
+- Base : `20261231_sauvegarde_pannes.sql`. Serveurs : `colombe-sauvegarde`, `colombe-purge-comptes`.

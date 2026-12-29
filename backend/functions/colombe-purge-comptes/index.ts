@@ -6,22 +6,14 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-const same = (a: string, b: string) => {
-  if (a.length !== b.length) return false;
-  let difference = 0;
-  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return difference === 0;
-};
-
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
-  const secret = Deno.env.get("COLOMBE_CRON_SECRET") ?? "";
-  if (secret.length < 32) return json(503, { error: "not_configured" });
-  if (!same(request.headers.get("x-colombe-cron") ?? "", secret)) return json(401, { error: "unauthorized" });
-
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Le mot de passe des tâches est né dans le coffre de la base, qui le vérifie.
+  const { data: known } = await admin.rpc("colombe_task_ok", { p_secret: request.headers.get("x-colombe-cron") ?? "" });
+  if (known !== true) return json(401, { error: "unauthorized" });
   const { data: due, error } = await admin.rpc("colombe_accounts_to_purge");
   if (error) return json(503, { error: "list_unavailable" });
 
