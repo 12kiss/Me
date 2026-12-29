@@ -423,3 +423,15 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Statistiques (`colombe_school_stats`) : comptées par la base, pour la direction et le préfet.
 - Grandes écoles : tables lues par morceaux de 1 000 lignes (`everyRow`), fiche d'élève et paiements lus à l'ouverture, listes avec recherche.
 - Base : `20261230_finances_statistiques.sql`.
+
+## Mise à jour 70 : université, forums, leçons audio et direct complet
+
+- Inscription à un cours d'une autre promotion (`school_course_students`) : le professeur ouvre le cours, fixe les places et accepte. L'étudiant accepté voit les leçons, les devoirs, le canal et le direct de ce cours seulement.
+- Crédits (`school_course_results`) : un cours est validé à 10 sur 20, la moyenne tient compte des crédits. Le relevé avec cachet ne sort que pour la direction.
+- Mémoire (`private.school_theses`) : sujet, directeur, chapitres, dépôt, défense. Lu par l'étudiant, son directeur, la direction et le préfet.
+- Forums : une question, des réponses, la bonne réponse marquée. Une réponse retirée est cachée, pas effacée.
+- Leçons audio : enregistrées dans l'application ou jointes ; elles s'écoutent sans Internet une fois gardées.
+- Direct : salle d'attente, petits groupes (de 2 à 8 salles, micro ouvert, sans caméra), sous-titres et replay.
+- Sous-titres : la voix du professeur s'écrit seule dans Chrome sur ordinateur (français, anglais, swahili) ; partout ailleurs il tape la phrase. La fonction `colombe-sous-titres` traduit une seule fois par langue pour toute la classe, 600 demandes par jour au plus, avec la clé OpenAI du projet.
+- Replay : COLOMBE n'enregistre pas le direct. Le professeur ajoute un lien ou un fichier de 25 Mo au plus et confirme l'accord des personnes qu'on entend.
+- Base : `20261230_universite_direct.sql`. Serveurs : `colombe-live`, `colombe-sous-titres`.
