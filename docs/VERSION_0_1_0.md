@@ -451,3 +451,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Page « Pour les écoles » : onze domaines avec de vrais écrans (`tool/site/ecole.mjs`), sécurité des données et mise en place corrigée (l'équipe COLOMBE crée l'établissement).
 - Quatorze écrans de plus dans « Découvrir », treize réponses de plus dans l'aide, confidentialité complétée. La version de l'application ne change pas.
+
+## Mise à jour 73 : la colombe de l'IA vit
+
+- `VoiceOrb` refait : `OrbLife` calcule le mouvement (testé sans écran), le dessin suit. Elle aspire les sons quand elle écoute, tourbillonne quand elle réfléchit, envoie des vagues quand elle parle, dort quand le micro est coupé, et suit le doigt.
+- Avec « moins d'animations » ou l'économie de batterie, elle bouge lentement au lieu de s'arrêter.
+- Le volume est lu deux fois plus souvent. La même colombe est sur l'accueil de COLOMBE IA et sur le site.

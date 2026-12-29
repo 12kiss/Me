@@ -507,7 +507,6 @@ class _OrbPainter extends CustomPainter {
           at(head + way * i * .085),
           at(head + way * (i + 1) * .085),
           Paint()
-            ..strokeCap = StrokeCap.round
             ..strokeWidth = .6 + 2.2 * fade
             ..blendMode = blend
             ..color = tint(ring * 2, .75 * fade * fade * life.glow),
