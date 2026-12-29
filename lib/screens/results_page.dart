@@ -156,7 +156,7 @@ class _ResultsPageState extends State<ResultsPage> with SchoolReads {
             ),
             if (_admin && _term != null) ...[
               GlowGrid(
-                height: 132,
+                height: 160,
                 children: [
                   GlowTile(
                     icon: Icons.tune_rounded,

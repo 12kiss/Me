@@ -18,7 +18,7 @@ class SchoolChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.only(top: 6, bottom: 8),
     child: DropdownButtonFormField<String>(
       key: ValueKey('$label $value ${rows.length}'),
       initialValue: rows.any((r) => r['id'] == value) ? value : null,
