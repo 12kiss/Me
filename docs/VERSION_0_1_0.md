@@ -435,3 +435,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Sous-titres : la voix du professeur s'écrit seule dans Chrome sur ordinateur (français, anglais, swahili) ; partout ailleurs il tape la phrase. La fonction `colombe-sous-titres` traduit une seule fois par langue pour toute la classe, 600 demandes par jour au plus, avec la clé OpenAI du projet.
 - Replay : COLOMBE n'enregistre pas le direct. Le professeur ajoute un lien ou un fichier de 25 Mo au plus et confirme l'accord des personnes qu'on entend.
 - Base : `20261230_universite_direct.sql`. Serveurs : `colombe-live`, `colombe-sous-titres`.
+
+## Mise à jour 71 : l'école en quatre langues
+
+- Les textes des mises à jour 65 à 70 sont traduits en anglais, swahili et lingala, avec les titres des notifications. Les PDF officiels (bulletin, attestation, relevé) restent en français.
+- Le lingala et le swahili doivent être relus par une personne qui les parle chaque jour.
