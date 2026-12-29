@@ -1928,11 +1928,7 @@ class _JournalPageState extends State<JournalPage> with SchoolReads {
     'head': 'Titulaire',
     'program': 'Maxima',
     'member': 'Membre',
-    'memberships': 'Membre',
-    'enrollments': 'Inscription',
-    'teacher_assignments': 'Affectation',
     'pupil': 'Élève',
-    'parent': 'Parent',
   };
   static const _acts = {
     'insert': 'ajout',

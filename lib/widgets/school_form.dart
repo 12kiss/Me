@@ -132,7 +132,9 @@ class _SchoolFormState extends State<_SchoolForm> {
                   child: field.options == null
                       ? TextFormField(
                           controller: _controllers[field.key],
-                          minLines: field.lines > 1 ? 3 : null,
+                          minLines: field.lines > 1
+                              ? (field.lines < 3 ? field.lines : 3)
+                              : null,
                           maxLines: field.lines,
                           readOnly: _dated(field),
                           onTap: _dated(field) ? () => _pickDate(field) : null,
