@@ -24,6 +24,7 @@ import '../widgets/parent_overview.dart';
 import '../services/registry.dart';
 import '../services/report_pdf.dart';
 import '../services/school_photos.dart';
+import '../services/school_plan.dart';
 import '../services/school_work.dart';
 import '../widgets/school_photo.dart';
 import '../widgets/school_overview.dart';
@@ -42,6 +43,9 @@ import 'school_chat_page.dart';
 import 'payment_page.dart';
 import 'people_page.dart';
 import 'plan_payment_page.dart';
+import 'quiz_pages.dart';
+import 'timetable_page.dart';
+import 'year_end_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
 import 'school_directory_page.dart';
@@ -996,6 +1000,83 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     onTap: _news,
   );
 
+  Widget _timetableTile(String title) => GlowTile(
+    icon: Icons.calendar_view_week_rounded,
+    color: Nuit.rouge,
+    title: title,
+    subtitle: 'Chaque jour de la semaine',
+    onTap: _timetable,
+  );
+  void _timetable() => _push(TimetablePage(plan: SchoolPlan(_school)));
+
+  Widget _yearEndTile() => GlowTile(
+    icon: Icons.school_rounded,
+    color: Nuit.vert,
+    title: 'Fin d’année',
+    subtitle: 'Décisions, passage, nouvelle année',
+    onTap: () => _push(
+      YearEndPage(
+        plan: SchoolPlan(_school),
+        classes: _classes,
+        years: _admin ? rows('school_years') : const [],
+      ),
+    ),
+  );
+
+  /// Un quiz se crée dans mes classes et mes matières seulement.
+  Future<void> _newQuiz([SchoolRow? quiz]) async {
+    List<SchoolRow> classes = const [];
+    await _run(() async {
+      final desk = await _grades.desk();
+      classes = [
+        for (final c in List<SchoolRow>.from(desk['classes'] as List))
+          if ((c['current'] == true || c['id'] == quiz?['class_id']) &&
+              (c['subjects'] as List).isNotEmpty)
+            c,
+      ];
+    });
+    if (!mounted) return;
+    if (classes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Il faut d’abord une classe et une matière.'),
+        ),
+      );
+      return;
+    }
+    await _push(QuizEditorPage(classes: classes, quiz: quiz));
+  }
+
+  Widget _quizTile() => GlowTile(
+    icon: Icons.quiz_rounded,
+    color: Nuit.violet,
+    title: 'Nouveau quiz',
+    subtitle: 'Corrigé tout seul',
+    onTap: _newQuiz,
+  );
+
+  /// Les enfants que je suis, dans la classe de ce contenu.
+  List<SchoolRow> _childrenIn(Object? klass) => [
+    for (final l in _myChildren)
+      if (rows(
+        'school_enrollments',
+      ).any((e) => e['user_id'] == l['student_id'] && e['class_id'] == klass))
+        {'id': l['student_id'], 'name': _name(l['student_id'])},
+  ];
+
+  Widget _decisionOf(Object? student) {
+    final found =
+        rows('school_decisions')
+            .where(
+              (d) => d['student_id'] == student && d['published_at'] != null,
+            )
+            .toList()
+          ..sort(
+            (a, b) => '${b['published_at']}'.compareTo('${a['published_at']}'),
+          );
+    return found.isEmpty ? const SizedBox.shrink() : DecisionRow(found.first);
+  }
+
   /// Le registre, quand mon rôle me laisse le lire.
   List<SchoolRow> _people = const [];
   Grades get _grades => Grades(widget.school);
@@ -1045,6 +1126,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         'school_parent_links',
         'school_fees',
         'school_fee_payments',
+        'school_decisions',
         if (_registers) 'school_membership_requests',
         if (_admin) ...[
           'school_memberships',
@@ -1437,6 +1519,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                 onTap: _parentsList,
               ),
             ],
+            _timetableTile('Emploi du temps'),
             if (role != 'cashier')
               GlowTile(
                 icon: Icons.fact_check_rounded,
@@ -1476,6 +1559,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                     _show('Bulletins', _reports(rows('school_report_cards'))),
               ),
               _campusTile(),
+              _quizTile(),
+              _yearEndTile(),
             ],
             if (role == 'cashier') ...[
               GlowTile(
@@ -1878,6 +1963,16 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   Future<void> _openItem(SchoolRow item) async {
     if (!mounted) return;
     final editor = _admin || _teacher || _registers;
+    if (item['quiz'] == true) {
+      if (!editor) unawaited(SchoolWork.read(_id(item)));
+      return _push(
+        QuizPage(
+          item: _id(item),
+          students: _parentOnly ? _childrenIn(item['class_id']) : const [],
+          onEdit: _newQuiz,
+        ),
+      );
+    }
     final late =
         DateTime.tryParse('${item['due_at']}')?.isBefore(DateTime.now()) ??
         false;
@@ -2585,10 +2680,13 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             ),
             _campusTile(),
             _newsTile(),
+            _timetableTile('Emploi du temps'),
+            _quizTile(),
+            if (_admin) _yearEndTile(),
             GlowTile(
-              icon: Icons.calendar_view_week_rounded,
-              color: Nuit.rouge,
-              title: 'Horaire des cours',
+              icon: Icons.podcasts_rounded,
+              color: Nuit.cyan,
+              title: 'Cours programmés',
               onTap: () => _show('Cours en ligne', _courses()),
             ),
             GlowTile(
@@ -2698,13 +2796,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             ),
             _campusTile(),
             _newsTile(),
-            GlowTile(
-              icon: Icons.calendar_view_week_rounded,
-              color: Nuit.rose,
-              title: 'Mon horaire',
-              subtitle: '${upcoming.length} à venir',
-              onTap: () => _show('Cours en ligne', _courses()),
-            ),
+            _timetableTile('Mon emploi du temps'),
             GlowTile(
               icon: Icons.fact_check_rounded,
               color: Nuit.vert,
@@ -2757,6 +2849,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           ],
         ),
         const SizedBox(height: 10),
+        _decisionOf(_me),
         StudentLife(
           school: _school,
           student: supabase.auth.currentUser?.id ?? '',
@@ -2899,6 +2992,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       life: (child, name) => Column(
                         children: [
                           _photoRow(child),
+                          _decisionOf(child),
+                          GlowRow(
+                            icon: Icons.calendar_view_week_rounded,
+                            color: Nuit.rouge,
+                            title: 'Emploi du temps',
+                            subtitle: 'Chaque jour de la semaine',
+                            onTap: _timetable,
+                          ),
                           GlowRow(
                             icon: Icons.campaign_rounded,
                             color: Nuit.rose,

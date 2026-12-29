@@ -9,6 +9,15 @@ enum BellKind {
   final String label;
 }
 
+/// Un cours de l'emploi du temps, dans la journée.
+typedef DayLesson = ({
+  DateTime at,
+  DateTime end,
+  String title,
+  String people,
+  String room,
+});
+
 typedef Bell = ({BellKind kind, DateTime at});
 
 /// Ce qui se passe maintenant, et ce qui vient après.
@@ -40,6 +49,7 @@ class SchoolDay {
     this.child = '',
     this.off,
     required this.bells,
+    this.lessons = const [],
   });
 
   factory SchoolDay.fromMap(Map<dynamic, dynamic> row) {
@@ -63,6 +73,16 @@ class SchoolDay {
         ])
           if (at(key) case final time?) (kind: kind, at: time),
       ],
+      lessons: [
+        for (final l in (row['lessons'] as List?) ?? const [])
+          (
+            at: DateTime.parse(l['starts'].toString()).toLocal(),
+            end: DateTime.parse(l['ends'].toString()).toLocal(),
+            title: l['title'].toString(),
+            people: l['with']?.toString() ?? '',
+            room: l['room']?.toString() ?? '',
+          ),
+      ],
     );
   }
 
@@ -72,6 +92,7 @@ class SchoolDay {
   /// Le nom du congé, quand il n'y a pas cours.
   final String? off;
   final List<Bell> bells;
+  final List<DayLesson> lessons;
 
   /// L'enfant d'abord pour un parent, sinon la classe et l'école.
   String get title => [

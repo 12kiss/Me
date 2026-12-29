@@ -4,7 +4,7 @@ import '../services/language_service.dart';
 
 import '../screens/school_wizard_page.dart' show isoDay, shownDay;
 
-enum FieldKind { text, day, moment, number }
+enum FieldKind { text, day, moment, time, number }
 
 class SchoolField {
   const SchoolField(
@@ -56,9 +56,19 @@ class _SchoolFormState extends State<_SchoolForm> {
     for (final field in widget.fields) {
       _values[field.key] = field.initial;
       if (field.options == null) {
-        _controllers[field.key] = TextEditingController(text: field.initial);
+        _controllers[field.key] = TextEditingController(text: _shown(field));
       }
     }
+  }
+
+  static String _shown(SchoolField field) {
+    final at = DateTime.tryParse(field.initial)?.toLocal();
+    return switch (field.kind) {
+      FieldKind.day when at != null => shownDay(at),
+      FieldKind.moment when at != null =>
+        '${shownDay(at)} à ${at.hour} h ${at.minute.toString().padLeft(2, '0')}',
+      _ => field.initial,
+    };
   }
 
   @override
@@ -70,10 +80,26 @@ class _SchoolFormState extends State<_SchoolForm> {
   }
 
   bool _dated(SchoolField field) =>
-      field.kind == FieldKind.day || field.kind == FieldKind.moment;
+      field.kind == FieldKind.day ||
+      field.kind == FieldKind.moment ||
+      field.kind == FieldKind.time;
 
   /// Le calendrier remplit le champ ; la valeur envoyée garde le format du serveur.
   Future<void> _pickDate(SchoolField field) async {
+    if (field.kind == FieldKind.time) {
+      final parts = (_values[field.key] ?? '').split(':');
+      final hour = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(
+          hour: int.tryParse(parts.first) ?? 8,
+          minute: parts.length < 2 ? 0 : int.tryParse(parts[1]) ?? 0,
+        ),
+      );
+      if (hour == null || !mounted) return;
+      _values[field.key] = _controllers[field.key]!.text =
+          '${hour.hour.toString().padLeft(2, '0')}:${hour.minute.toString().padLeft(2, '0')}';
+      return;
+    }
     final current =
         DateTime.tryParse(_values[field.key] ?? '')?.toLocal() ??
         DateTime.now();
@@ -146,7 +172,11 @@ class _SchoolFormState extends State<_SchoolForm> {
                           decoration: InputDecoration(
                             labelText: translate(context, field.label),
                             suffixIcon: _dated(field)
-                                ? const Icon(Icons.event_outlined)
+                                ? Icon(
+                                    field.kind == FieldKind.time
+                                        ? Icons.schedule_rounded
+                                        : Icons.event_outlined,
+                                  )
                                 : null,
                           ),
                           validator: (value) => _check(field, value),

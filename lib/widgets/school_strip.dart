@@ -111,10 +111,63 @@ class SchoolStrip extends StatelessWidget {
               ],
             ),
           ],
+          if (day.lessons.isNotEmpty) const SizedBox(height: 10),
+          for (final lesson in day.lessons)
+            _Lesson(
+              lesson,
+              now:
+                  today && !now.isBefore(lesson.at) && now.isBefore(lesson.end),
+              past: today && !now.isBefore(lesson.end),
+            ),
         ],
       ),
     );
   }
+}
+
+/// Un cours du jour : l'heure, la matière, avec qui et dans quelle salle.
+class _Lesson extends StatelessWidget {
+  const _Lesson(this.lesson, {required this.now, required this.past});
+  final DayLesson lesson;
+  final bool now, past;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 50,
+          child: Text.user(
+            clockOf(lesson.at),
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: now
+                  ? Nuit.bon
+                  : past
+                  ? Nuit.soft
+                  : Nuit.text,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text.user(
+            [
+              lesson.title,
+              if (lesson.people.isNotEmpty) lesson.people,
+              if (lesson.room.isNotEmpty) lesson.room,
+              if (now) tr('maintenant'),
+            ].join(' · '),
+            style: TextStyle(
+              fontWeight: now ? FontWeight.w800 : FontWeight.w500,
+              color: past ? Nuit.soft : Nuit.text,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Bar extends StatelessWidget {

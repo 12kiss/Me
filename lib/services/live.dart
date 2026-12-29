@@ -37,6 +37,8 @@ class Live {
     'school_live_sessions',
     'school_assessments',
     'school_roll_calls',
+    'school_timetable',
+    'school_decisions',
   ];
 
   static RealtimeChannel? _channel;

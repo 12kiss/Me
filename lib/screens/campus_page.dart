@@ -14,6 +14,7 @@ import '../widgets/school_form.dart';
 import '../widgets/school_reads.dart';
 import '../widgets/school_spaces.dart';
 import 'live_room_page.dart';
+import 'quiz_pages.dart';
 import 'school_wizard_page.dart' show shownDay;
 
 String _t(Object? value) => value?.toString() ?? '';
@@ -473,6 +474,20 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
     );
   }
 
+  void _addQuiz() => go(
+    QuizEditorPage(
+      classes: [
+        {
+          'id': _course['class_id'],
+          'name': '',
+          'subjects': [
+            {'id': _course['subject_id'], 'name': _course['title']},
+          ],
+        },
+      ],
+    ),
+  );
+
   Future<void> _addHomework() async {
     final data = await schoolForm(context, 'Donner un devoir', const [
       SchoolField('title', 'Titre'),
@@ -873,9 +888,11 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
                   if (mounted) await load();
                 },
           child: ListTile(
-            leading: const GlowIcon(
-              Icons.assignment_rounded,
-              color: Nuit.orange,
+            leading: GlowIcon(
+              item['quiz'] == true
+                  ? Icons.quiz_rounded
+                  : Icons.assignment_rounded,
+              color: item['quiz'] == true ? Nuit.violet : Nuit.orange,
               size: 42,
             ),
             title: Text.user(_t(item['title'])),
@@ -897,6 +914,15 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
             onPressed: _addHomework,
             icon: const Icon(Icons.add_rounded),
             label: const Text('Donner un devoir'),
+          ),
+        ),
+      if (_staff)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: OutlinedButton.icon(
+            onPressed: _addQuiz,
+            icon: const Icon(Icons.quiz_rounded),
+            label: const Text('Créer un quiz'),
           ),
         ),
     ],
