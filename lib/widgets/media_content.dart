@@ -387,7 +387,11 @@ class VoiceRecorderBar extends StatefulWidget {
     required this.path,
     required this.onDone,
     required this.onCancel,
+    this.most = maxVoiceDuration,
   });
+
+  /// Une leçon audio dure plus longtemps qu'un message.
+  final Duration most;
 
   /// Emplacement temporaire du fichier (vide dans un navigateur).
   final Future<String> Function(String extension) path;
@@ -445,7 +449,7 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> {
           .onAmplitudeChanged(const Duration(milliseconds: 120))
           .listen((value) => _levels.add(value.current));
       _tick = Timer.periodic(const Duration(milliseconds: 200), (_) {
-        if (_watch.elapsed >= maxVoiceDuration) unawaited(_finish());
+        if (_watch.elapsed >= widget.most) unawaited(_finish());
         if (mounted) setState(() {});
       });
       setState(() => _started = true);

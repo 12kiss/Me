@@ -2,19 +2,27 @@ import 'dart:async';
 
 import '../ui.dart';
 
+import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/calendar.dart';
 import '../services/campus.dart';
 import '../services/notice_service.dart';
 import '../services/live_class.dart';
+import '../services/media_service.dart';
 import '../services/registry.dart';
+import '../services/university.dart';
+import '../widgets/lesson_audio.dart';
+import '../widgets/media_content.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_form.dart';
 import '../widgets/school_reads.dart';
 import '../widgets/school_spaces.dart';
+import 'forum_page.dart';
 import 'live_room_page.dart';
 import 'quiz_pages.dart';
+import 'replay_page.dart';
+import 'university_page.dart';
 import 'school_wizard_page.dart' show shownDay;
 
 String _t(Object? value) => value?.toString() ?? '';
@@ -337,7 +345,7 @@ class _CourseCard extends StatelessWidget {
   }
 }
 
-enum _Part { lessons, documents, live, homework, channel, follow }
+enum _Part { lessons, documents, live, homework, forum, channel, follow }
 
 /// Un cours : ses modules, ses devoirs, son canal et le suivi.
 class CampusCoursePage extends StatefulWidget {
@@ -608,7 +616,17 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
       [
         const SchoolField('title', 'Sujet du cours'),
         if (later)
-          const SchoolField('starts_at', 'Quand', kind: FieldKind.moment),
+          const SchoolField('starts_at', 'Quand', kind: FieldKind.moment)
+        else
+          const SchoolField(
+            'door',
+            'Entrée',
+            options: {
+              'open': 'La classe entre directement',
+              'wait': 'Salle d’attente : je fais entrer chacun',
+            },
+            initial: 'open',
+          ),
       ],
     );
     if (data == null) return;
@@ -621,6 +639,10 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
       ),
     );
     if (!later && session != null && mounted) {
+      if (data['door'] == 'wait') {
+        await act(() => widget.campus.waiting(session!, true));
+      }
+      if (!mounted) return;
       await _enter(session!, data['title']!);
     }
   }
@@ -693,16 +715,18 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
                   case final at?)
                 '${shownDay(at)}, ${'${at.hour}'.padLeft(2, '0')}:${'${at.minute}'.padLeft(2, '0')}',
               tr(live['ended_at'] != null ? 'Terminé' : 'Prévu'),
+              if (live['replay_at'] != null) tr('Replay'),
             ].join(' · '),
-            onTap: !_staff
-                ? null
-                : live['ended_at'] != null
+            onTap: live['ended_at'] != null
                 ? () => go(
-                    LivePresencePage(
+                    ReplayPage(
                       campus: widget.campus,
-                      session: _t(live['id']),
+                      live: live,
+                      staff: _staff,
                     ),
                   )
+                : !_staff
+                ? null
                 : () async {
                     if (await act(
                           () => widget.campus.startLive(_t(live['id'])),
@@ -928,7 +952,27 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
     ],
   );
 
-  Widget _followView() {
+  Widget _followView() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      GlowRow(
+        icon: Icons.app_registration_rounded,
+        color: Nuit.cyan,
+        title: 'Inscriptions et crédits',
+        subtitle: 'Autres promotions, note finale, relevé',
+        onTap: () => go(
+          CourseDeskPage(
+            university: University(widget.campus.school),
+            course: _id,
+            title: _t(_course['title']),
+          ),
+        ),
+      ),
+      _progressView(),
+    ],
+  );
+
+  Widget _progressView() {
     final lessons = _published;
     final students = _people.where((p) => p['role'] == 'student').toList();
     if (students.isEmpty) {
@@ -969,6 +1013,8 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
       if (_documents.isNotEmpty) _Part.documents: 'Documents',
       if (widget.role != 'parent') _Part.live: 'Direct',
       _Part.homework: 'Devoirs',
+      if (widget.role != 'parent' && _course['published'] == true)
+        _Part.forum: 'Questions',
       if (widget.role != 'parent') _Part.channel: 'Canal',
       if (_staff) _Part.follow: 'Suivi',
     };
@@ -1031,6 +1077,10 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
                         _Part.live => _liveView(),
                         _Part.homework => _homeworkView(),
                         _Part.documents => _documentsView(),
+                        _Part.forum => ForumView(
+                          campus: widget.campus,
+                          course: _id,
+                        ),
                         _Part.follow => _followView(),
                         _ => _lessonsView(),
                       },
@@ -1076,6 +1126,78 @@ class _CampusLessonPageState extends State<CampusLessonPage> {
   bool _busy = false;
 
   Line get _lesson => _lessons[_index];
+  bool _recording = false;
+
+  Future<String> _soundPath(String extension) async {
+    if (kIsWeb) return '';
+    final file = await MediaStore.file('lecon', extension);
+    await file!.parent.create(recursive: true);
+    return file.path;
+  }
+
+  Future<void> _sound(
+    String name,
+    Uint8List bytes,
+    String type,
+    int? duration,
+  ) => _try(() async {
+    final id = _t(_lesson['id']), old = _lesson['audio_path'];
+    final path = await widget.campus.upload(id, name, bytes, type);
+    final values = {
+      'audio_path': path,
+      'audio_ms': duration,
+      'audio_size': bytes.length,
+    };
+    try {
+      await widget.campus.change('school_lessons', id, values);
+    } catch (_) {
+      await widget.campus.discard(path);
+      rethrow;
+    }
+    if (old != null) await widget.campus.discard(_t(old));
+    _lessons[_index] = {..._lesson, ...values};
+  });
+
+  Future<void> _addSound() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (key, icon, label) in [
+              ('record', Icons.mic_rounded, 'Enregistrer ma voix (20 min)'),
+              ('file', Icons.audio_file_rounded, 'Choisir un fichier audio'),
+              if (_lesson['audio_path'] != null)
+                ('remove', Icons.delete_outline_rounded, 'Retirer l’audio'),
+            ])
+              ListTile(
+                leading: Icon(icon, color: Nuit.aqua),
+                title: Text(label),
+                onTap: () => Navigator.pop(context, key),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'record') return setState(() => _recording = true);
+    if (choice == 'remove') {
+      return _try(() async {
+        final old = _t(_lesson['audio_path']);
+        const none = {'audio_path': null, 'audio_ms': null, 'audio_size': null};
+        await widget.campus.change('school_lessons', _t(_lesson['id']), none);
+        await widget.campus.discard(old);
+        _lessons[_index] = {..._lesson, ...none};
+      });
+    }
+    ({String name, Uint8List bytes, String type})? file;
+    await _try(() async => file = await Campus.pick(Campus.audioTypes));
+    if (file != null) {
+      await _sound(file!.name, file!.bytes, file!.type, null);
+    }
+  }
 
   Future<void> _try(Future<void> Function() action) async {
     if (_busy) return;
@@ -1108,6 +1230,11 @@ class _CampusLessonPageState extends State<CampusLessonPage> {
         actions: [
           if (widget.edit != null) ...[
             IconButton(
+              tooltip: tr('Leçon audio'),
+              onPressed: _busy || _recording ? null : _addSound,
+              icon: const Icon(Icons.mic_rounded),
+            ),
+            IconButton(
               tooltip: tr('Joindre un fichier'),
               onPressed: () => _try(() async {
                 if (await widget.campus.attach(
@@ -1136,6 +1263,29 @@ class _CampusLessonPageState extends State<CampusLessonPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (_recording)
+              VoiceRecorderBar(
+                path: _soundPath,
+                most: const Duration(minutes: 20),
+                onDone: (m) {
+                  setState(() => _recording = false);
+                  _sound(
+                    'lecon.${m.extension}',
+                    m.bytes,
+                    m.contentType,
+                    m.durationMs,
+                  );
+                },
+                onCancel: (problem) {
+                  setState(() => _recording = false);
+                  if (problem != null) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(problem)));
+                  }
+                },
+              ),
+            if (lessonSound(_lesson, 'audio_path') case final sound?)
+              LessonAudio(sound),
             if (url != null)
               GlowRow(
                 icon: Icons.play_circle_rounded,

@@ -9,6 +9,7 @@ import '../services/registry.dart';
 import '../services/school_docs_pdf.dart';
 import '../services/school_photos.dart';
 import '../services/school_plan.dart';
+import '../services/university.dart';
 import '../services/xlsx.dart';
 import '../ui.dart';
 import '../widgets/nuit.dart';
@@ -17,6 +18,7 @@ import '../widgets/school_form.dart';
 import '../widgets/school_reads.dart';
 import '../widgets/school_spaces.dart';
 import 'school_wizard_page.dart' show shownDay;
+import 'university_page.dart' show recordPdf;
 
 String _t(Object? value) => value?.toString() ?? '';
 String _day(Object? value) {
@@ -36,6 +38,7 @@ class DocumentsPage extends StatefulWidget {
     this.terms = const [],
     this.results = true,
     this.photos = const {},
+    this.university,
     this.save,
     this.now = DateTime.now,
   });
@@ -48,6 +51,9 @@ class DocumentsPage extends StatefulWidget {
   /// Voit les places et les moyennes.
   final bool results;
   final Map<String, String> photos;
+
+  /// Pour une université : le relevé des crédits.
+  final University? university;
 
   /// Remplacé dans les essais.
   final Future<void> Function(String name, Uint8List bytes, String type)? save;
@@ -153,6 +159,7 @@ class _DocumentsPageState extends State<DocumentsPage> with SchoolReads {
       await compute(tablePdf, (
         head,
         title: 'Liste de la classe $_name - ${widget.year}',
+        note: '',
         columns: ['N°', 'Nom', 'Sexe', 'Né(e) le', 'Matricule', 'Observation'],
         widths: <double>[.5, 3, .7, 1.2, 1.2, 1.8],
         rows: [
@@ -264,6 +271,7 @@ class _DocumentsPageState extends State<DocumentsPage> with SchoolReads {
         await compute(tablePdf, (
           await _head(),
           title: 'Palmarès de la classe $_name - $period',
+          note: '',
           columns: ['Place', 'Nom', 'Points', '%'],
           widths: <double>[.7, 3.6, 1.6, 1],
           rows: [
@@ -276,6 +284,28 @@ class _DocumentsPageState extends State<DocumentsPage> with SchoolReads {
               ],
           ],
         )),
+        _pdf,
+      );
+    });
+  }
+
+  Future<void> _record() async {
+    final data = await schoolForm(context, 'Relevé de notes', [
+      SchoolField(
+        'who',
+        'Étudiant',
+        options: {for (final p in _pupils) _t(p['id']): _t(p['name'])},
+      ),
+    ]);
+    if (data == null) return;
+    await _make(() async {
+      final record = await widget.university!.record(data['who']!);
+      if ((record['rows'] as List).isEmpty) {
+        throw StateError('Aucun résultat publié pour cet étudiant.');
+      }
+      return (
+        'releve ${record['name']}.pdf',
+        await recordPdf(widget.registry, record, stamp: _admin),
         _pdf,
       );
     });
@@ -403,6 +433,14 @@ class _DocumentsPageState extends State<DocumentsPage> with SchoolReads {
                 'Pour trier et compléter',
                 _excel,
               ),
+              if (widget.university != null)
+                (
+                  Icons.workspace_premium_rounded,
+                  Nuit.bleu,
+                  'Relevé de notes',
+                  'Cours, crédits validés et moyenne',
+                  _record,
+                ),
               if (widget.results) ...[
                 (
                   Icons.emoji_events_rounded,

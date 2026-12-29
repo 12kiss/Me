@@ -25,6 +25,9 @@ abstract class LiveClass extends ChangeNotifier {
   Widget? view();
 
   Future<void> join(String url, String token);
+
+  /// Passe dans une autre salle : un petit groupe, ou le retour au cours.
+  Future<void> move(String url, String token) => join(url, token);
   Future<void> setMic(bool on);
   Future<void> setCamera(bool on);
 
@@ -47,7 +50,7 @@ class LiveKitClass extends LiveClass {
   );
   lk.EventsListener<lk.RoomEvent>? _events;
   LiveState _state = LiveState.joining;
-  bool _gone = false;
+  bool _gone = false, _moving = false;
 
   @override
   LiveState get state => _state;
@@ -79,11 +82,33 @@ class LiveKitClass extends LiveClass {
     _events = _room.createListener()
       ..on<lk.RoomReconnectingEvent>((_) => _become(LiveState.lost))
       ..on<lk.RoomReconnectedEvent>((_) => _become(LiveState.open))
-      ..on<lk.RoomDisconnectedEvent>((_) => _become(LiveState.closed))
+      ..on<lk.RoomDisconnectedEvent>((_) {
+        if (!_moving) _become(LiveState.closed);
+      })
       ..on<lk.ParticipantPermissionsUpdatedEvent>((_) => _tell());
     await _room.connect(url, token);
     await ScreenShare.awake(true);
     _become(LiveState.open);
+  }
+
+  @override
+  Future<void> move(String url, String token) async {
+    _moving = true;
+    _become(LiveState.joining);
+    try {
+      if (screen) {
+        await _me?.setScreenShareEnabled(false);
+        await ScreenShare.finish();
+      }
+      await _room.disconnect();
+      await _room.connect(url, token);
+      _become(LiveState.open);
+    } catch (_) {
+      _become(LiveState.closed);
+      rethrow;
+    } finally {
+      _moving = false;
+    }
   }
 
   @override

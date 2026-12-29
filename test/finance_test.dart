@@ -319,6 +319,7 @@ void main() {
       await tablePdf((
         head,
         title: 'Liste',
+        note: 'Crédits validés : 6 sur 12',
         columns: ['N°', 'Nom'],
         widths: <double>[1, 4],
         rows: [

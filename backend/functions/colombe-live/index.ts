@@ -11,7 +11,7 @@ const headers = {
   "Access-Control-Max-Age": "7200",
 };
 const json = (status: number, body: Record<string, unknown>) => new Response(JSON.stringify(body), { status, headers });
-const known = ["live_ended", "live_not_started", "live_removed", "live_full", "Forbidden"];
+const known = ["live_ended", "live_not_started", "live_removed", "live_full", "live_waiting", "Forbidden"];
 type Keys = { url: string; key: string; secret: string };
 
 const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -58,28 +58,39 @@ Deno.serve(async (request: Request) => {
   if (act === "join") {
     const { data, error } = await mine.rpc("colombe_live_join", { p_session: session });
     if (error) return refuse(error.message);
-    if (data.host) {
-      const made = await room(keys, "CreateRoom", session, { name: session, empty_timeout: 300, departure_timeout: 60, max_participants: 95 });
+    // Un petit groupe est une salle à part : on s'y parle, sans caméra.
+    const group = Number(data.group) || 0, place = group > 0 ? `${session}-${group}` : session;
+    if (data.host || group > 0) {
+      const made = await room(keys, "CreateRoom", place, { name: place, empty_timeout: 300, departure_timeout: 60, max_participants: 95 });
       if (made !== 200) return json(502, { error: "live_unavailable" });
     }
     const token = await sign(keys, {
       sub: who.user.id, name: data.name,
       // Un élève écoute et regarde. Il ne parle que si le professeur lui donne le micro ; sa caméra reste fermée.
-      video: { roomJoin: true, room: session, canSubscribe: true, canPublish: data.host === true, canPublishData: false, canUpdateOwnMetadata: false },
+      video: {
+        roomJoin: true, room: place, canSubscribe: true, canPublish: data.host === true || group > 0, canPublishData: false, canUpdateOwnMetadata: false,
+        ...(data.host === true ? {} : { canPublishSources: ["microphone"] }),
+      },
     }, 600);
-    return json(200, { url: keys.url, token, host: data.host === true });
+    return json(200, { url: keys.url, token, host: data.host === true, group });
   }
   if (act === "end") {
     const { error } = await mine.rpc("colombe_live_end", { p_session: session });
     if (error) return refuse(error.message);
-    await room(keys, "DeleteRoom", session, { room: session });
+    const { data: held } = await admin.from("school_live_sessions").select("rooms").eq("id", session).maybeSingle();
+    await Promise.all(Array.from({ length: 1 + (held?.rooms ?? 0) }, (_, i) => {
+      const place = i ? `${session}-${i}` : session;
+      return room(keys, "DeleteRoom", place, { room: place });
+    }));
     return json(200, { ok: true });
   }
   if (!id.test(user)) return json(400, { error: "live_invalid" });
   const { error } = await mine.rpc("colombe_live_manage", { p_session: session, p_user: user, p_act: act });
   if (error) return refuse(error.message);
+  const { data: seat } = await admin.from("school_live_attendance").select("room").eq("session_id", session).eq("user_id", user).maybeSingle();
+  const place = seat?.room ? `${session}-${seat.room}` : session;
   const done = act === "remove"
-    ? await room(keys, "RemoveParticipant", session, { room: session, identity: user })
-    : await room(keys, "UpdateParticipant", session, { room: session, identity: user, permission: { can_subscribe: true, can_publish: act === "talk", can_publish_sources: ["MICROPHONE"], can_publish_data: false } });
+    ? await room(keys, "RemoveParticipant", place, { room: place, identity: user })
+    : await room(keys, "UpdateParticipant", place, { room: place, identity: user, permission: { can_subscribe: true, can_publish: act === "talk", can_publish_sources: ["MICROPHONE"], can_publish_data: false } });
   return done === 200 || done === 404 ? json(200, { ok: true }) : json(502, { error: "live_unavailable" });
 });

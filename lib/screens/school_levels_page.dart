@@ -3,6 +3,7 @@ import '../ui.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_spaces.dart';
 import 'ai_assistant_page.dart';
+import 'audio_lessons_page.dart';
 import 'calendar_page.dart';
 import 'content_pages.dart';
 import 'home_page.dart';
@@ -36,6 +37,7 @@ Widget Function(BuildContext) _school(SchoolView view) =>
 
 /// Chaque enfant a sa fiche dans l'espace de son école.
 Widget _open(BuildContext context) => const SchoolWorkspacePage();
+Widget _audio(BuildContext context) => const AudioLessonsPage();
 
 typedef SchoolLevelSpace = ({
   String title,
@@ -115,6 +117,7 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
         Nuit.violet,
         'Leçons audio',
         'Écouter hors connexion',
+        _audio,
       ),
       LevelFeature(
         Icons.calendar_month_rounded,
@@ -185,7 +188,8 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
         Icons.app_registration_rounded,
         Nuit.cyan,
         'Inscription aux cours',
-        'Facultés, filières, crédits',
+        'École, puis « Mon parcours »',
+        _open,
       ),
       LevelFeature(
         Icons.local_library_rounded,
@@ -198,21 +202,22 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
         Icons.forum_rounded,
         Nuit.rose,
         'Forums de cours',
-        'Questions et réponses',
+        'Dans chaque cours, onglet « Questions »',
+        _open,
       ),
       LevelFeature(
         Icons.upload_file_rounded,
         Nuit.orange,
         'Travaux et mémoire',
-        'Dépôt et suivi',
-        _school(SchoolView.homework),
+        'École, puis « Mon mémoire »',
+        _open,
       ),
       LevelFeature(
         Icons.workspace_premium_rounded,
         Nuit.bleu,
         'Relevé de notes',
-        'Notes par période',
-        _school(SchoolView.report),
+        'Crédits validés, en PDF',
+        _open,
       ),
       LevelFeature(
         Icons.payments_rounded,
@@ -255,24 +260,28 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
         Nuit.vert,
         'Salle d’attente',
         'Le professeur admet les élèves',
+        _open,
       ),
       const LevelFeature(
         Icons.dashboard_customize_rounded,
         Nuit.bleu,
         'Sous-salles',
         'Travail en petits groupes',
+        _open,
       ),
       const LevelFeature(
         Icons.closed_caption_rounded,
         Nuit.rose,
         'Sous-titres traduits',
         'Suivre dans sa langue',
+        _open,
       ),
       const LevelFeature(
         Icons.replay_circle_filled_rounded,
         Nuit.orange,
         'Replay',
-        'Enregistrement avec accord',
+        'Ce que le professeur a enregistré',
+        _open,
       ),
     ],
   ),

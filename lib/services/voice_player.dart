@@ -81,7 +81,7 @@ class VoicePlayer extends ChangeNotifier {
     if (file != null) return DeviceFileSource(file.path);
     return UrlSource(
       await supabase.storage
-          .from('colombe-files')
+          .from('${media['bucket'] ?? 'colombe-files'}')
           .createSignedUrl(media['path'].toString(), 600),
     );
   }

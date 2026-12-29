@@ -1,5 +1,7 @@
 import 'package:colombe/screens/campus_page.dart';
+import 'package:colombe/screens/forum_page.dart';
 import 'package:colombe/screens/live_room_page.dart';
+import 'package:colombe/screens/replay_page.dart';
 import 'package:colombe/services/campus.dart';
 import 'package:colombe/services/live_class.dart';
 import 'package:colombe/services/theme_service.dart';
@@ -130,13 +132,75 @@ class _Campus extends Campus {
   @override
   Future<void> read(String course) async => calls.add('lu');
   bool host = false, open = true;
+  final door = <String>[];
+  int here = 0;
+  @override
+  Future<String> knock(String session) async =>
+      door.isEmpty ? 'in' : door.removeAt(0);
+  @override
+  Future<void> waiting(String session, bool on) async => calls.add('porte $on');
+  @override
+  Future<void> admit(String session, [String? user]) async =>
+      calls.add('entre ${user ?? 'tous'}');
+  @override
+  Future<void> groups(String session, int count) async =>
+      calls.add('groupes $count');
+  @override
+  Future<List<Line>> captions(String session, String lang, int after) async => [
+    {
+      'id': 1,
+      'body': 'Bonjour la classe',
+      'words': lang == 'fr' ? null : 'Habari darasa',
+      'same': lang == 'fr',
+    },
+  ];
+  @override
+  Future<List<Line>> forum(String course, String query, int offset) async => [
+    {
+      'id': 'q',
+      'title': 'Comment trier une liste ?',
+      'author': 'Amina Exemple',
+      'answers': 1,
+      'solved': true,
+      'created_at': '2026-12-28T10:00:00Z',
+    },
+  ];
+  @override
+  Future<Line> question(String id) async => {
+    'id': id,
+    'title': 'Comment trier une liste ?',
+    'body': '',
+    'author': 'Amina Exemple',
+    'mine': true,
+    'guide': false,
+    'solved_by': 'a',
+    'created_at': '2026-12-28T10:00:00Z',
+    'answers': [
+      {
+        'id': 'a',
+        'body': 'Avec sort.',
+        'author': 'Prof Exemple',
+        'teacher': true,
+        'mine': false,
+        'thanks': 2,
+        'thanked': false,
+        'created_at': '2026-12-28T10:00:00Z',
+      },
+    ],
+  };
+  @override
+  Future<void> forumAct(String act, String question, [String? answer]) async =>
+      calls.add('$act $answer');
+  @override
+  Future<void> answer(String id, String question, String body) async =>
+      calls.add('réponse $body');
   List<Line> sessions = [];
   @override
   Future<List<Line>> lives(String course) async => sessions;
   @override
   Future<Line> live(String session, String act, [String? user]) async {
     calls.add('$act ${user ?? ''}'.trim());
-    return {'url': 'wss://exemple', 'token': 't', 'host': host};
+    return {'url': 'wss://exemple', 'token': 't', 'host': host, 'group': here};
   }
 
   @override
@@ -145,6 +209,8 @@ class _Campus extends Campus {
     'hand': false,
     'talking': false,
     'here': 2,
+    'group': here,
+    'groups': 2,
   };
   @override
   Future<void> hand(String session, bool up) async => calls.add('main $up');
@@ -159,7 +225,14 @@ class _Campus extends Campus {
       'came': true,
       'here': true,
     },
-    {'id': 'y', 'name': 'Nadia', 'minutes': 0, 'came': false, 'here': false},
+    {
+      'id': 'y',
+      'name': 'Nadia',
+      'minutes': 0,
+      'came': false,
+      'here': false,
+      'waiting': door.isNotEmpty,
+    },
   ];
 
   @override
@@ -309,7 +382,7 @@ void main() {
       await show(tester, page);
       expect(tester.takeException(), isNull);
     }
-    await tester.drag(find.text('Leçons'), const Offset(-300, 0));
+    await tester.drag(find.text('Leçons'), const Offset(-600, 0));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Suivi'));
     await tester.pumpAndSettle();
@@ -405,5 +478,113 @@ void main() {
     expect(find.text('1 / 2 présents'), findsOneWidget);
     expect(find.text('12 min'), findsOneWidget);
     expect(find.text('Absent'), findsOneWidget);
+  });
+
+  testWidgets('à la porte, l’élève attend puis entre, et suit son groupe', (
+    tester,
+  ) async {
+    final campus = _Campus()..door.addAll(['soon', 'waiting']), room = _Room();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LiveRoomPage(
+          campus: campus,
+          session: 'v',
+          title: 'Boucles',
+          room: room,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Le cours va commencer'), findsOneWidget);
+    expect(campus.calls, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(find.text('Tu es à la porte'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(campus.calls, ['join']);
+    // Le professeur fait des groupes : l'élève change de salle tout seul.
+    campus.here = 2;
+    room.canTalk = true;
+    await tester.pump(const Duration(seconds: 26));
+    await tester.pumpAndSettle();
+    expect(campus.calls, ['join', 'join']);
+    expect(find.text('Groupe 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Sous-titres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kiswahili'));
+    await tester.pumpAndSettle();
+    expect(find.text('Habari darasa'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('le professeur garde la porte et fait des groupes', (
+    tester,
+  ) async {
+    final campus = _Campus()..host = true, room = _Room()..canTalk = true;
+    await show(
+      tester,
+      LiveRoomPage(campus: campus, session: 'v', title: 'Boucles', room: room),
+    );
+    campus.door.add('waiting');
+    await tester.pump(const Duration(seconds: 6));
+    await tester.tap(find.byTooltip('La classe'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 personne(s) à la porte'), findsOneWidget);
+    await tester.tap(find.text('Faire entrer'));
+    await tester.pumpAndSettle();
+    expect(campus.calls.last, 'entre y');
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Petits groupes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Valider'));
+    await tester.pumpAndSettle();
+    expect(campus.calls.last, startsWith('groupes'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('les questions du cours, et le replay après un direct', (
+    tester,
+  ) async {
+    final campus = _Campus();
+    await show(
+      tester,
+      Scaffold(
+        body: SingleChildScrollView(
+          child: ForumView(campus: campus, course: 'c'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Comment trier une liste ?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bonne réponse'), findsOneWidget);
+    await tester.tap(find.text('Merci (2)'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Merci à tous');
+    await tester.ensureVisible(find.text('Répondre'));
+    await tester.tap(find.text('Répondre'));
+    await tester.pumpAndSettle();
+    expect(campus.calls, ['thank a', 'réponse Merci à tous']);
+    await show(
+      tester,
+      ReplayPage(
+        campus: campus,
+        live: const {
+          'id': 'w',
+          'title': 'Révision',
+          'replay_url': 'https://exemple.com/v',
+        },
+        staff: false,
+      ),
+    );
+    expect(find.text('Revoir le cours'), findsOneWidget);
+    expect(find.text('Bonjour la classe'), findsOneWidget);
+    expect(find.text('Ajouter un lien'), findsNothing);
+    await tester.tap(find.text('Kiswahili'));
+    await tester.pumpAndSettle();
+    expect(find.text('Habari darasa'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 }

@@ -29,6 +29,10 @@ String campusError(Object error) {
     ('event_invalid', 'Vérifiez le titre et les heures.'),
     ('file_missing', 'Un fichier n’est pas arrivé. Réessayez.'),
     ('live_running', 'Un direct est déjà ouvert dans ce cours.'),
+    ('live_groups', 'Choisissez de deux à huit groupes.'),
+    ('live_waiting', 'Le professeur va te faire entrer.'),
+    ('replay_consent', 'Il faut l’accord des personnes qu’on entend.'),
+    ('FormatException', 'Ce fichier n’est pas accepté : 25 Mo au plus.'),
     ('live_ended', 'Ce direct est terminé.'),
     ('live_not_started', 'Ce direct n’a pas encore commencé.'),
     ('live_removed', 'Le professeur t’a fait sortir de ce direct.'),
@@ -220,6 +224,156 @@ class Campus {
     await supabase.rpc('colombe_live_people', params: {'p_session': session})
         as List,
   );
+
+  /// Frapper à la porte : `in`, `waiting`, `soon`, `out` ou `ended`.
+  Future<String> knock(String session) async => (await supabase.rpc(
+    'colombe_live_knock',
+    params: {'p_session': session},
+  )).toString();
+
+  Future<void> waiting(String session, bool on) => supabase.rpc(
+    'colombe_live_waiting',
+    params: {'p_session': session, 'p_on': on},
+  );
+
+  Future<void> admit(String session, [String? user]) => supabase.rpc(
+    'colombe_live_admit',
+    params: {'p_session': session, 'p_user': user},
+  );
+
+  Future<void> groups(String session, int count) => supabase.rpc(
+    'colombe_live_groups',
+    params: {'p_session': session, 'p_count': count},
+  );
+
+  Future<void> group(String session, String user, int group) => supabase.rpc(
+    'colombe_live_group',
+    params: {'p_session': session, 'p_user': user, 'p_group': group},
+  );
+
+  Future<void> caption(String session, String words, String lang) =>
+      supabase.rpc(
+        'colombe_live_caption',
+        params: {'p_session': session, 'p_body': words, 'p_lang': lang},
+      );
+
+  Future<List<Line>> captions(String session, String lang, int after) async =>
+      List<Line>.from(
+        await supabase.rpc(
+          'colombe_captions',
+          params: {'p_session': session, 'p_lang': lang, 'p_after': after},
+        ) as List,
+      );
+
+  /// Faux quand la limite de traduction du jour est atteinte.
+  Future<bool> translateCaptions(String session, String lang) async {
+    try {
+      await supabase.functions.invoke(
+        'colombe-sous-titres',
+        body: {'session': session, 'lang': lang},
+      );
+      return true;
+    } on FunctionException catch (error) {
+      return error.status != 429;
+    }
+  }
+
+  Future<void> replay(String session, {String? url, String? path}) =>
+      supabase.rpc(
+        'colombe_live_replay',
+        params: {
+          'p_session': session,
+          'p_url': url,
+          'p_path': path,
+          'p_consent': true,
+        },
+      );
+
+  /// Les questions d'un cours, la plus active d'abord.
+  Future<List<Line>> forum(String course, String query, int offset) async =>
+      List<Line>.from(
+        await supabase.rpc(
+          'colombe_forum',
+          params: {'p_course': course, 'p_query': query, 'p_offset': offset},
+        ) as List,
+      );
+
+  Future<Line> question(String id) async => Line.from(
+    await supabase.rpc('colombe_question', params: {'p_id': id}) as Map,
+  );
+
+  Future<void> ask(String id, String course, String title, String body) =>
+      supabase.rpc(
+        'colombe_ask',
+        params: {
+          'p_id': id,
+          'p_course': course,
+          'p_title': title,
+          'p_body': body,
+        },
+      );
+
+  Future<void> answer(String id, String question, String body) => supabase.rpc(
+    'colombe_answer',
+    params: {'p_id': id, 'p_question': question, 'p_body': body},
+  );
+
+  Future<void> forumAct(String act, String question, [String? answer]) =>
+      supabase.rpc(
+        'colombe_forum_act',
+        params: {'p_act': act, 'p_question': question, 'p_answer': answer},
+      );
+
+  /// Envoie un fichier dans l'espace de l'école. Rend son adresse.
+  Future<String> upload(
+    String owner,
+    String name,
+    Uint8List bytes,
+    String type,
+  ) async {
+    final clean = name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final path =
+        '$school/$owner/$me/${DateTime.now().millisecondsSinceEpoch}_$clean';
+    await supabase.storage
+        .from('school-files')
+        .uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type));
+    return path;
+  }
+
+  Future<void> discard(String path) async {
+    try {
+      await supabase.storage.from('school-files').remove([path]);
+    } catch (_) {
+      // Personne ne peut l'ouvrir : il ne gêne pas.
+    }
+  }
+
+  /// Choisit un fichier de l'appareil, 25 Mo au plus. Null si on renonce.
+  static Future<({String name, Uint8List bytes, String type})?> pick(
+    Map<String, String> types,
+  ) async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: types.keys.toList(),
+    );
+    if (files.isEmpty) return null;
+    final file = files.single;
+    final bytes = await file.readAsBytes();
+    final type = types[file.extension?.toLowerCase()];
+    if (type == null || bytes.lengthInBytes > 26214400) {
+      throw const FormatException('file');
+    }
+    return (name: file.name, bytes: bytes, type: type);
+  }
+
+  static const paperTypes = _types;
+  static const audioTypes = {
+    'm4a': 'audio/mp4',
+    'mp3': 'audio/mpeg',
+    'aac': 'audio/aac',
+    'webm': 'audio/webm',
+  };
+  static const replayTypes = {'mp4': 'video/mp4', ...audioTypes};
 
   Future<void> opened(String document) =>
       supabase.rpc('colombe_library_open', params: {'p_document': document});

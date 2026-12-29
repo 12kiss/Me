@@ -28,6 +28,7 @@ import '../services/report_pdf.dart';
 import '../services/school_photos.dart';
 import '../services/school_plan.dart';
 import '../services/school_work.dart';
+import '../services/university.dart';
 import '../widgets/school_photo.dart';
 import '../widgets/school_overview.dart';
 import 'campus_page.dart';
@@ -50,6 +51,7 @@ import 'plan_payment_page.dart';
 import 'quiz_pages.dart';
 import 'stats_page.dart';
 import 'timetable_page.dart';
+import 'university_page.dart';
 import 'year_end_page.dart';
 import 'platform_console_page.dart';
 import 'security_page.dart';
@@ -1025,6 +1027,29 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     }
   }
 
+  /// Cette école est-elle une université ?
+  bool _campusLife = false;
+  Future<void> _learnLevels() async {
+    try {
+      final found = await _registry.identity();
+      final levels = (found['levels'] as List?) ?? const [];
+      if (mounted) setState(() => _campusLife = levels.contains('university'));
+    } catch (_) {
+      // Sans cette réponse, l'espace reste celui d'une école.
+    }
+  }
+
+  University get _university => University(_school);
+  void _theses() =>
+      _push(ThesesPage(university: _university, campus: Campus(_school)));
+  Widget _thesesTile() => GlowTile(
+    icon: Icons.history_edu_rounded,
+    color: Nuit.violet,
+    title: widget.role == 'student' ? 'Mon mémoire' : 'Mémoires',
+    subtitle: 'Sujet, chapitres, défense',
+    onTap: _theses,
+  );
+
   Finance get _finance => Finance(_school);
   SchoolRow? get _yearRow =>
       rows('school_years').where((y) => _id(y) == _shownYear).firstOrNull;
@@ -1064,6 +1089,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             if (t['year_id'] == _shownYear) t,
         ],
         results: _admin || widget.role == 'prefect',
+        university: _campusLife ? _university : null,
         photos: _photos,
       ),
     ),
@@ -1293,6 +1319,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       await _loadPhotos();
       await _loadMyFees();
       if (_admin) unawaited(_measure());
+      unawaited(_learnLevels());
       if (_admin || _teacher || _office) {
         try {
           final found = await _registry.people();
@@ -1727,6 +1754,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               _quizTile(),
               _yearEndTile(),
               _statsTile(),
+              if (_campusLife) _thesesTile(),
             ],
             if (_registers) _documentsTile(),
             if (role == 'cashier') ...[
@@ -2839,6 +2867,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             _timetableTile('Emploi du temps'),
             _quizTile(),
             if (_admin) _yearEndTile(),
+            if (_campusLife) _thesesTile(),
             GlowTile(
               icon: Icons.podcasts_rounded,
               color: Nuit.cyan,
@@ -2953,6 +2982,22 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             _campusTile(),
             _newsTile(),
             _timetableTile('Mon emploi du temps'),
+            if (_campusLife) ...[
+              GlowTile(
+                icon: Icons.workspace_premium_rounded,
+                color: Nuit.vert,
+                title: 'Mon parcours',
+                subtitle: 'Cours à choisir, crédits',
+                onTap: () => _push(
+                  PathPage(
+                    university: _university,
+                    registry: _registry,
+                    student: _me,
+                  ),
+                ),
+              ),
+              _thesesTile(),
+            ],
             GlowTile(
               icon: Icons.fact_check_rounded,
               color: Nuit.vert,
@@ -3150,6 +3195,20 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                         children: [
                           _photoRow(child),
                           _decisionOf(child),
+                          if (_campusLife)
+                            GlowRow(
+                              icon: Icons.workspace_premium_rounded,
+                              color: Nuit.vert,
+                              title: 'Crédits et relevé',
+                              onTap: () => _show(
+                                'Crédits · $name',
+                                CreditsView(
+                                  university: _university,
+                                  registry: _registry,
+                                  student: child,
+                                ),
+                              ),
+                            ),
                           GlowRow(
                             icon: Icons.calendar_view_week_rounded,
                             color: Nuit.rouge,

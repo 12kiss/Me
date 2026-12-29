@@ -279,13 +279,14 @@ Future<Uint8List> tablePdf(
   (
     SchoolHead, {
     String title,
+    String note,
     List<String> columns,
     List<double> widths,
     List<List<String>> rows,
   })
   job,
 ) {
-  final (school, :title, :columns, :widths, :rows) = job;
+  final (school, :title, :note, :columns, :widths, :rows) = job;
   final document = pdf.Document(title: title, creator: 'COLOMBE');
   pdf.TableRow line(List<String> cells, {bool head = false}) => pdf.TableRow(
     repeat: head,
@@ -336,6 +337,37 @@ Future<Uint8List> tablePdf(
             for (final row in rows) line(row),
           ],
         ),
+        if (note.isNotEmpty) ...[
+          pdf.SizedBox(height: 16),
+          pdf.Row(
+            crossAxisAlignment: pdf.CrossAxisAlignment.start,
+            children: [
+              pdf.Expanded(
+                child: pdf.Text(
+                  latin(note),
+                  style: const pdf.TextStyle(lineSpacing: 4),
+                ),
+              ),
+              pdf.SizedBox(
+                width: 190,
+                height: 120,
+                child: pdf.Column(
+                  crossAxisAlignment: pdf.CrossAxisAlignment.start,
+                  children: [
+                    pdf.Text('La direction', style: _bold),
+                    if (school.stamp != null)
+                      pdf.Expanded(
+                        child: pdf.Image(
+                          pdf.MemoryImage(school.stamp!),
+                          fit: pdf.BoxFit.contain,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     ),
   );
