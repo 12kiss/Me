@@ -387,3 +387,28 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - L'adresse e-mail entière trouve la personne. L'adresse n'est jamais renvoyée ; vingt essais par jour.
 - L'âge est demandé une seule fois, à l'inscription. Avec Google, la question vient à la première ouverture.
 - Base : `20261228_ecrire_directement.sql`.
+
+## Mise à jour 65 : les cotes, l'appel et le bulletin complet
+
+- Une cote n'existe qu'à un endroit (`school_marks`). La base calcule le total, le pourcentage et la place ; le bulletin publié garde une copie datée, que le parent signe.
+- L'appel se fait pour toute la classe. Une période clôturée ne change plus.
+- Base : `20261229_cotation_bulletin_appel.sql`.
+
+## Mise à jour 66 : le registre et l'identité de l'école
+
+- Un élève s'inscrit sans compte ni téléphone ; un code lui donne sa fiche plus tard, un autre relie ses parents.
+- Rôles du personnel : direction, préfet, enseignant, secrétaire, caissier, surveillant. Un départ ferme les accès sans effacer l'histoire.
+- Base : `20261229_membres_et_identite.sql`.
+
+## Mise à jour 67 : tout est relié
+
+- Fil et agenda de l'école, copies en photo, groupe de classe avec noms et vocaux, contacts pour les parents, présence au direct, discipline et crédits au bulletin.
+- Base : `20261229_tout_relie.sql`.
+
+## Mise à jour 68 : emploi du temps, fin d'année et quiz
+
+- Emploi du temps par semaine (`school_timetable`) : la direction et le préfet le remplissent. Une classe, un professeur ou une salle ne peut pas être prise deux fois à la même heure. Il suit les affectations et entre dans la journée du calendrier.
+- Fin d'année (`school_decisions`) : le pourcentage additionne les bulletins publiés. La direction ou le préfet décide, la direction publie, puis fait passer la classe. L'élève garde ses anciennes classes.
+- Nouvelle année : copie les classes, les périodes, les maxima, les professeurs, les cours, les leçons et l'emploi du temps. Ni les élèves ni les notes : ils passent avec les décisions.
+- Quiz : un devoir avec `quiz = true`. Les questions et les réponses sont dans le schéma `private` ; l'élève reçoit la correction après son dernier essai ou la date limite. La note va seule dans les cotes, la meilleure copie compte, et une bonne réponse corrigée fait recompter toutes les copies.
+- Base : `20261229_horaire_annee_quiz.sql`.
