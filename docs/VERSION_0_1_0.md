@@ -440,3 +440,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Les textes des mises à jour 65 à 70 sont traduits en anglais, swahili et lingala, avec les titres des notifications. Les PDF officiels (bulletin, attestation, relevé) restent en français.
 - Le lingala et le swahili doivent être relus par une personne qui les parle chaque jour.
+
+## Mise à jour 72 : COLOMBE IA connaît l'école
+
+- `colombe-ai` : recherche unique, écriture directe entre adultes, codes de l'école, cartes de chaque rôle, cours, direct, finances, documents, université. Le guide « Être trouvé par les autres », qui décrivait un ancien écran, est retiré.
+- L'assistant ne voit ni les notes ni les dossiers : seulement ce que la personne écrit, joint ou ajoute.
+- Les guides en images se lisent en anglais, swahili et lingala.

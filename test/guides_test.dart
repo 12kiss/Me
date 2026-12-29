@@ -36,6 +36,24 @@ void main() {
     }
   });
 
+  test('chaque guide se lit dans les langues complètes', () {
+    final guides =
+        jsonDecode(File('assets/guides.json').readAsStringSync()) as List;
+    for (final code in ['en', 'sw', 'ln']) {
+      final words = jsonDecode(
+        File('assets/langues/$code.json').readAsStringSync(),
+      ) as Map;
+      for (final guide in guides) {
+        for (final text in [
+          guide['title'],
+          for (final step in guide['steps'] as List) step['text'],
+        ]) {
+          expect(words, contains(text), reason: code);
+        }
+      }
+    }
+  });
+
   test('un guide demandé à la voix est reconnu', () {
     expect(
       guidesAsked({
