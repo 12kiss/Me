@@ -16,7 +16,7 @@ const ouvre = async role => { tables.school_memberships[0].role = role; const p 
 const bas = async p => { await p.mouse.move(180, 600); await p.mouse.wheel(0, 700); await p.waitForTimeout(900); };
 for (const [langue, a, b, c] of [['sw', 'ca_ecole_nuit', 'ca_ecole_blanc', 'ca_cours_nuit'], ['ln', 'ca_cours_blanc', 'ca_un_nuit', 'ca_un_blanc'], ['en', 'ca_canal_nuit', 'ca_canal_blanc', 'ca_lecon_nuit']]) {
   process.env.LANGUE = langue;
-  const p = await ouvre('admin'); await bas(p); await p.mouse.click(180, 618); await p.waitForTimeout(2500);
-  await shot(p, a, 500); await bas(p); await shot(p, b, 300); await bas(p); await shot(p, c, 300); await p.close();
+  let p = await ouvre('prefect');
+  await shot(p, a, 500); await bas(p); await shot(p, b, 300); await p.close(); p = await ouvre('cashier'); await shot(p, c, 300); await p.close();
 }
 await browser.close(); server.close();
