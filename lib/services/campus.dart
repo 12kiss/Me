@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import 'every_row.dart';
 
 typedef Line = Map<String, dynamic>;
 
@@ -115,10 +116,15 @@ class Campus {
   /// Les membres de l'école, avec leur nom.
   Future<List<Line>> members() async {
     final list = await rows('school_memberships');
-    final names = await supabase
-        .from('profiles')
-        .select('id, display_name')
-        .inFilter('id', [for (final m in list) m['user_id']]);
+    final names = <Line>[];
+    for (final ids in packs([for (final m in list) m['user_id']], 100)) {
+      names.addAll(
+        await supabase
+            .from('profiles')
+            .select('id, display_name')
+            .inFilter('id', ids),
+      );
+    }
     final byId = {for (final n in names) n['id']: n['display_name']};
     return [
       for (final m in list)

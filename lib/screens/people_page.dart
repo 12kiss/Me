@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../services/access_pdf.dart';
+import '../services/every_row.dart';
 import '../services/campus.dart';
 import '../services/registry.dart';
 import '../ui.dart';
@@ -186,7 +187,7 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
     Line? done;
     if (await _do(
           () async =>
-              done = await widget.registry.add(data['class']!, list.rows),
+              done = await widget.registry.addAll(data['class']!, list.rows),
         ) &&
         mounted) {
       final again = (done!['already'] as List).length;
@@ -202,7 +203,10 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
     final users = [for (final p in _shown) _t(p['id'])];
     if (users.isEmpty) return;
     await _do(() async {
-      final codes = await widget.registry.codes(users.take(300).toList());
+      final codes = [
+        for (final some in packs(users, 300))
+          ...await widget.registry.codes(some),
+      ];
       final bytes = await compute(accessPdf, (
         widget.school,
         [

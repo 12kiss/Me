@@ -78,12 +78,16 @@ class ParentOverview extends StatefulWidget {
     required this.onRemove,
     this.fees = const [],
     this.feePayments = const [],
+    this.feesFor,
     this.now,
     this.life,
   });
 
   final List<ParentRow> links, classes, enrollments, items, submissions;
   final List<ParentRow> attendance, reports, terms, fees, feePayments;
+
+  /// Les frais d'un enfant, toutes années comprises ; sinon, calculés ici.
+  final List<FeeState> Function(String child)? feesFor;
   final String Function(String) nameFor;
   final ValueChanged<ParentRow> onOpenItem, onJustify, onSign, onDownload;
   final ValueChanged<ParentRow> onRemove;
@@ -412,13 +416,15 @@ class _ParentOverviewState extends State<ParentOverview> {
           ),
         _title('Frais scolaires'),
         FeeList(
-          states: feesOf(
-            child,
-            fees: widget.fees,
-            payments: widget.feePayments,
-            enrollments: widget.enrollments,
-            now: now,
-          ),
+          states:
+              widget.feesFor?.call(child) ??
+              feesOf(
+                child,
+                fees: widget.fees,
+                payments: widget.feePayments,
+                enrollments: widget.enrollments,
+                now: now,
+              ),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(

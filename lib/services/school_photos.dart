@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import 'every_row.dart';
 
 /// Les photos d'école : privées, une par élève et par école.
 class SchoolPhotos {
@@ -10,11 +11,14 @@ class SchoolPhotos {
 
   /// L'adresse de la photo de chaque élève que j'ai le droit de voir.
   static Future<Map<String, String>> of(String school) async => {
-    for (final row
-        in await supabase
-            .from('school_photos')
-            .select('student_id, path')
-            .eq('school_id', school))
+    for (final row in await everyRow(
+      (from, to) => supabase
+          .from('school_photos')
+          .select('student_id, path')
+          .eq('school_id', school)
+          .order('student_id', ascending: true)
+          .range(from, to),
+    ))
       row['student_id'].toString(): row['path'].toString(),
   };
 

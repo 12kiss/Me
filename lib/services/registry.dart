@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import 'campus.dart';
+import 'every_row.dart';
 
 /// Les rôles d'une école, comme on les dit.
 const memberRoles = {
@@ -124,6 +125,18 @@ class Registry {
       params: {'p_class': klass, 'p_rows': rows},
     ) as Map,
   );
+
+  /// Une grande école colle sa liste entière : trois cents élèves à la fois.
+  Future<Line> addAll(String klass, List<Line> rows) async {
+    var added = 0;
+    final already = <Object?>[];
+    for (final some in packs(rows, 300)) {
+      final done = await add(klass, some);
+      added += (done['added'] as num).toInt();
+      already.addAll(done['already'] as List);
+    }
+    return {'added': added, 'already': already};
+  }
 
   Future<void> save(String user, Map<String, String> data) => supabase.rpc(
     'colombe_save_pupil',

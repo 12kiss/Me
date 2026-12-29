@@ -43,6 +43,7 @@ void main() {
             fee: {'title': 'Minerval', 'currency': 'USD'},
             paid: 20,
             left: 30,
+            discount: 0,
             late: false,
             payments: [
               {

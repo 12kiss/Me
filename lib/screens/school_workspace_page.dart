@@ -8,6 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../services/calendar.dart';
+import '../services/every_row.dart';
+import '../services/finance.dart';
 import '../services/campus.dart';
 import '../services/grades.dart';
 import '../services/live.dart';
@@ -30,7 +32,9 @@ import '../widgets/school_photo.dart';
 import '../widgets/school_overview.dart';
 import 'campus_page.dart';
 import 'chat_page.dart';
+import 'documents_page.dart';
 import 'fee_page.dart';
+import 'finance_page.dart';
 import 'gradebook_page.dart';
 import 'news_page.dart';
 import 'notices_page.dart';
@@ -44,6 +48,7 @@ import 'payment_page.dart';
 import 'people_page.dart';
 import 'plan_payment_page.dart';
 import 'quiz_pages.dart';
+import 'stats_page.dart';
 import 'timetable_page.dart';
 import 'year_end_page.dart';
 import 'platform_console_page.dart';
@@ -1000,6 +1005,70 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     onTap: _news,
   );
 
+  ({int present, int all})? _presence;
+  Future<void> _measure() async {
+    try {
+      final found = await supabase.rpc(
+        'colombe_attendance_rate',
+        params: {'p_school': _school, 'p_days': _overviewDays},
+      ) as Map;
+      if (mounted) {
+        setState(
+          () => _presence = (
+            present: (found['present'] as num).toInt(),
+            all: (found['all'] as num).toInt(),
+          ),
+        );
+      }
+    } catch (_) {
+      // Sans ce chiffre, la vue d'ensemble compte ce qu'elle a reçu.
+    }
+  }
+
+  Finance get _finance => Finance(_school);
+  SchoolRow? get _yearRow =>
+      rows('school_years').where((y) => _id(y) == _shownYear).firstOrNull;
+
+  Widget _financeTile() => GlowTile(
+    icon: Icons.account_balance_wallet_rounded,
+    color: Nuit.vert,
+    title: 'Finances',
+    subtitle: _admin ? 'Caisse, retards, salaires' : 'Caisse et retards',
+    onTap: () => _push(
+      FinancePage(finance: _finance, classes: _classes, year: _yearRow),
+    ),
+  );
+
+  Widget _statsTile() => GlowTile(
+    icon: Icons.insights_rounded,
+    color: Nuit.bleu,
+    title: 'Statistiques',
+    subtitle: 'L’école en chiffres',
+    onTap: () => _push(StatsPage(finance: _finance)),
+  );
+
+  Widget _documentsTile() => GlowTile(
+    icon: Icons.folder_special_rounded,
+    color: Nuit.orange,
+    title: 'Documents',
+    subtitle: 'Cartes, attestations, listes',
+    onTap: () => _push(
+      DocumentsPage(
+        registry: _registry,
+        grades: _grades,
+        plan: SchoolPlan(_school),
+        classes: _classes,
+        year: _yearRow == null ? '' : _label(_yearRow!),
+        terms: [
+          for (final t in rows('school_terms'))
+            if (t['year_id'] == _shownYear) t,
+        ],
+        results: _admin || widget.role == 'prefect',
+        photos: _photos,
+      ),
+    ),
+  );
+
   Widget _timetableTile(String title) => GlowTile(
     icon: Icons.calendar_view_week_rounded,
     color: Nuit.rouge,
@@ -1026,7 +1095,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   /// Un quiz se crée dans mes classes et mes matières seulement.
   Future<void> _newQuiz([SchoolRow? quiz]) async {
     List<SchoolRow> classes = const [];
-    await _run(() async {
+    await _ask(() async {
       final desk = await _grades.desk();
       classes = [
         for (final c in List<SchoolRow>.from(desk['classes'] as List))
@@ -1104,6 +1173,83 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   /// Un cours, une note ou une présence vient de changer : la page se relit seule.
   void _changed() => unawaited(_load(silent: true));
 
+  bool get _staff => _admin || _teacher || _office;
+
+  /// Comment ranger chaque table, pour la lire par morceaux sans rien sauter.
+  static const _order = {
+    'school_enrollments': ['class_id', 'user_id'],
+    'school_memberships': ['user_id'],
+    'school_teacher_assignments': ['class_id', 'subject_id', 'user_id'],
+    'school_subscriptions': ['school_id'],
+    'school_decisions': ['class_id', 'student_id'],
+    'school_fee_discounts': ['fee_id', 'student_id'],
+    'school_attendance': ['day', 'class_id', 'student_id'],
+  };
+
+  /// Les plus récents d'abord : une grande école n'en montre pas plus ici.
+  static const _recent = {
+    'school_notifications': ('created_at', 300),
+    'school_attendance': ('day', 200),
+    'school_submissions': ('submitted_at', 5000),
+    'school_report_cards': ('validated_at', 5000),
+  };
+
+  Future<List<SchoolRow>> _read(String table) {
+    // La caisse lit les paiements dans ses propres pages.
+    if (_staff &&
+        const {'school_fee_payments', 'school_fee_discounts'}.contains(table)) {
+      return Future.value(const []);
+    }
+    final recent = _staff || table == 'school_notifications'
+        ? _recent[table]
+        : null;
+    return everyRow(
+      (from, to) {
+        var ask = supabase
+            .from(table)
+            .select()
+            .eq('school_id', _school)
+            .order(
+              recent?.$1 ?? (_order[table] ?? const ['id']).first,
+              ascending: recent == null,
+            );
+        for (final key
+            in recent == null
+                ? (_order[table] ?? const ['id']).skip(1)
+                : (_order[table] ?? const ['id'])) {
+          ask = ask.order(key, ascending: true);
+        }
+        return ask.range(from, to);
+      },
+      most: recent?.$2 ?? 20000,
+      size: recent == null || recent.$2 >= 1000 ? 1000 : recent.$2,
+    );
+  }
+
+  /// Un membre du personnel peut aussi être parent : ses propres frais.
+  Future<void> _loadMyFees() async {
+    final ids = [for (final l in _myChildren) '${l['student_id']}'];
+    if (!_staff || ids.isEmpty) return;
+    for (final table in ['school_fee_payments', 'school_fee_discounts']) {
+      final found = await supabase
+          .from(table)
+          .select()
+          .eq('school_id', _school)
+          .inFilter('student_id', ids);
+      _data[table] = List<SchoolRow>.from(found);
+    }
+  }
+
+  List<FeeState> _feesFor(String student) => feesOf(
+    student,
+    fees: rows('school_fees'),
+    payments: rows('school_fee_payments'),
+    discounts: rows('school_fee_discounts'),
+    enrollments: rows('school_enrollments'),
+    classRows: rows('school_classes'),
+    now: DateTime.now(),
+  );
+
   Future<void> _load({bool silent = false}) async {
     if (mounted && !silent) {
       setState(() {
@@ -1126,6 +1272,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         'school_parent_links',
         'school_fees',
         'school_fee_payments',
+        'school_fee_discounts',
         'school_decisions',
         if (_registers) 'school_membership_requests',
         if (_admin) ...[
@@ -1135,10 +1282,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           'school_subscriptions',
         ],
       ];
-      final result = await Future.wait([
-        for (final table in tables)
-          supabase.from(table).select().eq('school_id', _school),
-      ]);
+      final result = await Future.wait([for (final t in tables) _read(t)]);
       if (!mounted) return;
       setState(() {
         _data.clear();
@@ -1147,6 +1291,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         }
       });
       await _loadPhotos();
+      await _loadMyFees();
+      if (_admin) unawaited(_measure());
       if (_admin || _teacher || _office) {
         try {
           final found = await _registry.people();
@@ -1173,11 +1319,18 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           if (r['student_id'] != null) r['student_id'].toString(),
         ],
       };
-      if (ids.isNotEmpty) {
-        final profiles = await supabase
-            .from('profiles')
-            .select('id,display_name')
-            .inFilter('id', ids.toList());
+      // Le registre donne déjà les noms de l'école.
+      ids.removeAll({for (final p in _people) _id(p)});
+      if (ids.isNotEmpty || _people.isNotEmpty) {
+        final profiles = <SchoolRow>[];
+        for (final some in packs(ids.toList(), 100)) {
+          profiles.addAll(
+            await supabase
+                .from('profiles')
+                .select('id,display_name')
+                .inFilter('id', some),
+          );
+        }
         if (mounted) {
           setState(() {
             _names
@@ -1265,6 +1418,18 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         : 'Elle manque : toucher pour l’ajouter',
     onTap: () => _setPhoto(student),
   );
+
+  /// Lit sans rien changer : l'espace n'a pas besoin d'être relu après.
+  Future<void> _ask(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(campusError(e))));
+      }
+    }
+  }
 
   Future<void> _run(Future<dynamic> Function() action) async {
     try {
@@ -1561,8 +1726,11 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               _campusTile(),
               _quizTile(),
               _yearEndTile(),
+              _statsTile(),
             ],
+            if (_registers) _documentsTile(),
             if (role == 'cashier') ...[
+              _financeTile(),
               GlowTile(
                 icon: Icons.payments_rounded,
                 color: Nuit.vert,
@@ -1840,16 +2008,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       const SchoolField(
         'currency',
         'Devise',
-        options: {
-          'USD': 'Dollar américain (USD)',
-          'CDF': 'Franc congolais (CDF)',
-          'EUR': 'Euro (EUR)',
-          'XAF': 'Franc CFA (XAF)',
-          'XOF': 'Franc CFA Ouest (XOF)',
-          'BIF': 'Franc burundais (BIF)',
-          'RWF': 'Franc rwandais (RWF)',
-          'ZAR': 'Rand (ZAR)',
-        },
+        options: currencies,
         initial: 'USD',
       ),
       SchoolField(
@@ -1886,11 +2045,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => FeePage(
-          fee: fee,
-          students: _students,
-          enrollments: rows('school_enrollments'),
-        ),
+        builder: (_) => FeePage(fee: fee, finance: _finance),
       ),
     );
     if (mounted) await _load();
@@ -2161,12 +2316,6 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     await _load(silent: true);
   }
 
-  Map<String, String> get _students => {
-    for (final r in rows('school_enrollments'))
-      r['user_id'].toString():
-          _names[r['user_id'].toString()] ?? r['user_id'].toString(),
-  };
-
   Future<void> _push(Widget page) async {
     await Navigator.push<void>(
       context,
@@ -2350,10 +2499,17 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             ),
       children: [
         if (data.isEmpty) const ListTile(title: Text('Aucun élément')),
-        for (final row in data)
+        for (final row in data.take(60))
           ListTile(
             title: Text(label?.call(row) ?? _label(row)),
             onTap: tap == null ? null : () => tap(row),
+          ),
+        if (data.length > 60)
+          ListTile(
+            title: Text('Voir les ${data.length}'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () =>
+                _openList(title, data, Nuit.of(title), tap: tap, label: label),
           ),
       ],
     ),
@@ -2367,32 +2523,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     String Function(SchoolRow)? label,
   }) => Navigator.push(
     context,
-    MaterialPageRoute(
-      builder: (_) => Scaffold(
-        appBar: AppBar(title: GlowTitle(title)),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (data.isEmpty)
-                  GlowRow(
-                    icon: _sectionIcon(title),
-                    color: color,
-                    title: 'Rien pour le moment',
-                  ),
-                for (final row in data)
-                  GlowRow(
-                    icon: _sectionIcon(title),
-                    color: color,
-                    title: label?.call(row) ?? _label(row),
-                    onTap: tap == null ? null : () => tap(row),
-                  ),
-              ],
-            ),
-          ),
-        ),
+    MaterialPageRoute<void>(
+      builder: (_) => _LongList(
+        title: title,
+        icon: _sectionIcon(title),
+        color: color,
+        rows: data,
+        label: label ?? _label,
+        tap: tap,
       ),
     ),
   );
@@ -2473,9 +2611,24 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
   List<SchoolRow> _of(String table, String student) =>
       rows(table).where((r) => r['student_id'] == student).toList();
 
-  void _openStudent(SchoolRow enrollment) {
+  Future<void> _openStudent(SchoolRow enrollment) async {
     final id = enrollment['user_id'].toString();
-    final attendance = _of('school_attendance', id);
+    var attendance = const <SchoolRow>[], submissions = const <SchoolRow>[];
+    await _ask(() async {
+      Future<List<SchoolRow>> mine(String table) async => List<SchoolRow>.from(
+        await supabase
+            .from(table)
+            .select()
+            .eq('school_id', _school)
+            .eq('student_id', id)
+            .limit(1000),
+      );
+      (attendance, submissions) = await (
+        mine('school_attendance'),
+        mine('school_submissions'),
+      ).wait;
+    });
+    if (!mounted) return;
     _show(
       'Fiche élève · ${_name(id)}',
       Column(
@@ -2492,7 +2645,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             items: _published
                 .where((i) => i['class_id'] == enrollment['class_id'])
                 .toList(),
-            submissions: _of('school_submissions', id),
+            submissions: submissions,
             attendance: attendance,
             now: DateTime.now(),
             onAttendance: () => _show(
@@ -2613,14 +2766,17 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                 subtitle: 'Début, récréation, fin',
                 onTap: _hours,
               ),
+              _financeTile(),
               GlowTile(
                 icon: Icons.payments_rounded,
                 color: Nuit.vert,
                 title: 'Créer un frais',
                 onTap: _createFee,
               ),
+              _documentsTile(),
+              _statsTile(),
               GlowTile(
-                icon: Icons.account_balance_wallet_rounded,
+                icon: Icons.credit_card_rounded,
                 color: Nuit.bleu,
                 title: 'Paiements',
                 subtitle: 'M-Pesa, Airtel, Orange, Visa',
@@ -2982,6 +3138,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       terms: rows('school_terms'),
                       fees: rows('school_fees'),
                       feePayments: rows('school_fee_payments'),
+                      feesFor: _feesFor,
                       nameFor: (id) => _names[id] ?? id,
                       onOpenItem: _openItem,
                       onJustify: _justify,
@@ -3060,8 +3217,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                           .where((r) => r['status'] == 'pending')
                           .toList(),
                       days: _overviewDays,
-                      onDaysChanged: (days) =>
-                          setState(() => _overviewDays = days),
+                      onDaysChanged: (days) {
+                        setState(() {
+                          _overviewDays = days;
+                          _presence = null;
+                        });
+                        unawaited(_measure());
+                      },
+                      measured: _presence,
                       onReview: _review,
                       nameFor: (id) => _names[id] ?? id,
                     ),
@@ -3121,17 +3284,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       rows('school_fees').isNotEmpty)
                     ExpansionTile(
                       title: const Text('Frais scolaires'),
-                      children: [
-                        FeeList(
-                          states: feesOf(
-                            supabase.auth.currentUser!.id,
-                            fees: rows('school_fees'),
-                            payments: rows('school_fee_payments'),
-                            enrollments: rows('school_enrollments'),
-                            now: DateTime.now(),
-                          ),
-                        ),
-                      ],
+                      children: [FeeList(states: _feesFor(_me))],
                     ),
                   if (widget.role == 'student')
                     _section(
@@ -3330,4 +3483,81 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                 ],
               ),
   );
+}
+
+/// Une liste qui reste rapide avec des milliers de noms : on y cherche, et
+/// seules les lignes visibles sont dessinées.
+class _LongList extends StatefulWidget {
+  const _LongList({
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.rows,
+    required this.label,
+    this.tap,
+  });
+  final String title;
+  final IconData icon;
+  final Color color;
+  final List<SchoolRow> rows;
+  final String Function(SchoolRow) label;
+  final void Function(SchoolRow)? tap;
+
+  @override
+  State<_LongList> createState() => _LongListState();
+}
+
+class _LongListState extends State<_LongList> {
+  String _query = '';
+  late final _named = [for (final r in widget.rows) (widget.label(r), r)];
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = [
+      for (final n in _named)
+        if (n.$1.toLowerCase().contains(_query.toLowerCase())) n,
+    ];
+    final search = _named.length > 12;
+    return Scaffold(
+      appBar: AppBar(title: GlowTitle(widget.title)),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: shown.length + 1,
+            itemBuilder: (_, i) {
+              if (i == 0) {
+                return Column(
+                  children: [
+                    if (search)
+                      TextField(
+                        decoration: InputDecoration(
+                          hintText: tr('Rechercher'),
+                          prefixIcon: const Icon(Icons.search_rounded),
+                        ),
+                        onChanged: (v) => setState(() => _query = v),
+                      ),
+                    if (shown.isEmpty)
+                      GlowRow(
+                        icon: widget.icon,
+                        color: widget.color,
+                        title: 'Rien pour le moment',
+                      ),
+                  ],
+                );
+              }
+              final (label, row) = shown[i - 1];
+              return GlowRow(
+                icon: widget.icon,
+                color: widget.color,
+                title: label,
+                onTap: widget.tap == null ? null : () => widget.tap!(row),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 }

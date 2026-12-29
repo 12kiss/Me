@@ -14,7 +14,11 @@ class SchoolOverview extends StatelessWidget {
     required this.onDaysChanged,
     required this.onReview,
     required this.nameFor,
+    this.measured,
   });
+
+  /// Compté par la base ; sinon, compté ici sur les lignes reçues.
+  final ({int present, int all})? measured;
 
   final String name;
   final List<Map<String, dynamic>> classes, members, attendance, pending;
@@ -33,10 +37,13 @@ class SchoolOverview extends StatelessWidget {
           !day.isBefore(firstDay) &&
           !day.isAfter(DateTime.now());
     }).toList();
-    final present = records
-        .where((r) => r['status'] == 'present' || r['status'] == 'late')
-        .length;
-    final rate = records.isEmpty ? null : present / records.length;
+    final all = measured?.all ?? records.length;
+    final present =
+        measured?.present ??
+        records
+            .where((r) => r['status'] == 'present' || r['status'] == 'late')
+            .length;
+    final rate = all == 0 ? null : present / all;
     final students = members.where((r) => r['role'] == 'student').length;
     final teachers = members.where((r) => r['role'] == 'teacher').length;
     final metrics = [
@@ -175,7 +182,7 @@ class SchoolOverview extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${records.length} présences enregistrées sur $days jours, retards inclus.',
+                    '$all présences enregistrées sur $days jours, retards inclus.',
                   ),
                 ] else
                   Text('Aucune présence enregistrée sur $days jours.'),
