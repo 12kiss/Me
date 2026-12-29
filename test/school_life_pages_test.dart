@@ -150,6 +150,17 @@ void main() {
     await tester.tap(find.text('Supprimer'));
     await tester.pumpAndSettle();
     expect(chat.sent.last, 'retirer 3');
+    // Le professeur, oui.
+    final teacher = _Chat(moderate: true);
+    await _open(
+      tester,
+      SchoolChatPage(school: 'e', classId: 'k', title: '7e', chat: teacher),
+    );
+    await tester.longPress(find.text('Interro demain'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supprimer'));
+    await tester.pumpAndSettle();
+    expect(teacher.sent, ['retirer 2']);
   });
 
   testWidgets('une copie part seulement si elle contient quelque chose', (

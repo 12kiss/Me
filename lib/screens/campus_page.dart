@@ -379,11 +379,14 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
       if (widget.role != 'parent') widget.campus.people(_id),
     ]);
     _modules = all[0];
-    _homework = all[1].where((i) => i['kind'] == 'assignment').toList();
-    _documents = all[1].where((i) => i['kind'] != 'assignment').toList();
+    _homework = all[1].where((i) => !_isDocument(i)).toList();
+    _documents = all[1].where(_isDocument).toList();
     _lives = all[2];
     if (all.length > 3) _people = all[3];
   }
+
+  static bool _isDocument(Line item) =>
+      item['kind'] == 'lesson' || item['kind'] == 'resource';
 
   List<Line> _lessons(Line module) =>
       List<Line>.from(module['school_lessons'] as List);

@@ -2910,6 +2910,13 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                             }),
                           ),
                           GlowRow(
+                            icon: Icons.forum_rounded,
+                            color: Nuit.vert,
+                            title: 'Écrire à l’école',
+                            subtitle: 'Ses professeurs et la direction',
+                            onTap: () => _contact(child),
+                          ),
+                          GlowRow(
                             icon: Icons.account_balance_rounded,
                             color: Nuit.violet,
                             title: 'Cours et modules',
