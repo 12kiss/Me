@@ -19,8 +19,7 @@ void main() {
       VoiceMood.paused,
     ];
     for (final light in [false, true]) {
-      final themes = NuitTheme.values.where((t) => t.light == light);
-      NuitTheme.now = themes.first;
+      NuitTheme.choice.value = NuitTheme.find(light ? 'blanc' : 'nuit');
       await tester.pumpWidget(
         MaterialApp(
           debugShowCheckedModeBanner: false,
