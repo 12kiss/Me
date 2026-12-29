@@ -20,9 +20,16 @@ class ReportSheet {
     this.totals,
     this.conduct = '',
     this.remark = '',
+    this.motto = '',
+    this.logo,
+    this.stamp,
   });
   final String school, student, klass, term, summary, validated;
-  final String address, conduct, remark;
+  final String address, conduct, remark, motto;
+  final Uint8List? logo;
+
+  /// Seulement quand la direction imprime.
+  final Uint8List? stamp;
 
   /// Une ligne par matière ; vide sur un ancien bulletin.
   final List<ReportLine> lines;
@@ -57,7 +64,7 @@ Uint8List? copyPhoto(Uint8List jpeg) {
 }
 
 // La police du PDF connaît seulement les lettres d'Europe de l'Ouest.
-String _latin(String text) => text
+String latin(String text) => text
     .replaceAll('’', "'")
     .replaceAll('—', '-')
     .replaceAll('œ', 'oe')
@@ -84,9 +91,9 @@ void _addReport(pdf.Document document, ReportSheet sheet) {
     child: pdf.Row(
       crossAxisAlignment: pdf.CrossAxisAlignment.start,
       children: [
-        pdf.SizedBox(width: 74, child: pdf.Text(_latin(label))),
+        pdf.SizedBox(width: 74, child: pdf.Text(latin(label))),
         pdf.Expanded(
-          child: pdf.Text(_latin(value.isEmpty ? '-' : value), style: bold),
+          child: pdf.Text(latin(value.isEmpty ? '-' : value), style: bold),
         ),
       ],
     ),
@@ -103,9 +110,9 @@ void _addReport(pdf.Document document, ReportSheet sheet) {
   ];
   pdf.Widget cell(String text, {bool strong = false}) => pdf.Padding(
     padding: const pdf.EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-    child: pdf.Text(_latin(text), style: strong ? bold : null),
+    child: pdf.Text(latin(text), style: strong ? bold : null),
   );
-  pdf.Widget box(String title, String text) => pdf.Expanded(
+  pdf.Widget box(String title, String text, [Uint8List? seal]) => pdf.Expanded(
     child: pdf.Container(
       height: 92,
       padding: const pdf.EdgeInsets.all(8),
@@ -113,9 +120,14 @@ void _addReport(pdf.Document document, ReportSheet sheet) {
       child: pdf.Column(
         crossAxisAlignment: pdf.CrossAxisAlignment.start,
         children: [
-          pdf.Text(_latin(title), style: bold),
+          pdf.Text(latin(title), style: bold),
           pdf.SizedBox(height: 5),
-          pdf.Text(_latin(text), style: const pdf.TextStyle(fontSize: 9.5)),
+          if (seal == null)
+            pdf.Text(latin(text), style: const pdf.TextStyle(fontSize: 9.5))
+          else
+            pdf.Expanded(
+              child: pdf.Image(pdf.MemoryImage(seal), fit: pdf.BoxFit.contain),
+            ),
         ],
       ),
     ),
@@ -124,7 +136,7 @@ void _addReport(pdf.Document document, ReportSheet sheet) {
   pdf.Widget mark(String text, {bool strong = false}) => pdf.Padding(
     padding: const pdf.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
     child: pdf.Text(
-      _latin(text),
+      latin(text),
       textAlign: pdf.TextAlign.right,
       style: pdf.TextStyle(
         fontSize: 9.5,
@@ -135,7 +147,7 @@ void _addReport(pdf.Document document, ReportSheet sheet) {
   pdf.Widget words(String text, {bool strong = false}) => pdf.Padding(
     padding: const pdf.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
     child: pdf.Text(
-      _latin(text),
+      latin(text),
       style: pdf.TextStyle(
         fontSize: 9.5,
         fontWeight: strong ? pdf.FontWeight.bold : null,
@@ -167,17 +179,35 @@ void _addReport(pdf.Document document, ReportSheet sheet) {
         style: const pdf.TextStyle(fontSize: 8.5),
       ),
       build: (_) => [
-        pdf.Text(
-          _latin(sheet.school),
-          style: const pdf.TextStyle(
-            fontSize: 19,
-            fontWeight: pdf.FontWeight.bold,
-          ),
+        pdf.Row(
+          children: [
+            if (sheet.logo != null) ...[
+              pdf.Image(
+                pdf.MemoryImage(sheet.logo!),
+                width: 54,
+                height: 54,
+                fit: pdf.BoxFit.contain,
+              ),
+              pdf.SizedBox(width: 12),
+            ],
+            pdf.Expanded(
+              child: pdf.Column(
+                crossAxisAlignment: pdf.CrossAxisAlignment.start,
+                children: [
+                  pdf.Text(
+                    latin(sheet.school),
+                    style: const pdf.TextStyle(
+                      fontSize: 19,
+                      fontWeight: pdf.FontWeight.bold,
+                    ),
+                  ),
+                  if (sheet.motto.isNotEmpty) pdf.Text(latin(sheet.motto)),
+                  if (sheet.address.isNotEmpty) pdf.Text(latin(sheet.address)),
+                ],
+              ),
+            ),
+          ],
         ),
-        if (sheet.address.isNotEmpty) ...[
-          pdf.SizedBox(height: 2),
-          pdf.Text(_latin(sheet.address)),
-        ],
         pdf.SizedBox(height: 3),
         pdf.Text('Bulletin scolaire', style: const pdf.TextStyle(fontSize: 14)),
         pdf.SizedBox(height: 8),
@@ -271,7 +301,7 @@ void _addReport(pdf.Document document, ReportSheet sheet) {
         pdf.Row(
           crossAxisAlignment: pdf.CrossAxisAlignment.start,
           children: [
-            box('La direction', 'Signature et cachet'),
+            box('La direction', 'Signature et cachet', sheet.stamp),
             pdf.SizedBox(width: 12),
             box(
               'Le parent',

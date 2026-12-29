@@ -8,6 +8,7 @@ import '../services/calendar.dart';
 import '../services/campus.dart';
 import '../services/notice_service.dart';
 import '../services/live_class.dart';
+import '../services/registry.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_form.dart';
 import '../widgets/school_reads.dart';
@@ -70,7 +71,8 @@ class _CampusPageState extends State<CampusPage> with SchoolReads {
   List<Line> _courses = [], _classes = [], _subjects = [], _faculties = [];
 
   bool get _admin => widget.role == 'admin';
-  bool get _staff => _admin || widget.role == 'teacher';
+  bool get _staff =>
+      _admin || widget.role == 'teacher' || widget.role == 'prefect';
 
   @override
   Future<void> read() async {
@@ -360,7 +362,8 @@ class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
   _Part _part = _Part.lessons;
 
   String get _id => _t(_course['id']);
-  bool get _staff => widget.role == 'admin' || widget.role == 'teacher';
+  bool get _staff =>
+      const {'admin', 'teacher', 'prefect'}.contains(widget.role);
   bool get _student => widget.role == 'student';
 
   @override
@@ -1368,7 +1371,8 @@ class _LibraryPageState extends State<LibraryPage> with SchoolReads {
   List<Line> _books = [], _classes = [], _faculties = [], _opens = [];
   String _search = '';
 
-  bool get _staff => widget.role == 'admin' || widget.role == 'teacher';
+  bool get _staff =>
+      const {'admin', 'teacher', 'prefect'}.contains(widget.role);
 
   @override
   Future<void> read() async {
@@ -1718,6 +1722,10 @@ class _PermissionsPageState extends State<PermissionsPage> with SchoolReads {
     'library.read': 'Lire la bibliothèque',
     'channel.post': 'Écrire dans le canal d’un cours',
     'live.host': 'Donner un cours en direct',
+    'pupils.manage': 'Inscrire et suivre les élèves',
+    'fees.manage': 'Gérer les frais et la caisse',
+    'discipline.write': 'Noter la discipline',
+    'results.view': 'Voir les résultats des classes',
   };
   List<Line> _members = [], _set = [], _classes = [], _faculties = [];
   Line? _who;
@@ -1735,7 +1743,11 @@ class _PermissionsPageState extends State<PermissionsPage> with SchoolReads {
     _set = all[1];
     _classes = all[2];
     _faculties = all[3];
-    _members.removeWhere((m) => m['role'] == 'admin' || m['role'] == 'parent');
+    _members.removeWhere(
+      (m) =>
+          const {'admin', 'parent', 'former'}.contains(m['role']) ||
+          m['account'] == false,
+    );
   }
 
   String? get _class => _where.startsWith('c:') ? _where.substring(2) : null;
@@ -1759,12 +1771,12 @@ class _PermissionsPageState extends State<PermissionsPage> with SchoolReads {
   }
 
   Widget _person(Line member) => GlowRow(
-    icon: member['role'] == 'teacher'
+    icon: member['role'] != 'student'
         ? Icons.co_present_rounded
         : Icons.school_rounded,
-    color: member['role'] == 'teacher' ? Nuit.violet : Nuit.bleu,
+    color: member['role'] != 'student' ? Nuit.violet : Nuit.bleu,
     title: _t(member['name']),
-    subtitle: member['role'] == 'teacher' ? 'Enseignant' : 'Élève',
+    subtitle: memberRoles[member['role']] ?? '',
     trailing: switch (_set
         .where((s) => s['user_id'] == member['user_id'])
         .length) {
@@ -1775,7 +1787,7 @@ class _PermissionsPageState extends State<PermissionsPage> with SchoolReads {
   );
 
   Widget _rules() {
-    final teacher = _who!['role'] == 'teacher';
+    final teacher = _who!['role'] != 'student';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1909,6 +1921,18 @@ class _JournalPageState extends State<JournalPage> with SchoolReads {
     'subscription': 'Abonnement',
     'membership': 'Adhésion',
     'live': 'Direct',
+    'assessment': 'Épreuve',
+    'marks': 'Notes',
+    'roll': 'Appel',
+    'term': 'Période',
+    'head': 'Titulaire',
+    'program': 'Maxima',
+    'member': 'Membre',
+    'memberships': 'Membre',
+    'enrollments': 'Inscription',
+    'teacher_assignments': 'Affectation',
+    'pupil': 'Élève',
+    'parent': 'Parent',
   };
   static const _acts = {
     'insert': 'ajout',
@@ -1926,6 +1950,19 @@ class _JournalPageState extends State<JournalPage> with SchoolReads {
     'confirmed': 'confirmation',
     'changed': 'changement',
     'published': 'publication',
+    'saved': 'enregistrement',
+    'taken': 'appel fait',
+    'corrected': 'correction',
+    'closed': 'clôture',
+    'reopened': 'réouverture',
+    'left': 'départ',
+    'role': 'nouveau rôle',
+    'account': 'compte relié',
+    'code': 'code utilisé',
+    'brand': 'image',
+    'accepted': 'acceptation',
+    'refused': 'refus',
+    'deleted': 'suppression',
   };
   Line _data = const {'intact': true, 'rows': []};
 
