@@ -465,3 +465,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Console : « Santé de COLOMBE » avec la dernière copie, la clé de secours et les pannes.
 - Chaque nuit à 3 h 47, `colombe-purge-comptes` efface pour toujours les comptes supprimés depuis plus de 30 jours (accord de David, 29 décembre 2026). Base : `20261231_horloge_effacement_comptes.sql`.
 - Base : `20261231_sauvegarde_pannes.sql`. Serveurs : `colombe-sauvegarde`, `colombe-purge-comptes`.
+
+## Mise à jour 76 : la copie de mes données est complète
+
+- `colombe_export_my_data` ajoute les cotes et bulletins publiés, les crédits, les paiements scolaires, l'agenda, les tâches, l'assistant, le répertoire et les communautés. Rien de ce que l'école n'a pas encore publié n'y est.
+- `colombe-ai` annonce douze thèmes.
+- Base : `20261231_copie_mes_donnees.sql`.

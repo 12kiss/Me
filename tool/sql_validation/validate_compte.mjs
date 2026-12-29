@@ -1099,4 +1099,11 @@ const avant = await empreintes(); await db.exec(`set session_replication_role = 
 const { restore } = await import('../sauvegarde/restaurer.mjs'); await restore(q, JSON.parse(JSON.stringify(pages))); assert.deepEqual(await empreintes(), avant); const lignes = pages.reduce((n, p) => n + p.rows.length, 0); assert.ok(lignes > 300);
 await admin("insert into private.app_crashes(print, message) values ('suite','x')");
 console.log(`Pannes et sauvegarde : ${lieux.length} tables, ${lignes} lignes effacées puis retrouvées à l’identique`);
+// La copie de mes données : tout ce qui est à moi, rien qui n'est pas encore publié.
+await db.exec(await readFile(new URL('../../backend/migrations/20261231_copie_mes_donnees.sql', import.meta.url), 'utf8'));
+const compte = async (sql) => Object.fromEntries((await admin(sql)).map(r => [r.id, r.n])), vues = [['cotes', 'select k.student_id as id, count(*)::int as n from public.school_marks k join public.school_assessments a on a.id = k.assessment_id and a.published group by 1'], ['bulletins', 'select student_id as id, count(*)::int as n from public.school_report_cards where published group by 1'], ['credits', 'select student_id as id, count(*)::int as n from public.school_course_results where published_at is not null group by 1'], ['mes_reponses_au_forum', 'select author_id as id, count(*)::int as n from private.school_answers where hidden_at is null group by 1'], ['assistant', 'select user_id as id, count(*)::int as n from public.ai_messages group by 1']];
+await admin("with c as (insert into public.ai_chats(user_id,title) values ($1,'Maths') returning id) insert into public.ai_messages(chat_id,user_id,role,body) select id,$1,'user','Explique' from c", [ali]);
+const attendu = []; for (const [k, sql] of vues) attendu.push([k, await compte(sql)]); const vus = {}, gens = [...new Set(attendu.flatMap(([, m]) => Object.keys(m)))]; assert.ok(gens.length > 3);
+for (const g of gens) { await as(g); const c = await un('select public.colombe_export_my_data()'); assert.equal(c.format, 'colombe-2'); for (const [k, m] of attendu) { assert.equal(c[k].length, m[g] ?? 0, k); vus[k] = (vus[k] ?? 0) + c[k].length; } }
+await as(null); await non('select public.colombe_export_my_data()', [], /permission denied/); console.log(`Copie de mes données : ${gens.length} comptes, ${JSON.stringify(vus)}`);
 await db.close();

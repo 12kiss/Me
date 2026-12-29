@@ -538,7 +538,7 @@ class _AccountPageState extends State<AccountPage> {
                       _row(
                         Icons.download_outlined,
                         'Télécharger mes informations',
-                        'Profil, messages envoyés, devoirs et présences',
+                        'Profil, messages, assistant, cotes et bulletins publiés',
                         _export,
                       ),
                     ]),

@@ -1502,7 +1502,6 @@
 "Profil Pro à vérifier": "Pro profile to check",
 "Profil envoyé.": "Profile sent.",
 "Profil utilisateur": "User profile",
-"Profil, messages envoyés, devoirs et présences": "Profile, sent messages, homework and attendance",
 "Profil, puis Mon compte. Tu as 30 jours pour annuler.": "Profile, then My account. You have 30 days to cancel.",
 "Profils Pro à vérifier": "Pro profiles to check",
 "Programmer": "Schedule",
@@ -3474,5 +3473,6 @@
 "Aucune panne signalée.": "No problem reported.",
 "Vue {0} fois · personnes touchées : {1} · {2}": "Seen {0} times · people affected: {1} · {2}",
 "Réparé": "Fixed",
-"Panne dans l’application": "Problem in the app"
+"Panne dans l’application": "Problem in the app",
+"Profil, messages, assistant, cotes et bulletins publiés": "Profile, messages, assistant, published marks and reports"
 }

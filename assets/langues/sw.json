@@ -1502,7 +1502,6 @@
 "Profil Pro à vérifier": "Wasifu wa Pro wa kuhakiki",
 "Profil envoyé.": "Wasifu umetumwa.",
 "Profil utilisateur": "Wasifu wa mtumiaji",
-"Profil, messages envoyés, devoirs et présences": "Wasifu, ujumbe uliotumwa, kazi na mahudhurio",
 "Profil, puis Mon compte. Tu as 30 jours pour annuler.": "Wasifu, kisha Akaunti yangu. Una siku 30 za kughairi.",
 "Profils Pro à vérifier": "Wasifu wa Pro wa kuhakiki",
 "Programmer": "Panga",
@@ -3474,5 +3473,6 @@
 "Aucune panne signalée.": "Hakuna hitilafu iliyoripotiwa.",
 "Vue {0} fois · personnes touchées : {1} · {2}": "Imeonekana mara {0} · watu walioathirika: {1} · {2}",
 "Réparé": "Imerekebishwa",
-"Panne dans l’application": "Hitilafu katika programu"
+"Panne dans l’application": "Hitilafu katika programu",
+"Profil, messages, assistant, cotes et bulletins publiés": "Wasifu, ujumbe, msaidizi, alama na ripoti zilizochapishwa"
 }

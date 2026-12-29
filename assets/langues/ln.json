@@ -1502,7 +1502,6 @@
 "Profil Pro à vérifier": "Profil Pro ya kotala",
 "Profil envoyé.": "Profil etindami.",
 "Profil utilisateur": "Profil ya mosaleli",
-"Profil, messages envoyés, devoirs et présences": "Profil, bansango otindaki, misala mpe bozali",
 "Profil, puis Mon compte. Tu as 30 jours pour annuler.": "Profil, na nsima Compte na ngai. Ozali na mikolo 30 ya kotika.",
 "Profils Pro à vérifier": "Baprofil Pro ya kotala",
 "Programmer": "Kobongisa",
@@ -3474,5 +3473,6 @@
 "Aucune panne signalée.": "Mpanzi moko te eyebisami.",
 "Vue {0} fois · personnes touchées : {1} · {2}": "Emonani mbala {0} · bato bakutani na yango: {1} · {2}",
 "Réparé": "Ebongi",
-"Panne dans l’application": "Mpanzi na application"
+"Panne dans l’application": "Mpanzi na application",
+"Profil, messages, assistant, cotes et bulletins publiés": "Profil, bansango, mosungi, bapoints mpe babulletins oyo ebimisami"
 }
