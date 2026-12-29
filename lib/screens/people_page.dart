@@ -143,7 +143,7 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
       _classField(_class),
       const SchoolField(
         'list',
-        'Un élève par ligne : nom ; M ou F ; date ; matricule',
+        'Nom ; M ou F ; date ; matricule',
         lines: 10,
       ),
     ]);
