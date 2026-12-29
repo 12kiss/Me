@@ -1,4 +1,6 @@
 // Les finances, les documents et les statistiques.
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { open, browser, server, tables, rpc, uid, school, me, ago } from './scene.mjs';
 const shot = async (page, name, wait = 1500) => { await page.waitForTimeout(wait); const data = (await page.screenshot({ type: 'jpeg', quality: 60 })).toString('base64'); for (let i = 0; i * 6000 < data.length; i++) console.log(`IMG ${name} ${i} ${data.slice(i * 6000, (i + 1) * 6000)}`); };
 const touche = async (p, nom) => { const b = p.locator('flt-semantics').getByText(nom).or(p.getByRole('button', { name: nom })).last(); try { await b.scrollIntoViewIfNeeded({ timeout: 6000 }); await b.click({ timeout: 6000, force: true }); } catch (e) { console.log('ERREUR touche', nom, String(e).slice(0, 160)); } await p.waitForTimeout(1500); };
@@ -10,9 +12,9 @@ rpc.colombe_school_stats = { year: '2026-2027', term: '1er trimestre', pupils: {
 rpc.colombe_school_people = { manage: true, admin: false, people: ['Amina', 'Baraka', 'Chance'].map((n, i) => ({ id: uid(760 + i), name: n + ' Exemple', role: 'student', account: true, classes: [uid(52)], number: '26-000' + (i + 1) })) }; rpc.colombe_courses = [];
 tables.schools = [{ id: school, name: 'Institut Exemple' }]; tables.school_fees = [{ id: uid(780), school_id: school, title: 'Minerval 2e trimestre', amount: 50, currency: 'USD', due_on: '2026-12-15', cancelled_at: null }]; tables.school_photos = [{ student_id: me, path: 'x' }]; process.env.THEME = 'nuit';
 const ouvre = async (role, w = 430, h = 1000) => { tables.school_memberships[0].role = role; const p = await open(w, h, true); await p.mouse.click(300, h - 50); await p.waitForTimeout(3000); await p.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click()); await p.waitForTimeout(800); return p; };
-let p = await ouvre('cashier'); await shot(p, 'ca_ecole_nuit', 500); await touche(p, 'Finances'); await shot(p, 'ca_cours_nuit'); await touche(p, 'Retards'); await shot(p, 'ca_un_nuit'); await p.close();
+let p = await ouvre('cashier'); await shot(p, 'ca_ecole_nuit', 500); await touche(p, 'Finances'); await shot(p, 'ca_cours_nuit'); await p.close();
 p = await ouvre('cashier'); await touche(p, 'Frais scolaires'); await touche(p, /Minerval 2e trimestre/); await shot(p, 'ca_canal_nuit'); await p.close();
 p = await ouvre('prefect'); await p.mouse.move(200, 500); await p.mouse.wheel(0, 900); await p.waitForTimeout(800); await touche(p, 'Statistiques'); await shot(p, 'ca_lecon_nuit'); await p.close();
 p = await ouvre('secretary'); await shot(p, 'ca_ecole_blanc', 500); await touche(p, 'Documents'); await shot(p, 'ca_cours_blanc'); await touche(p, 'Attestation'); await shot(p, 'ca_un_blanc'); await p.close();
-p = await ouvre('student'); await shot(p, 'ca_canal_blanc'); await p.close();
+for (const [i, nom] of [[0, 'ca_canal_blanc'], [1, 'ca_lecon_blanc'], [2, 'ca_un_nuit']]) try { execSync(`pdftoppm -r 60 -jpeg -singlefile build/papier${i}.pdf papier`); const data = readFileSync('papier.jpg').toString('base64'); for (let j = 0; j * 6000 < data.length; j++) console.log(`IMG ${nom} ${j} ${data.slice(j * 6000, (j + 1) * 6000)}`); } catch (e) { console.log('ERREUR PDF', String(e).slice(0, 200)); }
 await browser.close(); server.close();

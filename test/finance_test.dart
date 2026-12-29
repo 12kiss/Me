@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:colombe/screens/documents_page.dart';
@@ -294,7 +295,7 @@ void main() {
       logo: null,
       stamp: null,
     );
-    for (final bytes in [
+    final made = [
       await cardsPdf((
         head,
         '2026-2027',
@@ -312,7 +313,7 @@ void main() {
       await attestationPdf((
         head,
         title: 'Attestation',
-        body: 'Texte',
+        body: 'La direction de l’Institut d’Exemple atteste que Amani Exemple, née le 02/03/2014, matricule 26-0001, fréquente régulièrement la classe de 7e pendant l’année scolaire 2026-2027.',
         made: 'Fait à Bunia',
       )),
       await tablePdf((
@@ -324,8 +325,14 @@ void main() {
           for (var i = 0; i < 1200; i++) ['$i', 'Élève $i'],
         ],
       )),
-    ]) {
+    ];
+    for (final (i, bytes) in made.indexed) {
       expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+      if (Platform.environment['CI'] == 'true') {
+        File('build/papier$i.pdf')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(bytes);
+      }
     }
   });
 
