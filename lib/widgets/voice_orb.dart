@@ -393,6 +393,19 @@ class _OrbPainter extends CustomPainter {
       )
       ..rotate(math.sin(t * .8) * .06 * life.awake + life.gaze.dx * .1)
       ..translate(-dove / 2, -dove / 2);
+    // Une ombre douce : la colombe reste nette, même dans la lumière.
+    final heart = Offset(dove / 2, dove / 2);
+    canvas.drawCircle(
+      heart,
+      dove * .78,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          heart,
+          dove * .78,
+          const [Color(0x8C0B1040), Color(0x660B1040), Color(0x000B1040)],
+          const [0, .55, 1],
+        ),
+    );
     paintDove(
       canvas,
       Size.square(dove),
@@ -433,14 +446,16 @@ class _OrbPainter extends CustomPainter {
             math.sin(t * (.7 + i * .23) + i * 2.1) * base * .52,
             math.cos(t * (.55 + i * .31) + i * 1.3) * base * .52,
           );
-      final wide = base * (.78 + .16 * math.sin(t + i * 2) + voice * .3);
+      final wide = base * (.76 + .16 * math.sin(t + i * 2) + voice * .12);
       canvas.drawCircle(
         place,
         wide,
         Paint()
           ..blendMode = BlendMode.plus
           ..shader = ui.Gradient.radial(place, wide, [
-            _night[i].withValues(alpha: (.36 + voice * .28) * life.glow),
+            _night[i].withValues(
+              alpha: math.min(.34, (.3 + voice * .12) * life.glow),
+            ),
             _night[i].withValues(alpha: 0),
           ]),
       );
@@ -462,7 +477,7 @@ class _OrbPainter extends CustomPainter {
         base * .5,
         Paint()
           ..shader = ui.Gradient.radial(shine, base * .5, const [
-            Color(0x55FFFFFF),
+            Color(0x33FFFFFF),
             Color(0x00FFFFFF),
           ]),
       )

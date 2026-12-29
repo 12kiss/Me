@@ -41,7 +41,9 @@ void main() {
       );
       for (var shot = 0; shot < (light ? 1 : 3); shot++) {
         for (var i = 0; i < 100 + shot * 17; i++) {
-          level.value = (math.sin(i * .21) * math.sin(i * .05)).abs();
+          level.value = shot == 2
+              ? 1
+              : (math.sin(i * .21) * math.sin(i * .05)).abs();
           await tester.pump(const Duration(milliseconds: 16));
         }
         await expectLater(
