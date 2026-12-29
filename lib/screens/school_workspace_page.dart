@@ -2973,8 +2973,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                   if (_parentOnly || _myChildren.isNotEmpty)
                     ParentOverview(
                       links: _myChildren,
-                      classes: rows('school_classes'),
-                      enrollments: rows('school_enrollments'),
+                      classes: _classes,
+                      enrollments: _ofYear('school_enrollments'),
                       items: rows('school_items'),
                       submissions: rows('school_submissions'),
                       attendance: rows('school_attendance'),
