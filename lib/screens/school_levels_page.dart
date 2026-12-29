@@ -205,14 +205,14 @@ final schoolLevelSpaces = <SchoolLevelSpace>[
         'Dans chaque cours, onglet « Questions »',
         _open,
       ),
-      LevelFeature(
+      const LevelFeature(
         Icons.upload_file_rounded,
         Nuit.orange,
         'Travaux et mémoire',
         'École, puis « Mon mémoire »',
         _open,
       ),
-      LevelFeature(
+      const LevelFeature(
         Icons.workspace_premium_rounded,
         Nuit.bleu,
         'Relevé de notes',
