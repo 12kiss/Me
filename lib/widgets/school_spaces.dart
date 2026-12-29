@@ -1,7 +1,10 @@
+import '../services/grades.dart';
 import '../ui.dart';
 
 import '../services/language_service.dart';
+import '../screens/marks_page.dart' show averageOfMarks;
 import 'nuit.dart';
+import 'report_table.dart';
 import 'school_photo.dart';
 
 typedef SpaceRow = Map<String, dynamic>;
@@ -199,7 +202,11 @@ class StudentDashboard extends StatelessWidget {
     required this.now,
     this.onOpen,
     this.onOpenItem,
+    this.marks = const [],
   });
+
+  /// Les notes données par l'école, sur papier ou en ligne.
+  final List<SpaceRow> marks;
   final List<SpaceRow> items, submissions, attendance, subjects;
   final DateTime now;
   final ValueChanged<SchoolView>? onOpen;
@@ -207,7 +214,9 @@ class StudentDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final average = averageOf(submissions, items);
+    final average = marks.isEmpty
+        ? averageOf(submissions, items)
+        : averageOfMarks(marks);
     final presence = presenceOf(attendance);
     final answered = {for (final row in submissions) row['item_id']};
     final todo = items.where(
@@ -231,14 +240,20 @@ class StudentDashboard extends StatelessWidget {
       item['title'],
     ].whereType<Object>().join(' · ');
     final byItem = {for (final item in items) item['id']: item['subject_id']};
-    final marks = [
+    final bySubject = [
       for (final subject in subjects)
         (
           subject['name'].toString(),
-          averageOf(
-            submissions.where((row) => byItem[row['item_id']] == subject['id']),
-            items,
-          ),
+          marks.isEmpty
+              ? averageOf(
+                  submissions.where(
+                    (row) => byItem[row['item_id']] == subject['id'],
+                  ),
+                  items,
+                )
+              : averageOfMarks(
+                  marks.where((m) => m['subject_id'] == subject['id']),
+                ),
         ),
     ];
     return Column(
@@ -359,8 +374,9 @@ class StudentDashboard extends StatelessWidget {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
-              if (marks.isEmpty) const Text('Aucune matière pour le moment.'),
-              for (final (index, (name, mark)) in marks.indexed)
+              if (bySubject.isEmpty)
+                const Text('Aucune matière pour le moment.'),
+              for (final (index, (name, mark)) in bySubject.indexed)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 7),
                   child: Column(
@@ -837,8 +853,12 @@ class ReportsView extends StatefulWidget {
     required this.nameFor,
     required this.onDownload,
     this.photoFor,
+    this.linesFor,
   });
   final String? Function(SpaceRow)? photoFor;
+
+  /// Les matières d'un bulletin, lues quand on l'ouvre.
+  final Future<List<SpaceRow>> Function(String report)? linesFor;
   final String school;
   final List<SpaceRow> reports, terms, classes;
   final String Function(String) nameFor;
@@ -849,7 +869,7 @@ class ReportsView extends StatefulWidget {
 }
 
 class _ReportsViewState extends State<ReportsView> {
-  String? _term;
+  String? _term, _class;
 
   @override
   Widget build(BuildContext context) {
@@ -861,9 +881,39 @@ class _ReportsViewState extends State<ReportsView> {
     }
     final selected = _term ?? terms.firstOrNull?['id']?.toString();
     final classes = {for (final c in widget.classes) c['id']: c['name']};
+    final here = {for (final r in widget.reports) r['class_id']};
+    final klass = here.contains(_class) ? _class : here.first;
+    final shown =
+        [
+          for (final r in widget.reports)
+            if (r['class_id'] == klass &&
+                (selected == null || r['term_id'].toString() == selected))
+              r,
+        ]..sort(
+          (a, b) => ((a['rank'] as num?) ?? 1e9).compareTo(
+            (b['rank'] as num?) ?? 1e9,
+          ),
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (here.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: DropdownButtonFormField<Object?>(
+              initialValue: klass,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: tr('Classe')),
+              items: [
+                for (final id in here)
+                  DropdownMenuItem(
+                    value: id,
+                    child: Text.user('${classes[id] ?? '—'}'),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _class = v?.toString()),
+            ),
+          ),
         Wrap(
           spacing: 8,
           children: [
@@ -882,70 +932,133 @@ class _ReportsViewState extends State<ReportsView> {
           ],
         ),
         const SizedBox(height: 12),
-        for (final report in widget.reports)
-          if (selected == null || report['term_id'].toString() == selected) ...[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF7F8FF),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: DefaultTextStyle.merge(
-                style: const TextStyle(color: Nuit.ink),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+        if (shown.length <= 3)
+          for (final report in shown) ..._card(report, classes)
+        else
+          for (final report in shown)
+            GlowRow(
+              icon: Icons.description_rounded,
+              color: Nuit.of(widget.nameFor(report['student_id'].toString())),
+              title: widget.nameFor(report['student_id'].toString()),
+              subtitle: [
+                if (report['percent'] != null) '${points(report['percent'])} %',
+                if (report['rank'] != null)
+                  '${tr('Place')} ${report['rank']} / ${report['class_size']}',
+                if (report['signed_at'] != null) tr('Signé par le parent'),
+              ].join(' · '),
+              onTap: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SpacePage(
+                    title: 'Bulletin',
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text.user(widget.school),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Bulletin de ${widget.nameFor(report['student_id'].toString())}',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                'Classe ${classes[report['class_id']] ?? '—'}',
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        IdPhoto(widget.photoFor?.call(report), width: 72),
-                      ],
+                      children: _card(report, classes),
                     ),
-                    const Divider(height: 24, color: Color(0x33080B22)),
-                    Text(report['summary'].toString()),
-                    if (report['signed_at'] != null) ...[
-                      const SizedBox(height: 10),
-                      const Text(
-                        '✅ Signé par le parent',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: () => widget.onDownload(report),
-              icon: const Icon(Icons.download_rounded),
-              label: const Text('Télécharger en PDF'),
-            ),
-            const SizedBox(height: 14),
-          ],
       ],
     );
   }
+
+  List<Widget> _card(SpaceRow report, Map<Object?, Object?> classes) => [
+    Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F8FF),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Nuit.ink),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.user(widget.school),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Bulletin de ${widget.nameFor(report['student_id'].toString())}',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text('Classe ${classes[report['class_id']] ?? '—'}'),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                IdPhoto(widget.photoFor?.call(report), width: 72),
+              ],
+            ),
+            const Divider(height: 24, color: Color(0x33080B22)),
+            if (widget.linesFor != null)
+              _Lines(widget.linesFor!, report['id'].toString()),
+            Text(report['summary'].toString()),
+            if (conducts[report['conduct']] case final c?)
+              Text('Conduite : $c'),
+            if ('${report['remark'] ?? ''}'.isNotEmpty)
+              Text.user(
+                '« ${report['remark']} »',
+                style: const TextStyle(fontStyle: FontStyle.italic),
+              ),
+            if (report['signed_at'] != null) ...[
+              const SizedBox(height: 10),
+              const Text(
+                '✅ Signé par le parent',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+    const SizedBox(height: 10),
+    OutlinedButton.icon(
+      onPressed: () => widget.onDownload(report),
+      icon: const Icon(Icons.download_rounded),
+      label: const Text('Télécharger en PDF'),
+    ),
+    const SizedBox(height: 14),
+  ];
+}
+
+class _Lines extends StatefulWidget {
+  const _Lines(this.read, this.report);
+  final Future<List<SpaceRow>> Function(String report) read;
+  final String report;
+
+  @override
+  State<_Lines> createState() => _LinesState();
+}
+
+class _LinesState extends State<_Lines> {
+  late final _rows = widget.read(widget.report);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _rows,
+    builder: (_, found) => switch (found.data) {
+      null when found.connectionState != ConnectionState.done => const Padding(
+        padding: EdgeInsets.only(bottom: 12),
+        child: LinearProgressIndicator(),
+      ),
+      final rows? when rows.isNotEmpty => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: ReportTable(rows, ink: Nuit.ink),
+      ),
+      _ => const SizedBox.shrink(),
+    },
+  );
 }
 
 /// Fiche de suivi d'un élève, pour la direction et l'enseignant.

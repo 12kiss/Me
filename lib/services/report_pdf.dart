@@ -15,13 +15,36 @@ class ReportSheet {
     this.term = '',
     this.signed,
     this.photo,
+    this.address = '',
+    this.lines = const [],
+    this.totals,
+    this.conduct = '',
+    this.remark = '',
   });
   final String school, student, klass, term, summary, validated;
+  final String address, conduct, remark;
+
+  /// Une ligne par matière ; vide sur un ancien bulletin.
+  final List<ReportLine> lines;
+
+  /// Travaux, examen, total et moyenne de la dernière ligne du tableau.
+  final ReportLine? totals;
 
   /// « Nom, le 3/1/2027 » quand un parent a signé.
   final String? signed;
   final Uint8List? photo;
 }
+
+/// Une matière sur le bulletin, déjà écrite comme elle s'imprime.
+typedef ReportLine = ({
+  String subject,
+  String work,
+  String exam,
+  String total,
+  String percent,
+  String average,
+  String remark,
+});
 
 /// Le portrait en gris, avec des noirs et des blancs francs : il reste net
 /// après une photocopie, même sur une vieille machine.
@@ -41,7 +64,18 @@ String _latin(String text) => text
     .replaceAll(RegExp(r'[^\x20-\xFF\n]'), '?');
 
 /// Un bulletin A4, prêt à imprimer et à photocopier.
-Future<Uint8List> reportPdf(ReportSheet sheet) async {
+Future<Uint8List> reportPdf(ReportSheet sheet) => reportsPdf([sheet]);
+
+/// Toute une classe dans un seul fichier, un élève par feuille.
+Future<Uint8List> reportsPdf(List<ReportSheet> sheets) {
+  final document = pdf.Document(title: 'Bulletin', creator: 'COLOMBE');
+  for (final sheet in sheets) {
+    _addReport(document, sheet);
+  }
+  return document.save();
+}
+
+void _addReport(pdf.Document document, ReportSheet sheet) {
   final photo = sheet.photo == null ? null : copyPhoto(sheet.photo!);
   const bold = pdf.TextStyle(fontWeight: pdf.FontWeight.bold);
   final thin = pdf.Border.all(width: .8);
@@ -87,7 +121,43 @@ Future<Uint8List> reportPdf(ReportSheet sheet) async {
     ),
   );
 
-  final document = pdf.Document(title: 'Bulletin', creator: 'COLOMBE');
+  pdf.Widget mark(String text, {bool strong = false}) => pdf.Padding(
+    padding: const pdf.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+    child: pdf.Text(
+      _latin(text),
+      textAlign: pdf.TextAlign.right,
+      style: pdf.TextStyle(
+        fontSize: 9.5,
+        fontWeight: strong ? pdf.FontWeight.bold : null,
+      ),
+    ),
+  );
+  pdf.Widget words(String text, {bool strong = false}) => pdf.Padding(
+    padding: const pdf.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+    child: pdf.Text(
+      _latin(text),
+      style: pdf.TextStyle(
+        fontSize: 9.5,
+        fontWeight: strong ? pdf.FontWeight.bold : null,
+      ),
+    ),
+  );
+  pdf.TableRow marks(ReportLine l, {bool strong = false, bool head = false}) =>
+      pdf.TableRow(
+        repeat: head,
+        decoration: head || strong
+            ? const pdf.BoxDecoration(color: PdfColors.grey200)
+            : null,
+        children: [
+          words(l.subject, strong: true),
+          mark(l.work, strong: strong || head),
+          mark(l.exam, strong: strong || head),
+          mark(l.total, strong: true),
+          mark(l.percent, strong: strong || head),
+          mark(l.average, strong: strong || head),
+          words(l.remark, strong: head),
+        ],
+      );
   document.addPage(
     pdf.MultiPage(
       pageFormat: PdfPageFormat.a4,
@@ -104,6 +174,10 @@ Future<Uint8List> reportPdf(ReportSheet sheet) async {
             fontWeight: pdf.FontWeight.bold,
           ),
         ),
+        if (sheet.address.isNotEmpty) ...[
+          pdf.SizedBox(height: 2),
+          pdf.Text(_latin(sheet.address)),
+        ],
         pdf.SizedBox(height: 3),
         pdf.Text('Bulletin scolaire', style: const pdf.TextStyle(fontSize: 14)),
         pdf.SizedBox(height: 8),
@@ -144,6 +218,34 @@ Future<Uint8List> reportPdf(ReportSheet sheet) async {
           ],
         ),
         pdf.SizedBox(height: 18),
+        if (sheet.lines.isNotEmpty) ...[
+          pdf.Table(
+            border: pdf.TableBorder.all(width: .8),
+            columnWidths: const {
+              0: pdf.FlexColumnWidth(2.5),
+              1: pdf.FlexColumnWidth(1.45),
+              2: pdf.FlexColumnWidth(1.45),
+              3: pdf.FlexColumnWidth(1.6),
+              4: pdf.FlexColumnWidth(1),
+              5: pdf.FlexColumnWidth(1),
+              6: pdf.FlexColumnWidth(2.8),
+            },
+            children: [
+              marks((
+                subject: 'Matière',
+                work: 'Travaux',
+                exam: 'Examen',
+                total: 'Total',
+                percent: '%',
+                average: 'Classe %',
+                remark: 'Appréciation',
+              ), head: true),
+              for (final line in sheet.lines) marks(line),
+              if (sheet.totals != null) marks(sheet.totals!, strong: true),
+            ],
+          ),
+          pdf.SizedBox(height: 14),
+        ],
         pdf.Table(
           border: pdf.TableBorder.all(width: .8),
           columnWidths: const {
@@ -159,6 +261,10 @@ Future<Uint8List> reportPdf(ReportSheet sheet) async {
             ),
             for (final (label, value) in results)
               pdf.TableRow(children: [cell(label), cell(value)]),
+            if (sheet.conduct.isNotEmpty)
+              pdf.TableRow(children: [cell('Conduite'), cell(sheet.conduct)]),
+            if (sheet.remark.isNotEmpty)
+              pdf.TableRow(children: [cell('Avis'), cell(sheet.remark)]),
           ],
         ),
         pdf.SizedBox(height: 26),
@@ -178,5 +284,4 @@ Future<Uint8List> reportPdf(ReportSheet sheet) async {
       ],
     ),
   );
-  return document.save();
 }

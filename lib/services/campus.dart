@@ -17,6 +17,14 @@ String campusError(Object error) {
     return 'Cette permission est réservée au personnel de l’école.';
   }
   for (final (code, words) in const [
+    ('term_closed', 'Cette période est clôturée : plus rien ne change.'),
+    ('score_invalid', 'Une note dépasse le maximum ou n’est pas un nombre.'),
+    ('max_too_low', 'Une note déjà donnée dépasse ce maximum.'),
+    ('homework_linked', 'Cette épreuve suit un devoir : modifiez le devoir.'),
+    ('assessment_invalid', 'Vérifiez le titre, la date et le maximum.'),
+    ('student_invalid', 'Cet élève n’est plus dans la classe.'),
+    ('roll_day', 'Choisissez un jour récent, pas un jour à venir.'),
+    ('remark_invalid', 'Texte trop long : 400 lettres au plus.'),
     ('live_running', 'Un direct est déjà ouvert dans ce cours.'),
     ('live_ended', 'Ce direct est terminé.'),
     ('live_not_started', 'Ce direct n’a pas encore commencé.'),

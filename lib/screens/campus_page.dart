@@ -6,130 +6,16 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/calendar.dart';
 import '../services/campus.dart';
-import '../services/live.dart';
 import '../services/notice_service.dart';
 import '../services/live_class.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_form.dart';
+import '../widgets/school_reads.dart';
 import '../widgets/school_spaces.dart';
 import 'live_room_page.dart';
 import 'school_wizard_page.dart' show shownDay;
 
 String _t(Object? value) => value?.toString() ?? '';
-
-/// Relit quand l'école change, montre l'attente et l'erreur : commun à ces pages.
-mixin _Reads<T extends StatefulWidget> on State<T> {
-  bool loading = true, failed = false;
-
-  Future<void> read();
-
-  @override
-  void initState() {
-    super.initState();
-    Live.school.addListener(load);
-    unawaited(load());
-  }
-
-  @override
-  void dispose() {
-    Live.school.removeListener(load);
-    super.dispose();
-  }
-
-  Future<void> load() async {
-    try {
-      await read();
-      failed = false;
-    } catch (_) {
-      // Une relecture ratée garde ce qui est déjà à l'écran.
-      failed = loading;
-    }
-    if (mounted) setState(() => loading = false);
-  }
-
-  Future<bool> act(Future<dynamic> Function() action) async {
-    try {
-      await action();
-      await load();
-      return true;
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(campusError(error))));
-      }
-      return false;
-    }
-  }
-
-  Future<bool> sure(String title, String text) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(text),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Supprimer'),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
-  Widget state(Widget Function() body) => loading
-      ? const Padding(
-          padding: EdgeInsets.all(48),
-          child: Center(child: CircularProgressIndicator()),
-        )
-      : failed
-      ? GlowRow(
-          icon: Icons.cloud_off_rounded,
-          color: Nuit.rouge,
-          title: 'Chargement impossible',
-          subtitle: 'Toucher pour réessayer',
-          onTap: load,
-        )
-      : body();
-
-  void go(Widget page) => Navigator.push(
-    context,
-    MaterialPageRoute<void>(builder: (_) => page),
-  ).then((_) => load());
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty(this.icon, this.title, this.text);
-  final IconData icon;
-  final String title, text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Center(child: GlowIcon(icon, color: Nuit.violet, size: 64)),
-        const SizedBox(height: 14),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Nuit.soft),
-        ),
-      ],
-    ),
-  );
-}
 
 /// Une barre d'une seule couleur, avec le nombre écrit à côté.
 class ProgressLine extends StatelessWidget {
@@ -180,7 +66,7 @@ class CampusPage extends StatefulWidget {
   State<CampusPage> createState() => _CampusPageState();
 }
 
-class _CampusPageState extends State<CampusPage> with _Reads {
+class _CampusPageState extends State<CampusPage> with SchoolReads {
   List<Line> _courses = [], _classes = [], _subjects = [], _faculties = [];
 
   bool get _admin => widget.role == 'admin';
@@ -329,7 +215,7 @@ class _CampusPageState extends State<CampusPage> with _Reads {
                 ),
               const SizedBox(height: 16),
               if (_courses.isEmpty)
-                _Empty(
+                SchoolEmpty(
                   Icons.menu_book_rounded,
                   'Aucun cours pour le moment',
                   _staff
@@ -468,7 +354,7 @@ class CampusCoursePage extends StatefulWidget {
   State<CampusCoursePage> createState() => _CampusCoursePageState();
 }
 
-class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
+class _CampusCoursePageState extends State<CampusCoursePage> with SchoolReads {
   late Line _course = widget.course;
   List<Line> _modules = [], _homework = [], _people = [], _lives = [];
   _Part _part = _Part.lessons;
@@ -762,7 +648,7 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
       children: [
         if (running != null) _joinCard(running),
         if (_lives.isEmpty)
-          _Empty(
+          SchoolEmpty(
             Icons.sensors_rounded,
             'Aucun direct pour le moment',
             _staff
@@ -855,7 +741,7 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
           ),
         ),
       if (_modules.isEmpty)
-        _Empty(
+        SchoolEmpty(
           Icons.view_module_rounded,
           'Aucun module pour le moment',
           _staff
@@ -946,7 +832,7 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (_homework.isEmpty)
-        const _Empty(
+        const SchoolEmpty(
           Icons.assignment_rounded,
           'Aucun devoir dans ce cours',
           'Les devoirs donnés ici arrivent aussi dans le calendrier.',
@@ -993,7 +879,7 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
     final lessons = _published;
     final students = _people.where((p) => p['role'] == 'student').toList();
     if (students.isEmpty) {
-      return const _Empty(
+      return const SchoolEmpty(
         Icons.insights_rounded,
         'Aucun étudiant inscrit',
         'Inscrivez des étudiants dans la classe de ce cours.',
@@ -1079,7 +965,7 @@ class _CampusCoursePageState extends State<CampusCoursePage> with _Reads {
                           people: _people,
                         )
                       : const SpaceBody(
-                          child: _Empty(
+                          child: SchoolEmpty(
                             Icons.forum_rounded,
                             'Le canal s’ouvre avec le cours',
                             'Publiez le cours : la classe pourra écrire ici.',
@@ -1345,7 +1231,7 @@ class _CourseChannelState extends State<CourseChannel> {
               final rows = snapshot.data!;
               if (rows.isEmpty) {
                 return const Center(
-                  child: _Empty(
+                  child: SchoolEmpty(
                     Icons.forum_rounded,
                     'Le canal du cours est ouvert',
                     'Pose ta question : le professeur et la classe la verront.',
@@ -1471,7 +1357,7 @@ class LibraryPage extends StatefulWidget {
   State<LibraryPage> createState() => _LibraryPageState();
 }
 
-class _LibraryPageState extends State<LibraryPage> with _Reads {
+class _LibraryPageState extends State<LibraryPage> with SchoolReads {
   static const _kinds = {
     'book': 'Livre',
     'article': 'Article',
@@ -1597,7 +1483,7 @@ class _LibraryPageState extends State<LibraryPage> with _Reads {
                   ),
                 ),
               if (shown.isEmpty)
-                _Empty(
+                SchoolEmpty(
                   Icons.local_library_rounded,
                   _books.isEmpty
                       ? 'La bibliothèque est vide'
@@ -1701,7 +1587,7 @@ class FacultiesPage extends StatefulWidget {
   State<FacultiesPage> createState() => _FacultiesPageState();
 }
 
-class _FacultiesPageState extends State<FacultiesPage> with _Reads {
+class _FacultiesPageState extends State<FacultiesPage> with SchoolReads {
   List<Line> _faculties = [], _classes = [];
 
   @override
@@ -1737,7 +1623,7 @@ class _FacultiesPageState extends State<FacultiesPage> with _Reads {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (_faculties.isEmpty)
-              const _Empty(
+              const SchoolEmpty(
                 Icons.account_balance_rounded,
                 'Aucune faculté',
                 'Touchez + pour ajouter Sciences, Droit, Médecine…',
@@ -1822,7 +1708,7 @@ class PermissionsPage extends StatefulWidget {
   State<PermissionsPage> createState() => _PermissionsPageState();
 }
 
-class _PermissionsPageState extends State<PermissionsPage> with _Reads {
+class _PermissionsPageState extends State<PermissionsPage> with SchoolReads {
   static const _labels = {
     'content.publish': 'Publier leçons, devoirs et annonces',
     'courses.manage': 'Gérer les cours et les modules',
@@ -1981,7 +1867,7 @@ class _PermissionsPageState extends State<PermissionsPage> with _Reads {
           () => _who != null
               ? _rules()
               : _members.isEmpty
-              ? const _Empty(
+              ? const SchoolEmpty(
                   Icons.group_rounded,
                   'Aucun membre à régler',
                   'Les enseignants et les élèves acceptés arrivent ici.',
@@ -2002,7 +1888,7 @@ class JournalPage extends StatefulWidget {
   State<JournalPage> createState() => _JournalPageState();
 }
 
-class _JournalPageState extends State<JournalPage> with _Reads {
+class _JournalPageState extends State<JournalPage> with SchoolReads {
   static const _things = {
     'faculties': 'Faculté',
     'courses': 'Cours',

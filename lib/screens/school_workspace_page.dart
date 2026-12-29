@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../services/calendar.dart';
 import '../services/campus.dart';
+import '../services/grades.dart';
 import '../services/live.dart';
 import '../services/notice_service.dart';
 import '../widgets/fee_list.dart';
@@ -28,9 +29,13 @@ import 'campus_page.dart';
 import 'chat_page.dart';
 import 'contact_pages.dart';
 import 'fee_page.dart';
+import 'gradebook_page.dart';
 import 'notices_page.dart';
 import 'calendar_page.dart';
 import 'lesson_page.dart';
+import 'marks_page.dart';
+import 'results_page.dart';
+import 'roll_page.dart';
 import 'school_chat_page.dart';
 import 'payment_page.dart';
 import 'plan_payment_page.dart';
@@ -891,6 +896,10 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       )
       .toList();
   String get _school => widget.school;
+  Grades get _grades => Grades(widget.school);
+
+  /// Les notes de l'élève connecté : sa moyenne vient d'elles.
+  List<SchoolRow> _marks = const [];
   List<SchoolRow> rows(String table) => _data[table] ?? [];
   Map<String, String> options(String table) => {
     for (final r in rows(table)) _id(r): _label(r),
@@ -954,6 +963,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         }
       });
       await _loadPhotos();
+      if (widget.role == 'student') {
+        try {
+          final marks = await _grades.marks(_me);
+          if (mounted) setState(() => _marks = marks);
+        } catch (_) {
+          // Sans les notes, le reste de l'espace s'ouvre quand même.
+        }
+      }
       final ids = <String>{
         for (final r in rows('school_enrollments')) r['user_id'].toString(),
         for (final r in rows('school_memberships')) r['user_id'].toString(),
@@ -1664,72 +1681,111 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           _names[r['user_id'].toString()] ?? r['user_id'].toString(),
   };
 
-  Future<void> _attendance() =>
-      _insert('school_attendance', 'Enregistrer une présence', [
-        SchoolField('class_id', 'Classe', options: options('school_classes')),
-        SchoolField('student_id', 'Élève', options: _students),
-        const SchoolField('day', 'Date', kind: FieldKind.day),
-        const SchoolField(
-          'status',
-          'Présence',
-          options: {'present': 'Présent', 'absent': 'Absent', 'late': 'Retard'},
-        ),
-        const SchoolField('justification', 'Justification', optional: true),
-      ]);
-
-  Future<void> _report() async {
-    final data = await schoolForm(context, 'Valider et publier un bulletin', [
-      SchoolField('class', 'Classe', options: options('school_classes')),
-      SchoolField('student', 'Élève', options: _students),
-      SchoolField('term', 'Période', options: options('school_terms')),
-    ]);
-    if (data == null) return;
-    await _run(
-      () => supabase.rpc(
-        'colombe_publish_report',
-        params: {
-          'p_school': _school,
-          'p_class': data['class'],
-          'p_student': data['student'],
-          'p_term': data['term'],
-        },
-      ),
+  Future<void> _push(Widget page) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => page),
     );
+    if (mounted) await _load(silent: true);
   }
+
+  Future<void> _attendance() => _push(RollPage(grades: _grades));
+  Future<void> _gradebook() => _push(GradebookPage(grades: _grades));
+  Future<void> _results() =>
+      _push(ResultsPage(grades: _grades, onPrint: _printClass));
+
+  void _openMarks(String student, String title) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) =>
+          MarksPage(grades: _grades, student: student, title: title),
+    ),
+  );
 
   String _day(Object? value) {
     final day = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     return day == null ? '' : '${day.day}/${day.month}/${day.year}';
   }
 
-  Future<void> _exportReport(SchoolRow report) async {
+  /// Ce qui s'imprime sur un bulletin, avec ses matières.
+  Future<ReportSheet> _sheet(
+    SchoolRow report,
+    List<SchoolRow> lines,
+    String address,
+  ) async {
+    final path =
+        report['photo_path']?.toString() ??
+        _photos[report['student_id'].toString()];
+    Uint8List? photo;
     try {
-      final path =
-          report['photo_path']?.toString() ??
-          _photos[report['student_id'].toString()];
-      Uint8List? photo;
-      try {
-        if (path != null) photo = await SchoolPhotos.load(path);
-      } catch (_) {
-        // Le bulletin sort quand même, avec un cadre vide.
-      }
-      final bytes = await compute(
-        reportPdf,
-        ReportSheet(
-          school: widget.name,
-          student: _name(report['student_id']),
-          klass: options('school_classes')[report['class_id'].toString()] ?? '',
-          term: options('school_terms')[report['term_id'].toString()] ?? '',
-          summary: (report['summary'] ?? '').toString(),
-          validated: _day(report['validated_at']),
-          signed: report['signed_at'] == null
-              ? null
-              : '${_name(report['signed_by'])}, le ${_day(report['signed_at'])}',
-          photo: photo,
-        ),
-      );
+      if (path != null) photo = await SchoolPhotos.load(path);
+    } catch (_) {
+      // Le bulletin sort quand même, avec un cadre vide.
+    }
+    String part(Object? score, Object? max) =>
+        max == null ? '-' : '${points(score)} / ${points(max)}';
+    String rate(Object? value) => value == null ? '-' : points(value);
+    return ReportSheet(
+      school: widget.name,
+      address: address,
+      student: _name(report['student_id']),
+      klass: options('school_classes')[report['class_id'].toString()] ?? '',
+      term: options('school_terms')[report['term_id'].toString()] ?? '',
+      summary: (report['summary'] ?? '').toString(),
+      validated: _day(report['validated_at']),
+      signed: report['signed_at'] == null
+          ? null
+          : '${_name(report['signed_by'])}, le ${_day(report['signed_at'])}',
+      photo: photo,
+      conduct: conducts[report['conduct']] ?? '',
+      remark: (report['remark'] ?? '').toString(),
+      lines: [
+        for (final l in lines)
+          (
+            subject: l['subject'].toString(),
+            work: part(l['work_score'], l['work_max']),
+            exam: part(l['exam_score'], l['exam_max']),
+            total: part(l['total'], l['total_max']),
+            percent: rate(l['percent']),
+            average: rate(l['class_percent']),
+            remark: (l['remark'] ?? '').toString(),
+          ),
+      ],
+      totals: report['percent'] == null
+          ? null
+          : (
+              subject: 'Total',
+              work: '',
+              exam: '',
+              total: part(report['total'], report['total_max']),
+              percent: rate(report['percent']),
+              average: '',
+              remark: (report['mention'] ?? '').toString(),
+            ),
+    );
+  }
+
+  Future<void> _print(List<SchoolRow> reports, String fileName) async {
+    try {
+      final lines = await _grades.reportLines([
+        for (final r in reports) _id(r),
+      ]);
+      final school = await supabase
+          .from('schools')
+          .select('address')
+          .eq('id', _school)
+          .maybeSingle();
+      final sheets = [
+        for (final r in reports)
+          await _sheet(
+            r,
+            lines[_id(r)] ?? const [],
+            (school?['address'] ?? '').toString(),
+          ),
+      ];
+      final bytes = await compute(reportsPdf, sheets);
       await FilePicker.saveFile(
-        fileName: 'bulletin-COLOMBE.pdf',
+        fileName: fileName,
         bytes: bytes,
         mimeType: 'application/pdf',
       );
@@ -1740,6 +1796,22 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
         ).showSnackBar(const SnackBar(content: Text('Export PDF impossible.')));
       }
     }
+  }
+
+  Future<void> _exportReport(SchoolRow report) =>
+      _print([report], 'bulletin-COLOMBE.pdf');
+
+  Future<void> _printClass(String klass, String term) async {
+    final reports = List<SchoolRow>.from(
+      await supabase
+          .from('school_report_cards')
+          .select()
+          .eq('class_id', klass)
+          .eq('term_id', term)
+          .eq('published', true)
+          .order('rank'),
+    );
+    await _print(reports, 'bulletins-de-la-classe-COLOMBE.pdf');
   }
 
   Widget _campusTile() => GlowTile(
@@ -1862,6 +1934,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     submissions: _own('school_submissions'),
     attendance: _own('school_attendance'),
     subjects: rows('school_subjects'),
+    marks: _marks,
     now: DateTime.now(),
     onOpen: (view) => switch (view) {
       SchoolView.homework => _show('Mes devoirs', _homework()),
@@ -1907,6 +1980,8 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     classes: rows('school_classes'),
     nameFor: (id) => _names[id] ?? 'Élève',
     onDownload: _exportReport,
+    linesFor: (id) async =>
+        (await _grades.reportLines([id]))[id] ?? const <SchoolRow>[],
     photoFor: (report) =>
         report['photo_path']?.toString() ??
         _photos[report['student_id'].toString()],
@@ -1941,6 +2016,13 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               'Présences · ${_name(id)}',
               AttendanceView(attendance: attendance, now: DateTime.now()),
             ),
+          ),
+          GlowRow(
+            icon: Icons.bar_chart_rounded,
+            color: Nuit.bleu,
+            title: 'Notes',
+            subtitle: 'Par période et par matière',
+            onTap: () => _openMarks(id, 'Notes · ${_name(id)}'),
           ),
           StudentLife(
             school: _school,
@@ -2101,7 +2183,22 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               icon: Icons.fact_check_rounded,
               color: Nuit.vert,
               title: 'Faire l’appel',
+              subtitle: 'Toute la classe',
               onTap: _attendance,
+            ),
+            GlowTile(
+              icon: Icons.edit_note_rounded,
+              color: Nuit.violet,
+              title: 'Cotation',
+              subtitle: 'Interrogations et examens',
+              onTap: _gradebook,
+            ),
+            GlowTile(
+              icon: Icons.leaderboard_rounded,
+              color: Nuit.orange,
+              title: 'Résultats',
+              subtitle: 'Places, avis, publication',
+              onTap: _results,
             ),
             _campusTile(),
             GlowTile(
@@ -2241,6 +2338,16 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               title: 'Bulletin',
               onTap: () =>
                   _show('Bulletin', _reports(_own('school_report_cards'))),
+            ),
+            GlowTile(
+              icon: Icons.bar_chart_rounded,
+              color: Nuit.violet,
+              title: 'Mes notes',
+              subtitle: switch (averageOfMarks(_marks)) {
+                null => 'Pas encore de note',
+                final a => 'Moyenne ${markLabel(a)}/20',
+              },
+              onTap: () => _openMarks(_me, 'Mes notes'),
             ),
             GlowTile(
               icon: Icons.forum_rounded,
@@ -2405,6 +2512,23 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       life: (child, name) => Column(
                         children: [
                           _photoRow(child),
+                          GlowRow(
+                            icon: Icons.bar_chart_rounded,
+                            color: Nuit.bleu,
+                            title: 'Notes',
+                            subtitle: 'Par période et par matière',
+                            onTap: () => _openMarks(child, 'Notes · $name'),
+                          ),
+                          GlowRow(
+                            icon: Icons.description_rounded,
+                            color: Nuit.violet,
+                            title: 'Bulletin complet',
+                            subtitle: 'Matières, place et appréciations',
+                            onTap: () => _show(
+                              'Bulletin · $name',
+                              _reports(_of('school_report_cards', child)),
+                            ),
+                          ),
                           StudentLife(
                             school: _school,
                             student: child,
@@ -2460,7 +2584,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
                       _section(
                         'Bulletins',
                         rows('school_report_cards'),
-                        add: _admin ? _report : null,
+                        add: _admin ? _results : null,
                         tap: _exportReport,
                         label: (r) =>
                             '${widget.role == 'student' ? '' : '${_name(r['student_id'])} · '}${r['summary'] ?? ''}${r['signed_at'] == null ? '' : ' · Signé par le parent'}',
