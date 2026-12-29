@@ -10,7 +10,7 @@ const ouvre = async role => { tables.school_memberships[0].role = role; const p 
 const page = async (role, name, ...touches) => { const p = await ouvre(role); for (const t of touches) await (typeof t === 'function' ? t(p) : touche(p, t)); await shot(p, name); await p.close(); };
 
 const K = uid(52), T = uid(200), noms = ['Amani', 'Baraka', 'Chance', 'Divine', 'Espoir', 'Furaha', 'Grâce'].map(n => n + ' Exemple'), pupils = noms.map((name, i) => ({ id: uid(210 + i), name }));
-tables.school_photos = [{ student_id: me, path: 'x' }];
+tables.school_photos = [{ student_id: me, path: 'x' }]; tables.school_enrollments = [{ school_id: school, class_id: K, user_id: me }];
 rpc.colombe_school_people = { manage: true, admin: false, people: [...pupils.map((p, i) => ({ ...p, role: 'student', account: i % 3 === 0, number: `26-000${i + 1}`, sex: i % 2 ? 'F' : 'M', born_on: '2014-03-0' + (i + 1), classes: [K] })), { id: me, name: 'David Exemple', role: 'student', account: true, number: '26-0008', classes: [K] }, { id: uid(12), name: 'Prof. Samuel', role: 'teacher', account: true, classes: [] }] };
 rpc.colombe_school_desk = { admin: false, today: ago(0).slice(0, 10), teachers: [], terms: [{ id: T, name: 'Trimestre 2', year_id: uid(201), starts_on: ago(20000).slice(0, 10), ends_on: ago(-90000).slice(0, 10), closed_at: null }], classes: [{ id: K, name: '6e A', year_id: uid(201), year: '2026-2027', current: true, head: 'Prof. Samuel', results: true, roll: true, called: false, pupils: 7, subjects: [{ id: uid(61), name: 'Maths' }] }] };
 rpc.colombe_roll = { taken_at: null, off: null, pupils: pupils.map((p, i) => ({ ...p, status: ['present', 'present', 'late', 'present', 'absent', 'present', 'present'][i], reason: null, justified: false })) };
