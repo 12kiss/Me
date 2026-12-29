@@ -13,7 +13,7 @@ for source in sorted(Path("build/ecrans").glob("*.png")):
     image = Image.open(source).convert("RGB")
     image.save(out / f"{source.stem}.webp", quality=80, method=6)
     names.append((source.stem, image))
-assert len(names) >= 31, f"Écrans manquants : {len(names)}"
+assert len(names) >= 45, f"Écrans manquants : {len(names)}"
 if "planche" in sys.argv:
     for name, image in names:
         image.thumbnail((640, 560))

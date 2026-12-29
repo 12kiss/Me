@@ -40,6 +40,7 @@ jobs:
           python3 tool/aide/video.py build/aide-fini
           python3 tool/aide/planche.py build/aide-fini
           node tool/site/ecrans.mjs
+          node tool/site/ecole.mjs || node tool/site/ecole.mjs
           python3 tool/site/ecrans.py build/ecrans-fini planche
       - name: Vérifier l’adresse du site
         continue-on-error: true

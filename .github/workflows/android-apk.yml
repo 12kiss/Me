@@ -97,6 +97,7 @@ jobs:
           node tool/aide/photos.mjs || node tool/aide/photos.mjs
           python3 tool/aide/video.py build/web/aide
           node tool/site/ecrans.mjs || node tool/site/ecrans.mjs
+          node tool/site/ecole.mjs || node tool/site/ecole.mjs
           python3 tool/site/ecrans.py build/web/ecrans
       - uses: actions/upload-artifact@v4
         with:
