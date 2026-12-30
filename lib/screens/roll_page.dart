@@ -3,10 +3,11 @@ import '../ui.dart';
 import '../services/campus.dart';
 import '../services/grades.dart';
 import '../widgets/nuit.dart';
+import '../widgets/offline_note.dart';
 import '../widgets/school_choice.dart';
 import '../widgets/school_reads.dart';
 import '../widgets/school_spaces.dart';
-import 'school_wizard_page.dart' show isoDay;
+import 'school_wizard_page.dart' show isoDay, shownDay;
 
 String _t(Object? value) => value?.toString() ?? '';
 
@@ -89,7 +90,7 @@ class _RollPageState extends State<RollPage> with SchoolReads {
     final done = await act(
       () => widget.grades.saveRoll(_class!, _day!, [
         for (final e in _marks.entries) {'student': e.key, 'status': e.value},
-      ]),
+      ], _label),
     );
     if (!mounted) return;
     setState(() {
@@ -97,9 +98,17 @@ class _RollPageState extends State<RollPage> with SchoolReads {
       _touched = !done;
     });
     if (done) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Appel enregistré.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(savedWords('Appel enregistré.'))));
     }
+  }
+
+  String get _label {
+    final name = _t(
+      _classes.where((c) => c['id'] == _class).firstOrNull?['name'],
+    ).replaceAll(' ✓', '');
+    return '${tr('Appel')} · $name · ${shownDay(DateTime.parse(_day!))}';
   }
 
   int _count(String status) => _marks.values.where((v) => v == status).length;
@@ -154,6 +163,7 @@ class _RollPageState extends State<RollPage> with SchoolReads {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const OfflineNote(),
               SchoolChoice(
                 label: 'Classe',
                 rows: _classes,
@@ -166,6 +176,8 @@ class _RollPageState extends State<RollPage> with SchoolReads {
                 title: dayLabel(DateTime.parse(_day!)),
                 subtitle: _roll['off'] != null
                     ? 'Congé : ${_roll['off']}'
+                    : _roll['kept'] == true
+                    ? 'Appel gardé sur cet appareil'
                     : _taken
                     ? 'Appel fait par ${_roll['taken_by']}'
                     : 'Appel pas encore fait',

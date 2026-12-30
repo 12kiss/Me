@@ -100,8 +100,11 @@ class _Grades extends Grades {
   }
 
   @override
-  Future<void> saveMarks(String assessment, List<Line> rows) async =>
-      _keep(rows);
+  Future<void> saveMarks(
+    String assessment,
+    List<Line> rows, [
+    String label = '',
+  ]) async => _keep(rows);
   @override
   Future<Line> roll(String klass, String day) async => {
     'taken_at': null,
@@ -117,8 +120,12 @@ class _Grades extends Grades {
     ],
   };
   @override
-  Future<void> saveRoll(String klass, String day, List<Line> rows) async =>
-      _keep([for (final r in rows) '${r['student']} ${r['status']}']);
+  Future<void> saveRoll(
+    String klass,
+    String day,
+    List<Line> rows, [
+    String label = '',
+  ]) async => _keep([for (final r in rows) '${r['student']} ${r['status']}']);
   @override
   Future<void> publish(String klass, String term) async =>
       _keep('publier $term');

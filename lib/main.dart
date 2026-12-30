@@ -11,6 +11,7 @@ import 'screens/security_page.dart';
 import 'services/crash_service.dart';
 import 'services/language_service.dart';
 import 'services/notice_service.dart';
+import 'services/school_offline.dart';
 import 'services/screen_service.dart';
 import 'services/theme_service.dart';
 import 'services/wallpaper.dart';
@@ -32,6 +33,7 @@ Future<void> main() async {
   await WallpaperService.load();
   await ScreenService.load();
   unawaited(CrashService.send());
+  SchoolOffline.start();
   runApp(const ColombeApp());
 }
 
@@ -56,9 +58,11 @@ class _ColombeAppState extends State<ColombeApp> {
       (event) {
         if (event.event == AuthChangeEvent.signedOut) {
           unawaited(NoticeService.forget());
+          unawaited(SchoolOffline.forget());
         }
         if (event.event == AuthChangeEvent.signedIn) {
           unawaited(CrashService.send());
+          SchoolOffline.start();
         }
         if (!mounted) return;
         setState(() {

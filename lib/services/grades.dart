@@ -1,5 +1,6 @@
 import '../config/supabase_config.dart';
 import 'campus.dart';
+import 'school_offline.dart';
 
 /// Les sortes d'épreuves, dans l'ordre où on les propose.
 const assessmentKinds = {
@@ -45,25 +46,30 @@ class Grades {
       supabase.rpc(name, params: params);
 
   Future<Line> desk() async =>
-      Line.from(await _call('colombe_school_desk', {'p_school': school}));
+      await SchoolOffline.read('colombe_school_desk', {'p_school': school});
 
   Future<Line> book(String klass, String subject, String term) async =>
-      Line.from(
-        await _call('colombe_gradebook', {
-          'p_class': klass,
-          'p_subject': subject,
-          'p_term': term,
-        }),
-      );
+      await SchoolOffline.read('colombe_gradebook', {
+        'p_class': klass,
+        'p_subject': subject,
+        'p_term': term,
+      });
 
   Future<void> saveAssessment(Line row) =>
-      _call('colombe_save_assessment', row);
+      SchoolOffline.write('colombe_save_assessment', row, '${row['p_title']}');
 
   Future<void> deleteAssessment(String id) =>
       _call('colombe_delete_assessment', {'p_id': id});
 
-  Future<void> saveMarks(String assessment, List<Line> rows) =>
-      _call('colombe_save_marks', {'p_assessment': assessment, 'p_rows': rows});
+  /// [label] dit de quoi il s'agit, si l'envoi doit attendre une décision.
+  Future<void> saveMarks(
+    String assessment,
+    List<Line> rows, [
+    String label = 'Notes',
+  ]) => SchoolOffline.write('colombe_save_marks', {
+    'p_assessment': assessment,
+    'p_rows': rows,
+  }, label);
 
   Future<void> saveRemark(
     String klass,
@@ -81,13 +87,21 @@ class Grades {
     'p_conduct': conduct,
   });
 
-  Future<Line> roll(String klass, String day) async =>
-      Line.from(await _call('colombe_roll', {'p_class': klass, 'p_day': day}));
-
-  Future<void> saveRoll(String klass, String day, List<Line> rows) => _call(
-    'colombe_save_roll',
-    {'p_class': klass, 'p_day': day, 'p_rows': rows},
+  Future<Line> roll(String klass, String day) async => await SchoolOffline.read(
+    'colombe_roll',
+    {'p_class': klass, 'p_day': day},
   );
+
+  Future<void> saveRoll(
+    String klass,
+    String day,
+    List<Line> rows, [
+    String label = 'Appel',
+  ]) => SchoolOffline.write('colombe_save_roll', {
+    'p_class': klass,
+    'p_day': day,
+    'p_rows': rows,
+  }, label);
 
   Future<Line> results(String klass, String term) async => Line.from(
     await _call('colombe_class_results', {'p_class': klass, 'p_term': term}),

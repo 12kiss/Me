@@ -16,6 +16,7 @@ import '../services/live.dart';
 import '../services/notice_service.dart';
 import '../widgets/fee_list.dart';
 import '../widgets/nuit.dart';
+import '../widgets/offline_note.dart';
 import '../widgets/school_form.dart';
 import '../widgets/school_orbit.dart';
 import '../widgets/school_spaces.dart';
@@ -25,6 +26,7 @@ import 'ai_assistant_page.dart';
 import '../widgets/parent_overview.dart';
 import '../services/registry.dart';
 import '../services/report_pdf.dart';
+import '../services/school_offline.dart';
 import '../services/school_photos.dart';
 import '../services/school_plan.dart';
 import '../services/school_work.dart';
@@ -423,7 +425,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? Center(child: Text(_error!))
+          ? OfflineSchools(onRetry: _load)
           : ListView(
               padding: EdgeInsets.symmetric(
                 horizontal: sideRoom(context),
@@ -1319,6 +1321,9 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       await _loadPhotos();
       await _loadMyFees();
       if (_admin) unawaited(_measure());
+      if (_teacher || _admin || _office) {
+        unawaited(SchoolOffline.prepare(_school, widget.name));
+      }
       unawaited(_learnLevels());
       if (_admin || _teacher || _office) {
         try {
@@ -3123,7 +3128,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
           body: _loading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
-              ? Center(child: Text(_error!))
+              ? OfflineSchools(onRetry: _load, school: _school)
               : _photoGate() ??
                     SpaceBody(
                       child: switch (widget.view!) {
@@ -3161,7 +3166,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     body: _loading
         ? const Center(child: CircularProgressIndicator())
         : _error != null
-        ? Center(child: Text(_error!))
+        ? OfflineSchools(onRetry: _load, school: _school)
         : _photoGate() ??
               ListView(
                 padding: const EdgeInsets.all(12),

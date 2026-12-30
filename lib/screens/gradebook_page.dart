@@ -3,6 +3,7 @@ import '../ui.dart';
 import '../services/campus.dart';
 import '../services/grades.dart';
 import '../widgets/nuit.dart';
+import '../widgets/offline_note.dart';
 import '../widgets/school_choice.dart';
 import '../widgets/school_form.dart';
 import '../widgets/school_reads.dart';
@@ -184,6 +185,7 @@ class _GradebookPageState extends State<GradebookPage> with SchoolReads {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const OfflineNote(),
               SchoolChoice(
                 label: 'Classe',
                 rows: _classes,
@@ -377,13 +379,14 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
                 if (e.status == 'graded') 'score': readMark(e.text.text, _max),
                 'comment': e.comment,
               },
-      ]);
+      ], '${tr('Notes')} · ${_t(widget.assessment['title'])}');
       for (final id in changed) {
         _saved[id] = _entries[id]!.key;
       }
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Notes enregistrées.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(savedWords('Notes enregistrées.'))),
+        );
       }
     } catch (error) {
       if (mounted) {
