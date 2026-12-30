@@ -1165,4 +1165,17 @@ await admin('select 1'); await db.exec(await readFile(new URL('../../backend/mig
   await as(ali); await non('select public.colombe_health()', [], /Forbidden/); await non('select private.watch_capacity()', [], /permission denied/); await non('select * from private.capacity', [], /permission denied/);
 }
 console.log('Place et limites : compteur, une alerte par palier, réarmement');
+await admin('select 1'); await db.exec(await readFile(new URL('../../backend/migrations/20261231_ecran_appel.sql', import.meta.url), 'utf8'));
+{
+  const jeton = '9a'.repeat(32), seance = '00000000-0000-0000-0000-0000000f7001'; await admin('insert into auth.sessions(id,user_id) values ($1,$2)', [seance, bea]);
+  await admin("insert into private.notice_devices(token_hash,user_id,session_id) values (encode(sha256(convert_to($1,'UTF8')),'hex'),$2,$3)", [jeton, bea, seance]);
+  const [{ id: salon }] = await admin('select id from public.conversations limit 1');
+  const appel = async (id, sdp) => { await admin("insert into private.call_invites(call_id,callee_id,caller_id,conversation_id,group_call,offer) values ($1,$2,$3,$4,false,jsonb_build_object('sdp',$5::text))", [id, bea, ali, salon, sdp]); };
+  await appel('ec4a0001', 'v=0 m=audio'); await appel('ec4a0002', 'v=0 m=audio m=video');
+  await as(null); const vus = (await un('select public.colombe_device_sync($1,null)', [jeton])).calls; assert.deepEqual(vus.filter(c => c.id.startsWith('ec4a')).map(c => [c.id, c.video]).sort(), [['ec4a0001', false], ['ec4a0002', true]]);
+  await q('select public.colombe_device_refuse($1,$2)', ['9b'.repeat(32), 'ec4a0001']); assert.equal((await admin("select 1 from private.call_invites where call_id='ec4a0001'")).length, 1);
+  await as(null); await q('select public.colombe_device_refuse($1,$2)', [jeton, 'ec4a0001']); assert.equal((await admin("select 1 from private.call_invites where call_id='ec4a0001'")).length, 0);
+  assert.equal((await admin("select status from private.call_log where call_id='ec4a0001'"))[0].status, 'refused'); assert.equal((await admin("select status from private.call_log where call_id='ec4a0002'"))[0].status, 'ringing');
+}
+console.log('Écran d’appel : vidéo annoncée, refus par le jeton de l’appareil seulement');
 await db.close();

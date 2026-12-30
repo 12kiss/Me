@@ -67,8 +67,36 @@ class _FeatureHubPageState extends State<FeatureHubPage> {
       }
     });
     _updateTimer = Timer(const Duration(seconds: 6), () {
-      if (mounted && !_showingCallInvite) unawaited(offerUpdate(context));
+      unawaited(_offers());
     });
+  }
+
+  Future<void> _offers() async {
+    if (!mounted || _showingCallInvite || CallSessionPage.talking) return;
+    if (await NoticeService.askFullScreen()) {
+      if (!mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Voir les appels écran fermé'),
+          content: const Text(
+            'Autorise COLOMBE à afficher les appels en plein écran. Tu verras le nom de la personne, même quand le téléphone est verrouillé.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Plus tard'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Autoriser'),
+            ),
+          ],
+        ),
+      );
+      if (go == true) return NoticeService.allowFullScreen();
+    }
+    if (mounted && !_showingCallInvite) unawaited(offerUpdate(context));
   }
 
   /// Un appel arrivé pendant que l'application était fermée.

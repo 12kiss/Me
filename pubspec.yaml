@@ -3,7 +3,7 @@ description: Plateforme COLOMBE de communication et d’apprentissage pour 1000 
 publish_to: 'none'
 # La version (avant le +) ne change qu'avec l'accord de David.
 # Une simple mise à jour augmente seulement le nombre après le +.
-version: 0.1.0+81
+version: 0.1.0+82
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -42,6 +42,8 @@ dependencies:
   firebase_core: ^5.3.0
   firebase_messaging: ^17.2.0
 
+  colombe_appel:
+    path: packages/colombe_appel
   material_ui: ^1.12.0
 dev_dependencies:
   flutter_launcher_icons: ^0.14.3

@@ -506,3 +506,10 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 
 - Console → Santé de COLOMBE : personnes en ligne en même temps, actives ce mois, place des données et des fichiers, face à l'offre de Supabase. Alerte aux responsables à 70 % et à 90 %.
 - Base : `20261231_place_et_limites.sql`, contrôle toutes les 5 minutes. Les limites sont dans `private.capacity`, à changer avec l'offre.
+
+## Mise à jour 82 : un vrai écran d'appel, même téléphone verrouillé
+
+- Android : `packages/colombe_appel` ouvre un écran avec le nom, « Refuser » et « Répondre » par-dessus l'écran verrouillé (`USE_FULL_SCREEN_INTENT`), et le style d'appel d'Android 12 et plus dans la notification. C'est une extension Flutter en Java pour exister aussi quand Firebase réveille COLOMBE fermée.
+- « Refuser » prévient l'appelant sans ouvrir COLOMBE. « Répondre » déverrouille d'abord le téléphone, puis entre directement dans l'appel.
+- Android 14 et plus : si l'affichage plein écran est coupé, COLOMBE le demande une fois.
+- Base : `20261231_ecran_appel.sql` (`colombe_device_refuse`, par le jeton de l'appareil).
