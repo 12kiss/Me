@@ -12,6 +12,7 @@ import '../services/lesson.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/lesson_drawing.dart';
 import '../widgets/nuit.dart';
+import 'flash_cards_page.dart';
 import 'ai_assistant_page.dart';
 import 'course_page.dart';
 
@@ -230,6 +231,13 @@ class _LessonPageState extends State<LessonPage> {
           title: 'Un autre sujet',
           subtitle: 'Un métier, une science, une passion…',
           onTap: () => _go(const _TopicPage(_other, Nuit.cyan)),
+        ),
+        GlowRow(
+          icon: Icons.style_rounded,
+          color: Nuit.orange,
+          title: 'Cartes de révision',
+          subtitle: 'Question d’un côté, réponse de l’autre',
+          onTap: () => _go(const FlashCardsPage()),
         ),
         if (_courses.isNotEmpty) ...[
           const SizedBox(height: 24),

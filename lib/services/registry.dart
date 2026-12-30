@@ -43,6 +43,8 @@ String registryError(Object error) {
     ('code_unknown', 'Ce code n’existe pas. Vérifiez chaque lettre.'),
     ('phone_limit', 'Trop d’essais aujourd’hui. Réessayez demain.'),
     ('request_exists', 'Votre demande attend déjà une réponse.'),
+    ('national_invalid', 'Le numéro national a 3 à 39 lettres ou chiffres.'),
+    ('national_taken', 'Un autre élève a déjà ce numéro national.'),
     ('role_invalid', 'Ce rôle ne peut pas être donné à cette personne.'),
     ('school_invalid', 'Vérifiez le nom et la longueur des textes.'),
     ('pupils_invalid', 'La liste doit contenir de 1 à 300 élèves.'),
@@ -138,17 +140,25 @@ class Registry {
     return {'added': added, 'already': already};
   }
 
-  Future<void> save(String user, Map<String, String> data) => supabase.rpc(
-    'colombe_save_pupil',
-    params: {
-      'p_school': school,
-      'p_user': user,
-      'p_name': data['name'],
-      'p_number': data['number'],
-      'p_sex': data['sex'],
-      'p_born': data['born']!.isEmpty ? null : data['born'],
-    },
-  );
+  Future<void> save(String user, Map<String, String> data) async {
+    await supabase.rpc(
+      'colombe_save_pupil',
+      params: {
+        'p_school': school,
+        'p_user': user,
+        'p_name': data['name'],
+        'p_number': data['number'],
+        'p_sex': data['sex'],
+        'p_born': data['born']!.isEmpty ? null : data['born'],
+      },
+    );
+    if (data['national'] case final number?) {
+      await supabase.rpc(
+        'colombe_set_national',
+        params: {'p_school': school, 'p_user': user, 'p_number': number},
+      );
+    }
+  }
 
   Future<void> move(String user, String? from, String? to) => supabase.rpc(
     'colombe_move_pupil',

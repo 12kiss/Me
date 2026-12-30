@@ -180,7 +180,16 @@ class _DocumentsPageState extends State<DocumentsPage> with SchoolReads {
 
   void _excel() => _make(() async {
     final rows = <List<Object?>>[
-      ['N°', 'Nom', 'Sexe', 'Né(e) le', 'Matricule', 'Classe', 'Compte'],
+      [
+        'N°',
+        'Nom',
+        'Sexe',
+        'Né(e) le',
+        'Matricule',
+        'Numéro national',
+        'Classe',
+        'Compte',
+      ],
       for (final (i, p) in _pupils.indexed)
         [
           i + 1,
@@ -188,6 +197,7 @@ class _DocumentsPageState extends State<DocumentsPage> with SchoolReads {
           _t(p['sex']),
           _day(p['born_on']),
           _t(p['number']),
+          _t(p['national']),
           _name,
           p['account'] == true ? 'Oui' : 'Non',
         ],
@@ -342,6 +352,7 @@ class _DocumentsPageState extends State<DocumentsPage> with SchoolReads {
       _t(p['name']),
       if (born.isNotEmpty) 'né$e le $born',
       if (_t(p['number']).isNotEmpty) 'matricule ${p['number']}',
+      if (_t(p['national']).isNotEmpty) 'numéro national ${p['national']}',
     ].join(', ');
     final what = switch (data['kind']) {
       'enrol' =>

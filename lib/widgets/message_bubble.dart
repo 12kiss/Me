@@ -15,7 +15,17 @@ import 'nuit.dart';
 
 const messageReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
-enum MessageAction { reply, copy, save, forward, edit, delete, hide, report }
+enum MessageAction {
+  reply,
+  copy,
+  translate,
+  save,
+  forward,
+  edit,
+  delete,
+  hide,
+  report,
+}
 
 /// Ce que l'on peut faire sur un message. Le serveur vérifie aussi ces règles.
 Set<MessageAction> actionsFor({
@@ -36,7 +46,7 @@ Set<MessageAction> actionsFor({
   final media = MediaService.of(message);
   return {
     MessageAction.reply,
-    if (media == null) MessageAction.copy,
+    if (media == null) ...[MessageAction.copy, MessageAction.translate],
     if (media != null && media['kind'] != 'gif') MessageAction.save,
     if (media == null || media['kind'] == 'photo') MessageAction.forward,
     if (mine && media == null && age < const Duration(minutes: 15))
@@ -61,6 +71,7 @@ Future<MessageChoice?> showMessageActions(
   const labels = {
     MessageAction.reply: (Icons.reply_rounded, 'Répondre'),
     MessageAction.copy: (Icons.copy_rounded, 'Copier'),
+    MessageAction.translate: (Icons.translate_rounded, 'Traduire'),
     MessageAction.save: (
       Icons.download_rounded,
       'Enregistrer dans mon appareil',

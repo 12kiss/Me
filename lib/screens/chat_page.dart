@@ -32,6 +32,7 @@ import '../widgets/chat_motion.dart';
 import '../widgets/emoji_tray.dart';
 import '../widgets/media_content.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/message_tools.dart';
 import '../widgets/message_extras.dart';
 import '../widgets/nuit.dart';
 import 'wallpaper_page.dart';
@@ -780,6 +781,8 @@ class _ChatPageState extends State<ChatPage> {
           ClipboardData(text: message['body']?.toString() ?? ''),
         );
         if (mounted) showMsg(context, 'Message copié.');
+      case MessageAction.translate:
+        await showTranslation(context, message['body']?.toString() ?? '');
       case MessageAction.edit:
         _edit(message);
       case MessageAction.delete:
@@ -1372,9 +1375,26 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  /// Écrire maintenant, envoyer plus tard.
+  Future<void> _schedule() => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ScheduledPage(
+        conversation: widget.conversationId,
+        text: _editing == null ? _inputController.text.trim() : '',
+        onAdded: () {
+          _inputController.clear();
+          _draftTimer?.cancel();
+          unawaited(_prefs.setDraft(widget.conversationId, ''));
+        },
+      ),
+    ),
+  );
+
   Future<void> _safetyAction(String action) async {
     if (action == 'files') return _showConversationFiles();
     if (action == 'members') return _openProfile();
+    if (action == 'later') return _schedule();
     if (action == 'fond') {
       await Navigator.push(
         context,
@@ -2117,6 +2137,11 @@ class _ChatPageState extends State<ChatPage> {
                   child: Text('Membres du groupe'),
                 ),
               const PopupMenuItem(value: 'search', child: Text('Rechercher')),
+              if (_canPost)
+                const PopupMenuItem(
+                  value: 'later',
+                  child: Text('Messages programmés'),
+                ),
               const PopupMenuItem(
                 value: 'files',
                 child: Text('Photos et fichiers partagés'),

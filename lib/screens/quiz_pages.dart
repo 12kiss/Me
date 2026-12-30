@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/campus.dart';
 import '../services/grades.dart' show points;
 import '../services/quiz.dart';
+import '../services/workshop.dart';
 import '../ui.dart';
 import '../widgets/nuit.dart';
 import '../widgets/school_choice.dart';
@@ -726,7 +727,9 @@ class QuizEditorPage extends StatefulWidget {
     required this.classes,
     this.quiz,
     this.quizzes = const Quizzes(),
+    this.workshop = const Workshop(),
   });
+  final Workshop workshop;
 
   /// Mes classes, chacune avec ses matières : `{id, name, subjects: [{id, name}]}`.
   final List<Line> classes;
@@ -776,6 +779,49 @@ class _QuizEditorPageState extends State<QuizEditorPage> {
       _changed = true;
       at == null ? _questions.add(q) : _questions[at] = q;
     });
+  }
+
+  /// COLOMBE IA propose des questions ; le professeur les relit et les corrige.
+  Future<void> _prepare() async {
+    String name(List<Line> from, String? id) =>
+        _t(from.where((x) => x['id'] == id).firstOrNull?['name']);
+    final data = await schoolForm(context, 'Préparer avec COLOMBE IA', [
+      const SchoolField('topic', 'Sujet du quiz'),
+      SchoolField(
+        'level',
+        'Classe ou niveau',
+        initial: name(widget.classes, _class),
+      ),
+      const SchoolField(
+        'count',
+        'Nombre de questions (3 à 20)',
+        kind: FieldKind.number,
+        initial: '10',
+      ),
+    ]);
+    if (data == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final made = await widget.workshop.make('quiz', {
+        ...data,
+        'count': num.tryParse(data['count']!)?.round() ?? 10,
+        'subject': name(_subjects, _subject),
+      });
+      if (!mounted) return;
+      setState(() {
+        _changed = true;
+        if (_title.text.trim().isEmpty) _title.text = _t(made['title']);
+        _questions.addAll(
+          _list(made['questions'])
+              .where((q) => questionProblem(q) == null)
+              .take(100 - _questions.length),
+        );
+      });
+      _say('Relisez chaque question et sa réponse avant d’envoyer.');
+    } catch (error) {
+      if (mounted) _say(workshopError(error));
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _settings() async {
@@ -947,6 +993,15 @@ class _QuizEditorPageState extends State<QuizEditorPage> {
                 '${_rules['tries']} ${tr('essai(s)')}',
               ].join(' · '),
               onTap: _settings,
+            ),
+            GlowRow(
+              icon: Icons.auto_awesome_rounded,
+              color: Nuit.cyan,
+              title: 'Préparer avec COLOMBE IA',
+              subtitle: _busy
+                  ? 'Préparation…'
+                  : 'Elle propose, vous relisez et corrigez',
+              onTap: _busy ? null : _prepare,
             ),
             const SizedBox(height: 10),
             for (final (i, q) in _questions.indexed)

@@ -31,6 +31,7 @@ import '../services/school_photos.dart';
 import '../services/school_plan.dart';
 import '../services/school_work.dart';
 import '../services/university.dart';
+import '../services/workshop.dart';
 import '../widgets/school_photo.dart';
 import '../widgets/school_overview.dart';
 import 'campus_page.dart';
@@ -43,6 +44,7 @@ import 'news_page.dart';
 import 'notices_page.dart';
 import 'calendar_page.dart';
 import 'lesson_page.dart';
+import 'lesson_plan_page.dart';
 import 'marks_page.dart';
 import 'results_page.dart';
 import 'roll_page.dart';
@@ -1152,6 +1154,14 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     onTap: _newQuiz,
   );
 
+  Widget _planTile() => GlowTile(
+    icon: Icons.menu_book_rounded,
+    color: Nuit.cyan,
+    title: 'Fiches de leçon',
+    subtitle: 'Préparées avec COLOMBE IA',
+    onTap: () => _push(LessonPlansPage(school: widget.name)),
+  );
+
   /// Les enfants que je suis, dans la classe de ce contenu.
   List<SchoolRow> _childrenIn(Object? klass) => [
     for (final l in _myChildren)
@@ -1757,6 +1767,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
               ),
               _campusTile(),
               _quizTile(),
+              _planTile(),
               _yearEndTile(),
               _statsTile(),
               if (_campusLife) _thesesTile(),
@@ -2382,6 +2393,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
     SchoolRow school,
     Uint8List? logo,
     Uint8List? stamp,
+    String? seal,
   ) async {
     final path =
         report['photo_path']?.toString() ??
@@ -2405,6 +2417,13 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       logo: logo,
       stamp: stamp,
       student: _name(report['student_id']),
+      seal: seal,
+      national:
+          (_people
+                      .where((p) => p['id'] == report['student_id'])
+                      .firstOrNull?['national'] ??
+                  '')
+              .toString(),
       klass: options('school_classes')[report['class_id'].toString()] ?? '',
       term: options('school_terms')[report['term_id'].toString()] ?? '',
       summary: (report['summary'] ?? '').toString(),
@@ -2449,9 +2468,24 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
       final school = await _registry.identity();
       final logo = await Registry.image(school['logo_path']);
       final stamp = _admin ? await Registry.image(school['stamp_path']) : null;
+      var seals = const <String, String>{};
+      try {
+        seals = await Workshop.seals('report', [
+          for (final r in reports) _id(r),
+        ]);
+      } catch (_) {
+        // Le bulletin sort quand même, sans code de contrôle.
+      }
       final sheets = [
         for (final r in reports)
-          await _sheet(r, lines[_id(r)] ?? const [], school, logo, stamp),
+          await _sheet(
+            r,
+            lines[_id(r)] ?? const [],
+            school,
+            logo,
+            stamp,
+            seals[_id(r)],
+          ),
       ];
       final bytes = await compute(reportsPdf, sheets);
       await FilePicker.saveFile(
@@ -2871,6 +2905,7 @@ class _SchoolConsolePageState extends State<SchoolConsolePage> {
             _newsTile(),
             _timetableTile('Emploi du temps'),
             _quizTile(),
+            _planTile(),
             if (_admin) _yearEndTile(),
             if (_campusLife) _thesesTile(),
             GlowTile(

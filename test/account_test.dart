@@ -223,6 +223,7 @@ void main() {
     expect(at(const Duration(minutes: 1), mine: false), {
       MessageAction.reply,
       MessageAction.copy,
+      MessageAction.translate,
       MessageAction.forward,
       MessageAction.hide,
       MessageAction.report,

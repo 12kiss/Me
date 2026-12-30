@@ -471,3 +471,12 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - `colombe_export_my_data` ajoute les cotes et bulletins publiés, les crédits, les paiements scolaires, l'agenda, les tâches, l'assistant, le répertoire et les communautés. Rien de ce que l'école n'a pas encore publié n'y est.
 - `colombe-ai` annonce douze thèmes.
 - Base : `20261231_copie_mes_donnees.sql`.
+
+## Mise à jour 77 : sans Internet, documents vérifiables, atelier IA
+
+- **Appel et cotes sans Internet** : `SchoolOffline` garde les listes et les cahiers du professeur, puis envoie au retour du réseau. Le travail d'un collègue n'est jamais écrasé sans demander. L'espace École doit avoir été ouvert une fois avec Internet.
+- **Contrôle des documents** : chaque bulletin et chaque reçu a un code. La page `#verifier` du site montre ce que l'école a enregistré, avec un nom raccourci (`colombe-verifier`).
+- **Numéro national** de l'élève, sur sa fiche, l'attestation, la liste Excel et le bulletin.
+- **Atelier IA** (`colombe-atelier`) : quiz et fiche de leçon pour l'enseignant, cartes de révision, traduction d'un message. Une demande compte dans les 30 du jour ; les traductions ont leur propre limite de 60.
+- **Messages programmés** : envoyés par la base chaque minute, avec les mêmes règles qu'un envoi normal.
+- Base : `20261231_controle_et_messages.sql`.

@@ -94,9 +94,9 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
             'former' => p['role'] == 'former',
             _ => staffRoles.contains(p['role']),
           } &&
-          '${p['name']} ${p['number'] ?? ''}'.toLowerCase().contains(
-            _query.toLowerCase(),
-          ))
+          '${p['name']} ${p['number'] ?? ''} ${p['national'] ?? ''}'
+              .toLowerCase()
+              .contains(_query.toLowerCase()))
         p,
   ];
 
@@ -108,6 +108,14 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
       initial: _t(p?['number']),
       optional: true,
     ),
+    // À l'inscription, l'élève n'a souvent pas encore ce numéro.
+    if (p != null)
+      SchoolField(
+        'national',
+        'Numéro national (SERNIE)',
+        initial: _t(p['national']),
+        optional: true,
+      ),
     SchoolField(
       'sex',
       'Sexe',
@@ -434,6 +442,7 @@ class _PeoplePageState extends State<PeoplePage> with SchoolReads {
                 [
                   tr(memberRoles[former ? p['left_role'] : p['role']] ?? ''),
                   if (_t(p['number']).isNotEmpty) _t(p['number']),
+                  if (_t(p['national']).isNotEmpty) 'N° ${p['national']}',
                   if (_sexes[p['sex']] case final s?) tr(s),
                   if (born != null) shownDay(born),
                   for (final c in classes) _names[c] ?? '',

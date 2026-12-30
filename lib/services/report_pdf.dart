@@ -4,6 +4,8 @@ import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pdf;
 
+import 'workshop.dart' show checkAddress, shownSeal;
+
 /// Ce qui est écrit sur un bulletin.
 class ReportSheet {
   const ReportSheet({
@@ -23,7 +25,15 @@ class ReportSheet {
     this.motto = '',
     this.logo,
     this.stamp,
+    this.national = '',
+    this.seal,
   });
+
+  /// Le numéro donné par le ministère, quand l'école l'a noté.
+  final String national;
+
+  /// Le code qui permet de contrôler ce bulletin sur colombeapp.com.
+  final String? seal;
   final String school, student, klass, term, summary, validated;
   final String address, conduct, remark, motto;
   final Uint8List? logo;
@@ -221,6 +231,8 @@ void _addReport(pdf.Document document, ReportSheet sheet) {
                 crossAxisAlignment: pdf.CrossAxisAlignment.start,
                 children: [
                   line('Élève', sheet.student),
+                  if (sheet.national.isNotEmpty)
+                    line('N° national', sheet.national),
                   line('Classe', sheet.klass),
                   line('Période', sheet.term),
                   line('Validé le', sheet.validated),
@@ -311,6 +323,28 @@ void _addReport(pdf.Document document, ReportSheet sheet) {
             ),
           ],
         ),
+        if (sheet.seal case final seal?) ...[
+          pdf.SizedBox(height: 14),
+          pdf.Row(
+            children: [
+              pdf.BarcodeWidget(
+                barcode: pdf.Barcode.qrCode(),
+                data: '$checkAddress$seal',
+                width: 62,
+                height: 62,
+              ),
+              pdf.SizedBox(width: 10),
+              pdf.Expanded(
+                child: pdf.Text(
+                  latin(
+                    'Pour vérifier ce bulletin, scannez ce code ou écrivez-le sur colombeapp.com/#verifier\n${shownSeal(seal)}',
+                  ),
+                  style: const pdf.TextStyle(fontSize: 8.5, lineSpacing: 2),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     ),
   );
