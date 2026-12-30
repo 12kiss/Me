@@ -121,4 +121,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tout va bien'), findsOne);
   });
+
+  testWidgets('La place prise se voit, et avertit avant la limite', (
+    tester,
+  ) async {
+    Map<String, Object> place(String key, int used, int allowed) => {
+      'key': key,
+      'used': used,
+      'allowed': allowed,
+      'peak': used,
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: HealthSection(
+              load: () async => {
+                'backup': {
+                  'finished_at': DateTime.now().toUtc().toIso8601String(),
+                  'tables': 140,
+                  'rows': 2000,
+                },
+                'crashes': const <Object>[],
+                'capacity': [
+                  place('online', 150, 200),
+                  place('people', 1200, 50000),
+                  place('base', 52000000, 500000000),
+                  place('files', 0, 1000000000),
+                ],
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bientôt plein'), findsOneWidget);
+    await tester.tap(find.text('Santé de COLOMBE'));
+    await tester.pumpAndSettle();
+    expect(find.text('150 / 200'), findsOneWidget);
+    expect(find.text('1 200 / 50 000'), findsOneWidget);
+    expect(find.text('52 Mo / 500 Mo'), findsOneWidget);
+    expect(find.text('Record : 150'), findsOneWidget);
+  });
 }

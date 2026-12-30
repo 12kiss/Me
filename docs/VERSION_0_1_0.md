@@ -501,3 +501,8 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Sur les enceintes d'un téléphone Android, le micro attend que COLOMBE ait fini de parler : elle ne s'entend plus. Toucher la colombe la coupe. Avec un casque à fil, on peut la couper à la voix.
 - Elle laisse finir la phrase avant de répondre (`semantic_vad` moyen) et filtre les bruits lointains.
 - Appels passés, reçus, refusés et manqués affichés entre les messages de la discussion, à leur heure. Toucher pour rappeler.
+
+## Mise à jour 81 : la place et les limites
+
+- Console → Santé de COLOMBE : personnes en ligne en même temps, actives ce mois, place des données et des fichiers, face à l'offre de Supabase. Alerte aux responsables à 70 % et à 90 %.
+- Base : `20261231_place_et_limites.sql`, contrôle toutes les 5 minutes. Les limites sont dans `private.capacity`, à changer avec l'offre.

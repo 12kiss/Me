@@ -3595,5 +3595,12 @@
 "⏳ Les nouveaux messages ne disparaissent plus.": "⏳ Bansango ya sika elimwaka lisusu te.",
 "⏳ Les nouveaux messages disparaissent après 24 heures.": "⏳ Bansango ya sika elimwaka nsima ya ngonga 24.",
 "⏳ Les nouveaux messages disparaissent après {0} jours.": "⏳ Bansango ya sika elimwaka nsima ya mikolo {0}.",
-"Je parle · touche-moi pour me couper": "Nazali koloba · simba ngai mpo na kokata ngai"
+"Je parle · touche-moi pour me couper": "Nazali koloba · simba ngai mpo na kokata ngai",
+"En ligne en même temps": "Bato oyo bazali na ligne ntango moko",
+"Personnes actives ce mois": "Bato oyo basaleli sanza oyo",
+"Place des données": "Esika ya ba données",
+"Photos et fichiers": "Bafoto na bafichiers",
+"Record : {0}": "Motango ya likolo: {0}",
+"Bientôt plein": "Etikali moke etonda",
+"Limites de l’offre Supabase. COLOMBE t’avertit à 70 % et à 90 %. Le trafic Internet ne se voit que sur Supabase.": "Bandelo ya offre ya Supabase. COLOMBE ekebisa yo na 70 % mpe na 90 %. Trafic ya Internet emonanaka kaka na Supabase."
 }

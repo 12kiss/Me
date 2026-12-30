@@ -1152,4 +1152,17 @@ await admin('select 1'); await db.exec(await readFile(new URL('../../backend/mig
   const [vide] = await admin('select body, media, deleted_at from public.messages where client_message_id=$1', [u(8011)]); assert.equal(vide.body, 'Message supprimé'); assert.ok(vide.deleted_at); assert.equal((await attend()).length, 0); assert.ok((await corps(b)).includes('Avant'));
   await as(a); await q('select public.colombe_set_vanish($1,0)', [D]); await q('select public.colombe_send_message($1,$2,$3)', [D, u(8012), 'Reste']); assert.equal((await admin('select expires_at from public.messages where client_message_id=$1', [u(8012)]))[0].expires_at, null); await as(a); await q('select public.colombe_set_vanish($1,1)', [G]); assert.match((await corps(b, G))[0], /24 heures/); }
 console.log('Messages qui disparaissent : réglage, date du serveur, signalement gardé, texte vidé');
+await admin('select 1'); await db.exec(await readFile(new URL('../../backend/migrations/20261231_place_et_limites.sql', import.meta.url), 'utf8'));
+{
+  const alertes = async () => (await admin("select 1 from public.notices where user_id=$1 and title in ('COLOMBE se remplit','COLOMBE est presque pleine')", [root])).length;
+  const veille = async allowed => { await admin("update private.capacity set allowed=$1 where key='online'", [allowed]); await admin('select private.watch_capacity()'); };
+  await admin("update private.capacity set allowed=1000000000000"); await admin("update private.account_state set last_seen_at=null"); for (const x of [ali, bea, root]) await admin("insert into private.account_state (user_id, last_seen_at) values ($1, now()) on conflict (user_id) do update set last_seen_at=now()", [x]); assert.equal(Number((await admin("select private.capacity_used('online') n"))[0].n), 3);
+  await veille(100); assert.equal(await alertes(), 0);
+  await veille(4); await veille(4); assert.equal(await alertes(), 1);
+  await veille(3); await veille(4); assert.equal(await alertes(), 2);
+  await veille(100); await veille(4); assert.equal(await alertes(), 3);
+  await as(root, { aal: 'aal2' }); const place = (await un('select public.colombe_health()')).capacity; assert.deepEqual(place.map(x => x.key), ['online', 'people', 'base', 'files']); assert.equal(place[0].used, 3); assert.equal(place[0].peak, 3); assert.ok(place[2].used > 1e6);
+  await as(ali); await non('select public.colombe_health()', [], /Forbidden/); await non('select private.watch_capacity()', [], /permission denied/); await non('select * from private.capacity', [], /permission denied/);
+}
+console.log('Place et limites : compteur, une alerte par palier, réarmement');
 await db.close();
