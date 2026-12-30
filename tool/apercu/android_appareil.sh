@@ -19,7 +19,14 @@ toucher 'Done' 'Next'; sleep 2; adb shell input keyevent 3
 adb shell dumpsys fingerprint | head -30 | grep -i "count\|enrol" | sed 's/^/MESURE /'
 adb logcat -c
 adb shell pm grant $P android.permission.ACCESS_FINE_LOCATION
-adb shell am start -n $P/.MainActivity; sleep 8
+adb shell pm grant $P android.permission.RECORD_AUDIO
+son() { echo "MESURE [$1] $(adb shell dumpsys audio | grep -i 'mCommunicationDevice\|Communication route\|mForcedUseForComm\|speakerphone\|Preferred communication\|mMode\b\|- mode' | head -8 | tr '\n' '|')"; adb shell dumpsys audio | grep -A8 'STREAM_VOICE_CALL:' | grep -i 'streamVolume\|Current' | head -2 | sed 's/^/MESURE volume /'; }
+adb shell am start -n $P/.MainActivity
+attendre() { for i in $(seq 1 60); do adb logcat -d | grep -q "ESSAI $1" && return; sleep 0.5; done; }
+attendre 'son oreille'; son oreille
+attendre 'son enceintes'; sleep 1; son enceintes
+attendre 'son rendu'; sleep 1; son rendu
+attendre 'empreinte possible'
 for i in 1 2 3 4; do adb emu geo fix 30.2524 1.5593; sleep 2; done
 adb emu finger touch 1; sleep 1; adb emu finger remove 1; sleep 5
 adb emu finger touch 1; sleep 1; adb emu finger remove 1; sleep 3

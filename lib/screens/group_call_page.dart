@@ -13,6 +13,7 @@ import '../widgets/colombe_avatar.dart';
 import '../services/screen_share.dart';
 import '../services/call_sounds.dart';
 import '../services/ring_service.dart';
+import '../services/sound_route.dart';
 import 'call_pages.dart' show isAudioOffer;
 
 /// Deux invités qui s'appellent en même temps : une seule des deux offres reste.
@@ -146,11 +147,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
 
   Future<void> _soundPath() async {
     if (!_android || _phase.done || !mounted) return;
-    try {
-      await Helper.setSpeakerphoneOn(_speaker);
-    } catch (_) {
-      // Le téléphone garde son choix.
-    }
+    await SoundRoute.speaker(_speaker);
   }
 
   Future<void> _askProgress() async {
@@ -713,6 +710,7 @@ class _GroupCallSessionPageState extends State<GroupCallSessionPage> {
   }
 
   Future<void> _closeMedia() async {
+    unawaited(SoundRoute.free());
     for (final peer in _peers.values) {
       try {
         await peer.close();

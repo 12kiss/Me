@@ -22,6 +22,8 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.Image
 import android.media.ImageReader
 import android.media.MediaScannerConnection
@@ -56,6 +58,11 @@ class DeviceHelp(private val activity: FlutterActivity) {
     fun answer(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "finger" -> result.success(finger())
+            "loud" -> result.success(loud(call.argument<Boolean>("lift") == true))
+            "quiet" -> {
+                quiet()
+                result.success(null)
+            }
             "open" -> open(call.argument<String>("title") ?: "COLOMBE", call.argument<String>("cancel") ?: "Annuler", result)
             "place" -> if (waiting != null) {
                 result.error("busy", null, null)
@@ -66,6 +73,58 @@ class DeviceHelp(private val activity: FlutterActivity) {
             }
             else -> result.notImplemented()
         }
+    }
+
+    /** Le volume des appels avant, et celui que COLOMBE a mis. */
+    private var volume: Pair<Int, Int>? = null
+    private var asked = false
+
+    /** Le son passe par les enceintes. Un casque à fil garde le son. Vrai si c'est fait. */
+    @Suppress("DEPRECATION")
+    private fun loud(lift: Boolean): Boolean = try {
+        val sound = activity.getSystemService(AudioManager::class.java)
+        val wired = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET)
+        if (sound.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in wired }) {
+            true
+        } else {
+            asked = true
+            val done = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val speaker = sound.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                if (speaker != null) sound.setCommunicationDevice(speaker) else sound.isSpeakerphoneOn = true
+                sound.communicationDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            } else {
+                sound.isSpeakerphoneOn = true
+                sound.isSpeakerphoneOn
+            }
+            if (lift && volume == null) {
+                val before = sound.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+                val wanted = Math.round(sound.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL) * 0.85f)
+                if (before < wanted) {
+                    sound.setStreamVolume(AudioManager.STREAM_VOICE_CALL, wanted, 0)
+                    volume = before to wanted
+                }
+            }
+            done
+        }
+    } catch (error: Exception) {
+        false
+    }
+
+    /** Rend le chemin du son, et le volume si la personne n'y a pas touché. */
+    private fun quiet() {
+        try {
+            val sound = activity.getSystemService(AudioManager::class.java)
+            volume?.let { (before, wanted) ->
+                if (sound.getStreamVolume(AudioManager.STREAM_VOICE_CALL) == wanted) sound.setStreamVolume(AudioManager.STREAM_VOICE_CALL, before, 0)
+            }
+            if (asked) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) sound.clearCommunicationDevice() else @Suppress("DEPRECATION") sound.setSpeakerphoneOn(false)
+            }
+        } catch (error: Exception) {
+            // Le téléphone garde ses réglages.
+        }
+        volume = null
+        asked = false
     }
 
     /** Seulement une empreinte ou un visage que ce téléphone juge sûr. */

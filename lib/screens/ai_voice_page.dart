@@ -12,6 +12,7 @@ import '../services/ai_memory.dart';
 import '../services/colombe_ai_service.dart';
 import '../services/screen_share.dart';
 import '../services/shown_page.dart';
+import '../services/sound_route.dart';
 import '../services/voice_player.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/ai_links.dart';
@@ -214,6 +215,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
     } catch (_) {
       // Déjà fermé.
     }
+    if (peer != null) await SoundRoute.free();
   }
 
   Future<void> _start() async {
@@ -241,14 +243,18 @@ class _AiVoicePageState extends State<AiVoicePage> {
       if (gone()) return;
       final MediaStream micro;
       try {
-        micro = await navigator.mediaDevices.getUserMedia({
-          'audio': {
-            'echoCancellation': true,
-            'noiseSuppression': true,
-            'autoGainControl': true,
-          },
-          'video': false,
-        });
+        const audio = {
+          'echoCancellation': true,
+          'noiseSuppression': true,
+          'autoGainControl': true,
+        };
+        micro = await SoundRoute.browser(
+          await navigator.mediaDevices.getUserMedia({
+            'audio': audio,
+            'video': false,
+          }),
+          audio,
+        );
       } catch (_) {
         throw const _VoiceProblem(
           'Autorise le micro pour parler avec COLOMBE.',
@@ -316,10 +322,8 @@ class _AiVoicePageState extends State<AiVoicePage> {
       await peer.setRemoteDescription(
         RTCSessionDescription(session.sdp, 'answer'),
       );
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        await Helper.setSpeakerphoneOn(true);
-      }
-      if (gone()) return;
+      await SoundRoute.speaker(true, lift: true);
+      if (gone()) return unawaited(SoundRoute.free());
       _left = session.limit;
       _clock = Timer.periodic(const Duration(seconds: 1), (_) {
         if (gone()) return;
@@ -419,6 +423,8 @@ class _AiVoicePageState extends State<AiVoicePage> {
         final text = event['transcript']?.toString().trim() ?? '';
         if (text.isNotEmpty) _said.add(text);
       case 'output_audio_buffer.started':
+        // Le téléphone peut avoir remis l'oreille entre deux réponses.
+        unawaited(SoundRoute.loud());
         _setMood(VoiceMood.speaking);
       case 'output_audio_buffer.stopped' || 'output_audio_buffer.cleared':
         _setMood(_muted ? VoiceMood.paused : VoiceMood.listening);

@@ -17,6 +17,7 @@ import '../services/call_quality.dart';
 import '../services/call_history.dart';
 import '../services/call_sounds.dart';
 import '../services/ring_service.dart';
+import '../services/sound_route.dart';
 import '../widgets/call_stage.dart';
 import 'group_call_page.dart';
 
@@ -1056,11 +1057,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
   /// La voix à l'oreille ou sur le haut-parleur, sans que la sonnerie y touche.
   Future<void> _soundPath() async {
     if (!_android || _phase.done || !mounted) return;
-    try {
-      await Helper.setSpeakerphoneOn(_speaker);
-    } catch (_) {
-      // Le téléphone garde son choix.
-    }
+    await SoundRoute.speaker(_speaker);
   }
 
   Future<void> _askProgress() async {
@@ -1587,6 +1584,7 @@ class _CallSessionPageState extends State<CallSessionPage> {
   }
 
   Future<void> _closeMedia() async {
+    unawaited(SoundRoute.free());
     final peer = _peer;
     final streams = {?_stream, ?_cameraStream};
     final screen = _screenStream;

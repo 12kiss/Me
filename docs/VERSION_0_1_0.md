@@ -488,3 +488,10 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - **Position** : envoyée une seule fois, après confirmation, jamais à une personne inconnue. Android et navigateur.
 - **Empreinte** : ouvre le verrou sur Android 11 et plus. Le code marche toujours ; après cinq mauvais codes, l'empreinte ne suffit plus.
 - Base : `20261231_messages_disparus.sql`.
+
+## Mise à jour 79 : la voix sort par les enceintes
+
+- L'IA vocale et les appels sur haut-parleur demandent les enceintes par la voie officielle d'Android 12 et plus, vérifient la réponse et recommencent à chaque prise de parole de l'IA.
+- Au début d'une conversation avec l'IA, un volume d'appel trop bas monte à 85 %, puis revient comme avant à la fin. Un casque à fil garde le son.
+- Dans Chrome sur Android, le micro des enceintes est choisi s'il existe.
+- Sons d'appel refaits comme au téléphone (`tool/sons/telephone.py`) : cloche pour un appel reçu, tonalité pendant que ça sonne, bips à la fin. Sur Android, un appel reçu garde la sonnerie du téléphone.
