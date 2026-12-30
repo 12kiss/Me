@@ -56,17 +56,32 @@ abstract final class SoundRoute {
   static String? loudMicrophone(Iterable<({String id, String label})> all) {
     String? found;
     for (final (:id, :label) in all) {
-      final name = label.toLowerCase();
-      if (name.contains('speakerphone')) {
-        found = id;
-      } else if (!name.contains('earpiece') &&
-          (name.contains('headset') ||
-              name.contains('bluetooth') ||
-              name.contains('usb'))) {
-        return null;
-      }
+      if (_headset(label)) return null;
+      if (label.toLowerCase().contains('speakerphone')) found = id;
     }
     return found;
+  }
+
+  static bool _headset(String label) {
+    final name = label.toLowerCase();
+    return !name.contains('earpiece') &&
+        (name.contains('headset') ||
+            name.contains('bluetooth') ||
+            name.contains('usb'));
+  }
+
+  /// Vrai si le micro du téléphone entend les enceintes. Avec un casque, non.
+  static Future<bool> echoes() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      if (kIsWeb) {
+        final all = await navigator.mediaDevices.enumerateDevices();
+        return !all.any((d) => d.kind == 'audioinput' && _headset(d.label));
+      }
+      return await _channel.invokeMethod<bool>('wired') != true;
+    } catch (_) {
+      return true;
+    }
   }
 
   /// Dans le navigateur d'un téléphone Android : le même micro, avec les enceintes.

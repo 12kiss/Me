@@ -153,6 +153,12 @@ class _AiVoicePageState extends State<AiVoicePage> {
   String _subject = '';
   String? _problem;
   bool _muted = false;
+
+  /// COLOMBE parle sur les enceintes : le micro attend, sinon elle s'entend
+  /// et se répond à elle-même.
+  bool _hush = false;
+  bool _echoes = false;
+  Timer? _hushEnd;
   bool _started = false;
   bool _rendererReady = false;
   int _attempt = 0;
@@ -196,6 +202,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
     _meter?.cancel();
     _clock?.cancel();
     _farewell?.cancel();
+    _hushEnd?.cancel();
     if (_said.isNotEmpty) {
       unawaited(AiMemory.keepVoice(_said.join('\n')));
       _said.clear();
@@ -229,6 +236,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
       _guide = null;
       _links = const [];
       _muted = false;
+      _hush = false;
       _goodbye = false;
       _mood = VoiceMood.connecting;
     });
@@ -267,6 +275,7 @@ class _AiVoicePageState extends State<AiVoicePage> {
         return;
       }
       _micro = micro;
+      _echoes = await SoundRoute.echoes();
       final peer = _peer = await createPeerConnection({
         'sdpSemantics': 'unified-plan',
       });
@@ -294,6 +303,22 @@ class _AiVoicePageState extends State<AiVoicePage> {
       events.onDataChannelState = (state) {
         if (gone() || state != RTCDataChannelState.RTCDataChannelOpen) return;
         _setMood(VoiceMood.thinking);
+        // Elle laisse finir la phrase avant de répondre, et ignore les bruits lointains.
+        _tell({
+          'type': 'session.update',
+          'session': {
+            'type': 'realtime',
+            'audio': {
+              'input': {
+                'turn_detection': {
+                  'type': 'semantic_vad',
+                  'eagerness': 'medium',
+                },
+                'noise_reduction': {'type': 'far_field'},
+              },
+            },
+          },
+        });
         // Ce qui était déjà montré revient sous ses yeux.
         if (_shown != null) {
           unawaited(_showPicture(ask: true));
@@ -425,9 +450,13 @@ class _AiVoicePageState extends State<AiVoicePage> {
       case 'output_audio_buffer.started':
         // Le téléphone peut avoir remis l'oreille entre deux réponses.
         unawaited(SoundRoute.loud());
+        _hushEnd?.cancel();
+        _hush = _echoes;
+        _openMicro();
         _setMood(VoiceMood.speaking);
       case 'output_audio_buffer.stopped' || 'output_audio_buffer.cleared':
         _setMood(_muted ? VoiceMood.paused : VoiceMood.listening);
+        _hearAgain();
         if (_goodbye) _leave(const Duration(milliseconds: 500));
       case 'response.done':
         _show(event);
@@ -801,10 +830,35 @@ class _AiVoicePageState extends State<AiVoicePage> {
 
   void _toggleMicro() {
     setState(() => _muted = !_muted);
-    for (final track in _micro?.getAudioTracks() ?? <MediaStreamTrack>[]) {
-      track.enabled = !_muted;
-    }
+    _openMicro();
     _setMood(_muted ? VoiceMood.paused : VoiceMood.listening);
+  }
+
+  void _openMicro() {
+    for (final track in _micro?.getAudioTracks() ?? <MediaStreamTrack>[]) {
+      track.enabled = !_muted && !_hush;
+    }
+  }
+
+  /// Le micro revient quand les enceintes se sont tues pour de vrai.
+  void _hearAgain() {
+    if (!_hush) return;
+    _hushEnd?.cancel();
+    _hushEnd = Timer(const Duration(milliseconds: 500), () {
+      _tell({'type': 'input_audio_buffer.clear'});
+      _hush = false;
+      _openMicro();
+      // Un casque a pu être branché entre-temps.
+      unawaited(SoundRoute.echoes().then((echoes) => _echoes = echoes));
+    });
+  }
+
+  /// La personne touche la colombe pour prendre la parole.
+  void _cut() {
+    _tell({'type': 'response.cancel'});
+    _tell({'type': 'output_audio_buffer.clear'});
+    _setMood(_muted ? VoiceMood.paused : VoiceMood.listening);
+    _hearAgain();
   }
 
   Future<void> _changeVoice() async {
@@ -830,7 +884,10 @@ class _AiVoicePageState extends State<AiVoicePage> {
       VoiceMood.connecting => 'Connexion…',
       VoiceMood.listening => 'Je t’écoute',
       VoiceMood.thinking => 'Je réfléchis…',
-      VoiceMood.speaking => 'Je parle · tu peux me couper',
+      VoiceMood.speaking =>
+        _echoes
+            ? 'Je parle · touche-moi pour me couper'
+            : 'Je parle · tu peux me couper',
       VoiceMood.paused => 'Micro coupé',
     };
     return Scaffold(
@@ -857,10 +914,14 @@ class _AiVoicePageState extends State<AiVoicePage> {
                   child: Column(
                     children: [
                       Semantics(
-                        button: !live,
+                        button: !live || _mood == VoiceMood.speaking,
                         label: tr(live ? status : 'Commencer à parler'),
                         child: GestureDetector(
-                          onTap: live ? null : _start,
+                          onTap: !live
+                              ? _start
+                              : _mood == VoiceMood.speaking
+                              ? _cut
+                              : null,
                           child: VoiceOrb(
                             mood: _started ? _mood : VoiceMood.listening,
                             level: _level,

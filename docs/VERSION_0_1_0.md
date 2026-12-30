@@ -495,3 +495,9 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - Au début d'une conversation avec l'IA, un volume d'appel trop bas monte à 85 %, puis revient comme avant à la fin. Un casque à fil garde le son.
 - Dans Chrome sur Android, le micro des enceintes est choisi s'il existe.
 - Sons d'appel refaits comme au téléphone (`tool/sons/telephone.py`) : cloche pour un appel reçu, tonalité pendant que ça sonne, bips à la fin. Sur Android, un appel reçu garde la sonnerie du téléphone.
+
+## Mise à jour 80 : l'IA ne se répond plus, les appels dans la discussion
+
+- Sur les enceintes d'un téléphone Android, le micro attend que COLOMBE ait fini de parler : elle ne s'entend plus. Toucher la colombe la coupe. Avec un casque à fil, on peut la couper à la voix.
+- Elle laisse finir la phrase avant de répondre (`semantic_vad` moyen) et filtre les bruits lointains.
+- Appels passés, reçus, refusés et manqués affichés entre les messages de la discussion, à leur heure. Toucher pour rappeler.

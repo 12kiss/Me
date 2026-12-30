@@ -1,5 +1,6 @@
-// Photographie les stickers et une position, sur fond sombre et clair.
+// Photographie les appels d'une discussion, les stickers et une position, sur fond sombre et clair.
 import 'package:colombe/services/place_reader.dart';
+import 'package:colombe/widgets/chat_call.dart';
 import 'package:colombe/widgets/colombe_gif.dart';
 import 'package:colombe/widgets/message_bubble.dart';
 import 'package:colombe/widgets/nuit.dart';
@@ -22,7 +23,24 @@ void main() => runApp(
                 color: color,
                 child: Wrap(
                   children: [
-                    for (final s in ColombeGif.stickers)
+                    for (final (status, mine, video) in [
+                      ('missed', false, false),
+                      ('missed', false, true),
+                      ('answered', false, false),
+                      ('missed', true, false),
+                    ])
+                      ChatCall((
+                        conversation: 'a',
+                        title: 'Amina',
+                        person: null,
+                        group: false,
+                        video: video,
+                        mine: mine,
+                        status: status,
+                        fresh: false,
+                        at: DateTime(2026, 12, 30, 9, 5),
+                      ), onCall: () {}),
+                    for (final s in ColombeGif.stickers.take(8))
                       ColombeGifView(s, size: 122),
                     Container(
                       margin: const EdgeInsets.all(12),

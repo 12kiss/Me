@@ -16,6 +16,7 @@ import '../ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../services/call_history.dart';
 import '../services/chat_prefs.dart';
 import '../services/chat_service.dart';
 import '../services/community_service.dart';
@@ -29,6 +30,7 @@ import '../services/product_content_service.dart';
 import '../services/place_reader.dart';
 import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
+import '../widgets/chat_call.dart';
 import '../widgets/chat_motion.dart';
 import '../widgets/emoji_tray.dart';
 import '../widgets/media_content.dart';
@@ -162,6 +164,8 @@ class _ChatPageState extends State<ChatPage> {
     });
     _restoreDraft();
     _prefs.addListener(_prefsChanged);
+    CallHistory.entries.addListener(_callsChanged);
+    unawaited(CallHistory.load());
     _inputController.addListener(_textChanged);
     _scrollController.addListener(_scrolled);
     unawaited(_findLastRead());
@@ -190,6 +194,7 @@ class _ChatPageState extends State<ChatPage> {
       Future.microtask(() => prefs.setDraft(chat, text));
     }
     _prefs.removeListener(_prefsChanged);
+    CallHistory.entries.removeListener(_callsChanged);
     _inputController.dispose();
     _scrollController.dispose();
     _messagesSubscription?.cancel();
@@ -1956,8 +1961,22 @@ class _ChatPageState extends State<ChatPage> {
     return result;
   }
 
+  void _callsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// L'appel vient de finir : le serveur l'écrit un peu après.
+  Future<void> _callEnded() async {
+    await CallHistory.load();
+    await Future<void>.delayed(const Duration(seconds: 4));
+    if (mounted) await CallHistory.load();
+  }
+
   Future<void> _call({required bool audio}) async {
-    if (widget.isGroup) return _groupCall(audio: audio);
+    if (widget.isGroup) {
+      await _groupCall(audio: audio);
+      return unawaited(_callEnded());
+    }
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
@@ -1971,6 +1990,7 @@ class _ChatPageState extends State<ChatPage> {
         ),
       ),
     );
+    unawaited(_callEnded());
   }
 
   Future<void> _groupCall({required bool audio}) async {
@@ -2057,6 +2077,25 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  Widget _dayHeader(DateTime time) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: Nuit.raised.withValues(alpha: .92),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        formatDayHeader(time),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: Nuit.fort70,
+        ),
+      ),
+    ),
+  );
+
   Widget _messageRow(
     List<Map<String, dynamic>> rows,
     int index,
@@ -2073,6 +2112,14 @@ class _ChatPageState extends State<ChatPage> {
     final mine = senderId == _myId;
     final time = timeOf(index);
     final newDay = time != null && !sameDay(time, timeOf(index - 1));
+    if (m['call'] case final CallEntry call) {
+      return Column(
+        children: [
+          if (newDay) _dayHeader(time),
+          ChatCall(call, onCall: () => _call(audio: !call.video)),
+        ],
+      );
+    }
     final firstNew = _keyOf(m) == _firstNew;
     // L'avatar se montre une seule fois, sous le dernier message d'une suite.
     final follows =
@@ -2117,25 +2164,7 @@ class _ChatPageState extends State<ChatPage> {
 
     return Column(
       children: [
-        if (newDay)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: Nuit.raised.withValues(alpha: .92),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                formatDayHeader(time),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Nuit.fort70,
-                ),
-              ),
-            ),
-          ),
+        if (newDay) _dayHeader(time),
         if (firstNew)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
@@ -2418,7 +2447,12 @@ class _ChatPageState extends State<ChatPage> {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  final rows = _visibleMessages;
+                  final rows = withCalls(
+                    _visibleMessages,
+                    CallHistory.entries.value ?? const [],
+                    widget.conversationId,
+                    hasOlder: _hasOlder,
+                  );
                   final byId = {for (final row in rows) row['id']: row};
                   if (rows.isEmpty) {
                     return Center(

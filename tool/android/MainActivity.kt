@@ -59,6 +59,7 @@ class DeviceHelp(private val activity: FlutterActivity) {
         when (call.method) {
             "finger" -> result.success(finger())
             "loud" -> result.success(loud(call.argument<Boolean>("lift") == true))
+            "wired" -> result.success(wired(activity.getSystemService(AudioManager::class.java)))
             "quiet" -> {
                 quiet()
                 result.success(null)
@@ -79,12 +80,16 @@ class DeviceHelp(private val activity: FlutterActivity) {
     private var volume: Pair<Int, Int>? = null
     private var asked = false
 
+    private fun wired(sound: AudioManager): Boolean {
+        val types = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET)
+        return sound.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in types }
+    }
+
     /** Le son passe par les enceintes. Un casque à fil garde le son. Vrai si c'est fait. */
     @Suppress("DEPRECATION")
     private fun loud(lift: Boolean): Boolean = try {
         val sound = activity.getSystemService(AudioManager::class.java)
-        val wired = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET)
-        if (sound.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in wired }) {
+        if (wired(sound)) {
             true
         } else {
             asked = true
