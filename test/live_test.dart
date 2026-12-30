@@ -169,7 +169,8 @@ void main() {
 
   testWidgets('les GIF : ceux de COLOMBE et ceux du monde', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    for (final gif in ColombeGif.all) {
+    for (final gif in [...ColombeGif.all, ...ColombeGif.stickers]) {
+      expect(ColombeGif.find(gif.code), gif);
       expect(gif.code, matches(RegExp(r'^colombe:[a-z]{2,24}$')));
     }
     expect(WorldGif.codeOf('❤️‍🔥'), 'monde:2764_fe0f_200d_1f525');

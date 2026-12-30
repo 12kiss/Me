@@ -480,3 +480,11 @@ Appliquer `backend/migrations/20261224_photos_vocaux.sql` avant d’installer ce
 - **Atelier IA** (`colombe-atelier`) : quiz et fiche de leçon pour l'enseignant, cartes de révision, traduction d'un message. Une demande compte dans les 30 du jour ; les traductions ont leur propre limite de 60.
 - **Messages programmés** : envoyés par la base chaque minute, avec les mêmes règles qu'un envoi normal.
 - Base : `20261231_controle_et_messages.sql`.
+
+## Mise à jour 78 : messages qui disparaissent, stickers, position, empreinte
+
+- **Messages qui disparaissent** : 24 heures, 7, 30 ou 90 jours, par discussion. La base fixe la date à l'envoi ; à l'heure dite, le message ne se lit plus, puis `colombe-disparus` efface ses fichiers et son texte. Une discussion signalée attend la direction, trente jours au plus. Les documents partagés restent. Une sauvegarde peut garder le texte environ deux semaines de plus.
+- **Stickers** : seize dessins de COLOMBE, sans bulle autour, sans données mobiles.
+- **Position** : envoyée une seule fois, après confirmation, jamais à une personne inconnue. Android et navigateur.
+- **Empreinte** : ouvre le verrou sur Android 11 et plus. Le code marche toujours ; après cinq mauvais codes, l'empreinte ne suffit plus.
+- Base : `20261231_messages_disparus.sql`.

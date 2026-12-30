@@ -64,7 +64,7 @@ class _EmojiTrayState extends State<EmojiTray> {
   late List<String> _recent = EmojiBook.recent;
   bool _searching = false;
 
-  /// 0 : emojis, 1 : GIF de COLOMBE, 2 : GIF du monde.
+  /// 0 : emojis, 1 : stickers, 2 : GIF de COLOMBE, 3 : GIF du monde.
   int _kind = 0;
   int _current = 0;
 
@@ -251,6 +251,7 @@ class _EmojiTrayState extends State<EmojiTray> {
     children: [
       for (final (i, name) in const [
         'Emojis',
+        'Stickers',
         'GIF COLOMBE',
         'GIF du monde',
       ].indexed)
@@ -342,7 +343,8 @@ class _EmojiTrayState extends State<EmojiTray> {
                     Expanded(
                       child: GifGrid(
                         key: ValueKey(_kind),
-                        world: _kind == 2,
+                        stickers: _kind == 1,
+                        world: _kind == 3,
                         onPick: widget.onGif!,
                       ),
                     )

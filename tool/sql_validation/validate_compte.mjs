@@ -1133,4 +1133,23 @@ await admin('select 1'); await db.exec(await readFile(new URL('../../backend/mig
   assert.equal((await admin('select private.send_scheduled() n'))[0].n, 0); assert.equal((await admin("select 1 from public.notices where user_id=$1 and title='Message programmé non envoyé'", [d.a])).length, 1);
   for (let i = 0; i < 60; i++) assert.equal((await admin('select public.colombe_translate_take($1) x', [d.a]))[0].x, true); assert.equal((await admin('select public.colombe_translate_take($1) x', [d.a]))[0].x, false); await as(d.a); await non('select public.colombe_translate_take($1)', [d.a], /permission denied/); }
 console.log('Documents contrôlés, numéro national, messages programmés et limites de traduction');
+// Les messages qui disparaissent.
+await admin('select 1'); await db.exec(await readFile(new URL('../../backend/migrations/20261231_messages_disparus.sql', import.meta.url), 'utf8'));
+{ const l = await admin("select p.id from public.profiles p where private.account_active(p.id) and not exists (select 1 from public.user_blocks k where p.id in (k.blocker_id, k.blocked_id)) order by p.id desc limit 3"), [a, b, z] = l.map(x => x.id), u = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, D = u(8000), G = u(8001);
+  await admin("insert into public.conversations(id, kind, title, created_by) values ($1,'direct',null,$3), ($2,'group','Amis',$3)", [D, G, a]);
+  await admin("insert into public.conversation_members(conversation_id, user_id, role) values ($1,$3,'member'), ($1,$4,'member'), ($2,$3,'admin'), ($2,$4,'member') on conflict (conversation_id, user_id) do update set role = excluded.role", [D, G, a, b]);
+  const corps = async (x, c = D) => { await as(x); return (await q('select body from public.messages where conversation_id=$1 order by created_at, id', [c])).map(m => m.body); };
+  await as(z); await non('select public.colombe_set_vanish($1,7)', [D], /Forbidden/); await as(b); await non('select public.colombe_set_vanish($1,7)', [G], /Forbidden/); await non('select public.colombe_set_vanish($1,3)', [D], /vanish_invalid/);
+  await q('select public.colombe_send_message($1,$2,$3)', [D, u(8010), 'Avant']); await q('select public.colombe_set_vanish($1,7)', [D]); await q('select public.colombe_set_vanish($1,7)', [D]);
+  await as(a); await q("insert into public.messages(conversation_id, sender_id, body, client_message_id, expires_at) values ($1,$2,'Secret',$3,now()+interval '9 years')", [D, a, u(8011)]);
+  const dates = await admin("select body, expires_at < now() + interval '7 days 1 minute' as court from public.messages where conversation_id=$1 and expires_at is not null", [D]); assert.equal(dates.length, 2); assert.ok(dates.every(x => x.court));
+  await admin("update public.messages set expires_at = now() - interval '1 minute' where client_message_id=$1", [u(8011)]); assert.ok(!(await corps(b)).includes('Secret')); assert.ok((await corps(a)).includes('Avant'));
+  await as(a); await non('select public.colombe_vanish_due()', [], /permission denied/); await non('select public.colombe_vanish($1)', [[u(1)]], /permission denied/);
+  const attend = async () => (await admin('select public.colombe_vanish_due() x'))[0].x; assert.equal((await attend()).length, 1);
+  // Un signalement garde la preuve ; un message pas encore échu ne part jamais.
+  await admin("insert into public.message_reports(reporter_id, conversation_id, reason) values ($1,$2,'Insulte')", [b, D]); assert.equal((await attend()).length, 0); await admin("update public.message_reports set status='reviewed' where conversation_id=$1", [D]);
+  const tous = (await admin('select id from public.messages where conversation_id=$1', [D])).map(x => x.id); assert.equal((await admin('select public.colombe_vanish($1) n', [tous]))[0].n, 1);
+  const [vide] = await admin('select body, media, deleted_at from public.messages where client_message_id=$1', [u(8011)]); assert.equal(vide.body, 'Message supprimé'); assert.ok(vide.deleted_at); assert.equal((await attend()).length, 0); assert.ok((await corps(b)).includes('Avant'));
+  await as(a); await q('select public.colombe_set_vanish($1,0)', [D]); await q('select public.colombe_send_message($1,$2,$3)', [D, u(8012), 'Reste']); assert.equal((await admin('select expires_at from public.messages where client_message_id=$1', [u(8012)]))[0].expires_at, null); await as(a); await q('select public.colombe_set_vanish($1,1)', [G]); assert.match((await corps(b, G))[0], /24 heures/); }
+console.log('Messages qui disparaissent : réglage, date du serveur, signalement gardé, texte vidé');
 await db.close();

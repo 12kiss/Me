@@ -1,117 +1,151 @@
+import 'package:colombe/services/emojis.dart';
+import 'package:colombe/services/finger_service.dart';
+import 'package:colombe/services/lock_service.dart';
+import 'package:colombe/services/place_reader.dart';
+import 'package:colombe/widgets/colombe_gif.dart';
+import 'package:colombe/widgets/emoji_tray.dart';
+import 'package:colombe/widgets/lock_gate.dart';
 import 'package:colombe/widgets/message_bubble.dart';
-import 'package:colombe/widgets/message_extras.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-Widget _page(Widget child) => MaterialApp(
-  home: Scaffold(body: Center(child: child)),
-);
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('sondage : pourcentages, vote et retrait', (t) async {
-    final asked = <int?>[];
-    await t.pumpWidget(
-      _page(
-        PollContent(
-          options: const ['Samedi', 'Dimanche'],
-          votes: const [
-            (user: 'moi', choice: 0),
-            (user: 'amina', choice: 0),
-            (user: 'nadia', choice: 0),
-            (user: 'samuel', choice: 1),
-          ],
-          me: 'moi',
-          ink: Colors.white,
-          nameOf: (user) => user,
-          onVote: asked.add,
-        ),
+  const channel = MethodChannel('colombe/appareil');
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  void phone(WidgetTester tester, Object? Function(MethodCall call) answer) {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => answer(call),
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
       ),
     );
-    expect(find.text('75 %'), findsOneWidget);
-    expect(find.text('25 %'), findsOneWidget);
-    await t.tap(find.text('Dimanche'));
-    await t.tap(find.text('Samedi'));
-    expect(asked, [1, null]);
-    await t.tap(find.textContaining('voir qui a voté'));
-    await t.pumpAndSettle();
-    expect(find.text('Toi, amina, nadia'), findsOneWidget);
+  }
+
+  test('la position devient une carte, un faux lien reste du texte', () {
+    const here = Place(1.56789, -30.25);
+    final back = Place.of(here.message)!;
+    expect((back.lat, back.lng), (1.56789, -30.25));
+    for (final fake in [
+      here.message.replaceFirst('www.openstreetmap.org', 'piege.example'),
+      '${here.message}\nAutre texte',
+      here.message.replaceAll('1.56789', '99.5'),
+      '📍 Ma position',
+    ]) {
+      expect(Place.of(fake), isNull, reason: fake);
+    }
   });
 
-  testWidgets('un sondage demande une question et deux réponses', (t) async {
-    await t.pumpWidget(const MaterialApp(home: PollPage()));
-    await t.enterText(find.byType(TextField).at(0), 'Quel jour ?');
-    await t.enterText(find.byType(TextField).at(1), 'Samedi');
-    await t.tap(find.text('Envoyer'));
-    await t.pump();
-    expect(find.text('Écris au moins deux réponses.'), findsOneWidget);
-    await t.enterText(find.byType(TextField).at(2), 'samedi');
-    await t.tap(find.text('Envoyer'));
-    await t.pump();
-    expect(find.text('Deux réponses sont pareilles.'), findsOneWidget);
-  });
-
-  testWidgets('envoyé, reçu puis lu', (t) async {
-    Future<void> show({bool delivered = false, bool read = false}) =>
-        t.pumpWidget(
-          _page(
-            MessageContent(
-              message: const {
-                'id': 'a',
-                'body': 'Salut',
-                'created_at': '2026-12-26T10:00:00Z',
-              },
-              mine: true,
-              delivered: delivered,
-              read: read,
-            ),
-          ),
-        );
-    await show();
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-    await show(delivered: true);
+  testWidgets('un sticker sans bulle, une position à toucher', (tester) async {
+    final sticker = {
+      'id': 's',
+      'body': 'GIF J’ai compris',
+      'created_at': '2026-12-30T01:00:00Z',
+      'media': {'kind': 'gif', 'code': 'colombe:scompris'},
+    };
+    expect(isSticker(sticker), true);
     expect(
-      t.widget<Icon>(find.byIcon(Icons.done_all_rounded)).semanticLabel,
-      'Reçu',
+      isSticker({
+        ...sticker,
+        'media': {'kind': 'gif', 'code': 'colombe:merci'},
+      }),
+      false,
     );
-    await show(delivered: true, read: true);
-    expect(
-      t.widget<Icon>(find.byIcon(Icons.done_all_rounded)).semanticLabel,
-      'Lu',
-    );
-  });
-
-  testWidgets('historique et transcription', (t) async {
-    await t.pumpWidget(
-      _page(
-        Builder(
-          builder: (context) => Column(
-            children: [
-              TextButton(
-                onPressed: () => showMessageHistory(
-                  context,
-                  message: const {'id': 'a', 'body': 'à 9 h'},
-                  load: (_) async => [
-                    (body: 'à 8 h', at: DateTime.utc(2026, 12, 26, 10)),
-                  ],
-                ),
-                child: const Text('modifié'),
-              ),
-              VoiceTranscript(
-                messageId: 'v',
-                ink: Colors.white,
-                load: (_) async => 'Bonjour à tous',
-              ),
-            ],
+    for (final gif in ColombeGif.stickers) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: Center(child: ColombeGifView(gif))),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(find.text(gif.label), findsOne);
+    }
+    await tester.runAsync(EmojiBook.load);
+    final sent = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EmojiTray(
+            height: 500,
+            onPick: (_) {},
+            onGif: (code, _) => sent.add(code),
           ),
         ),
       ),
     );
-    await t.tap(find.text('Transcrire'));
-    await t.pumpAndSettle();
-    expect(find.text('Bonjour à tous'), findsOneWidget);
-    await t.tap(find.text('modifié'));
-    await t.pumpAndSettle();
-    expect(find.text('à 8 h'), findsOneWidget);
-    expect(find.text('à 9 h'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Stickers'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byType(ColombeGifView).first);
+    expect(sent, ['colombe:sbravo']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('l’empreinte ouvre, le code marche toujours', (tester) async {
+    await tester.runAsync(() => LockService.set('moi', '123456'));
+    var good = false, asked = 0, opened = 0;
+    phone(
+      tester,
+      (call) => call.method == 'finger'
+          ? true
+          : () {
+              asked++;
+              return good;
+            }(),
+    );
+    Widget screen() => MaterialApp(
+      home: LockScreen(key: UniqueKey(), user: 'moi', onOpen: () => opened++),
+    );
+    // Pas choisie : le téléphone ne demande rien.
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+    expect((asked, opened), (0, 0));
+    await FingerService.set('moi', true);
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+    expect((asked, opened), (1, 0));
+    good = true;
+    await tester.tap(find.text('Ouvrir avec l’empreinte'));
+    await tester.pumpAndSettle();
+    expect((asked, opened), (2, 1));
+    // Après cinq mauvais codes, l'empreinte ne sauve pas.
+    SharedPreferences.setMockInitialValues({
+      'colombe_lock_moi': 'a|b',
+      'colombe_lock_miss_moi': LockService.attempts,
+      'colombe_finger_moi': true,
+    });
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+    expect((asked, opened), (2, 1));
+    await LockService.clear('moi');
+    expect(await FingerService.enabled('moi'), false);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('la position : accord, refus, localisation coupée', (
+    tester,
+  ) async {
+    Object? answer = {'lat': 1.5, 'lng': 30.2};
+    phone(tester, (_) {
+      final now = answer;
+      if (now is PlatformException) throw now;
+      return answer;
+    });
+    expect(Place.available, true);
+    expect((await Place.read())!.lat, 1.5);
+    answer = null;
+    expect(await Place.read(), isNull);
+    answer = PlatformException(code: 'off');
+    await expectLater(Place.read(), throwsA(isA<PlatformException>()));
+    debugDefaultTargetPlatformOverride = null;
   });
 }

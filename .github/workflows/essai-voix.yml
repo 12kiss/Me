@@ -18,5 +18,16 @@ jobs:
           node-version: '22'
       - run: flutter pub get; flutter analyze || echo ANALYSE; flutter test || echo TESTS
       - run: |
-          flutter test --update-goldens tool/apercu/orbe_test.dart; pip install -q pillow
-          for f in tool/apercu/orbe_*.png; do n=$(basename $f .png); python3 -c "import io,base64;from PIL import Image;i=Image.open('$f').convert('RGB').crop((0,200,1600,600));b=io.BytesIO();i.save(b,'JPEG',quality=88);t=base64.b64encode(b.getvalue()).decode();[print('IMG','ca_'+'$n',k//6000,t[k:k+6000]) for k in range(0,len(t),6000)]"; done
+          flutter build web -t tool/apercu/stickers_web.dart --release >/dev/null
+          pip install -q playwright pillow; playwright install --with-deps chromium >/dev/null 2>&1
+          (cd build/web && python3 -m http.server 8080 >/dev/null 2>&1 &) ; sleep 2
+          cat > vue.py <<'FIN'
+          import base64, io
+          from PIL import Image
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as w:
+              p = w.chromium.launch().new_page(viewport={'width': 1000, 'height': 900}); p.on('console', lambda m: print('CONSOLE', m.text[:200])); p.goto('http://localhost:8080/'); p.wait_for_timeout(15000)
+              b = io.BytesIO(); Image.open(io.BytesIO(p.screenshot())).convert('RGB').save(b, 'JPEG', quality=85); t = base64.b64encode(b.getvalue()).decode()
+              for k in range(0, len(t), 6000): print('IMG', 'ca_stickers', k // 6000, t[k:k + 6000])
+          FIN
+          python3 vue.py

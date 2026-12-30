@@ -494,7 +494,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   icon: Icons.lock_rounded,
                   color: Nuit.vert,
                   title: 'Verrou de l’application',
-                  subtitle: 'Un code à 6 chiffres sur cet appareil',
+                  subtitle: 'Un code à 6 chiffres, ou l’empreinte',
                   onTap: () =>
                       manageLock(context, supabase.auth.currentUser!.id),
                 ),

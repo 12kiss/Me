@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../ui.dart';
 
@@ -8,12 +9,64 @@ import '../services/emojis.dart';
 import 'emoji_tray.dart';
 import '../services/language_service.dart';
 import '../services/media_service.dart';
+import '../services/place_reader.dart';
 import 'media_content.dart';
 import 'message_extras.dart';
 import 'colombe_gif.dart';
 import 'nuit.dart';
 
 const messageReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+/// La position reçue : on touche pour ouvrir la carte.
+class _PlaceCard extends StatelessWidget {
+  const _PlaceCard(this.place, {required this.ink, required this.soft});
+  final Place place;
+  final Color ink, soft;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: InkWell(
+      onTap: () => launchUrl(
+        Uri.parse(place.link),
+        mode: LaunchMode.externalApplication,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const GlowIcon(Icons.place_rounded, color: Nuit.rouge, size: 48),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Position',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'Toucher pour ouvrir la carte',
+                    style: TextStyle(color: soft, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Un sticker se pose sur la discussion, sans bulle autour.
+bool isSticker(Map<String, dynamic> message) =>
+    ColombeGif.find('${MediaService.of(message)?['code']}')?.sticker ?? false;
 
 enum MessageAction {
   reply,
@@ -204,8 +257,10 @@ class MessageContent extends StatelessWidget {
     final failed = message['failed'] == true;
     final time = DateTime.tryParse(message['created_at']?.toString() ?? '')
         ?.toLocal();
-    final ink = mine ? Colors.white : Nuit.fort;
-    final soft = mine ? const Color(0xD9FFFFFF) : Nuit.soft;
+    // Un sticker n'a pas de bulle : l'heure s'écrit sur le fond.
+    final onBlue = mine && !isSticker(message);
+    final ink = onBlue ? Colors.white : Nuit.fort;
+    final soft = onBlue ? const Color(0xD9FFFFFF) : Nuit.soft;
     // Un, deux ou trois emojis seuls s'affichent en grand.
     final body = (message['body'] ?? '').toString();
     final big = !deleted && media == null && onlyEmojis(body)
@@ -217,7 +272,9 @@ class MessageContent extends StatelessWidget {
         : null;
     // On traduit nos mots (« Message vocal »), jamais ceux d'une personne.
     final ours =
-        deleted || const ['📷 Photo', '🎤 Message vocal'].contains(body);
+        deleted ||
+        const ['📷 Photo', '🎤 Message vocal'].contains(body) ||
+        body.startsWith('⏳ Les nouveaux messages ');
     final text = Text.user(
       ours ? tr(deleted ? 'Message supprimé' : body) : body,
       style: TextStyle(
@@ -310,7 +367,9 @@ class MessageContent extends StatelessWidget {
             ],
           );
     // L'heure se place au bout de la dernière ligne quand il y a la place.
-    final inline = meta != null && media == null && reactions.isEmpty;
+    final place = deleted || media != null ? null : Place.of(body);
+    final inline =
+        meta != null && media == null && place == null && reactions.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -366,7 +425,9 @@ class MessageContent extends StatelessWidget {
           ),
         if (media != null && hasCaption && media['kind'] != 'poll')
           const SizedBox(height: 6),
-        if (inline)
+        if (place != null)
+          _PlaceCard(place, ink: ink, soft: soft)
+        else if (inline)
           Wrap(
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.end,

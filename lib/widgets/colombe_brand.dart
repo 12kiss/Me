@@ -22,12 +22,25 @@ void paintDove(
   Color color, {
   double flap = 0,
   bool asleep = false,
-}) => _DovePainter(color, flap: flap, asleep: asleep).paint(canvas, size);
+  Color branch = _olive,
+}) => _DovePainter(
+  color,
+  flap: flap,
+  asleep: asleep,
+  branch: branch,
+).paint(canvas, size);
+
+const _olive = Color(0xFF8FE8AE);
 
 /// La colombe de l'icône : deux ailes, une queue en plumes, un rameau au bec.
 class _DovePainter extends CustomPainter {
-  const _DovePainter(this.color, {this.flap = 0, this.asleep = false});
-  final Color color;
+  const _DovePainter(
+    this.color, {
+    this.flap = 0,
+    this.asleep = false,
+    this.branch = _olive,
+  });
+  final Color color, branch;
 
   /// -1 à 1 : les ailes montent et descendent. Endormie, elle ferme l'œil.
   final double flap;
@@ -120,7 +133,7 @@ class _DovePainter extends CustomPainter {
       canvas.drawCircle(const Offset(708, 372), 16, hole);
     }
     canvas.restore();
-    final olive = Paint()..color = const Color(0xFF8FE8AE);
+    final olive = Paint()..color = branch;
     canvas.drawPath(
       _stem,
       Paint()

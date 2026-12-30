@@ -48,6 +48,103 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.concurrent.thread
 
+/** L'empreinte pour ouvrir le verrou, et la position envoyée une seule fois. */
+class DeviceHelp(private val activity: FlutterActivity) {
+    companion object { const val PLACE_REQUEST = 7345 }
+    private var waiting: MethodChannel.Result? = null
+
+    fun answer(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "finger" -> result.success(finger())
+            "open" -> open(call.argument<String>("title") ?: "COLOMBE", call.argument<String>("cancel") ?: "Annuler", result)
+            "place" -> if (waiting != null) {
+                result.error("busy", null, null)
+            } else {
+                waiting = result
+                val wanted = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                if (wanted.any { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) find() else activity.requestPermissions(wanted, PLACE_REQUEST)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    /** Seulement une empreinte ou un visage que ce téléphone juge sûr. */
+    private fun finger(): Boolean = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> activity.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+            ?.canAuthenticate(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG) == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
+        else -> false
+    }
+
+    private fun open(title: String, cancel: String, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !finger()) return result.success(false)
+        var said = false
+        fun say(good: Boolean) {
+            if (!said) {
+                said = true
+                result.success(good)
+            }
+        }
+        try {
+            android.hardware.biometrics.BiometricPrompt.Builder(activity)
+                .setTitle(title)
+                .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .setNegativeButton(cancel, activity.mainExecutor) { _, _ -> say(false) }
+                .build()
+                .authenticate(android.os.CancellationSignal(), activity.mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(done: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) = say(true)
+                    override fun onAuthenticationError(code: Int, words: CharSequence?) = say(false)
+                })
+        } catch (error: Exception) {
+            say(false)
+        }
+    }
+
+    fun allowed(yes: Boolean) {
+        if (yes) find() else finish { it.success(null) }
+    }
+
+    private fun finish(say: (MethodChannel.Result) -> Unit) {
+        val result = waiting ?: return
+        waiting = null
+        say(result)
+    }
+
+    /** Un seul relevé, puis plus rien : COLOMBE ne suit personne. */
+    @Suppress("DEPRECATION", "MissingPermission")
+    private fun find() {
+        try {
+            val manager = activity.getSystemService(android.location.LocationManager::class.java)
+            val fine = activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val ways = manager.getProviders(true).filter { it != "passive" && (fine || it != "gps") }
+            if (ways.isEmpty()) return finish { it.error("off", null, null) }
+            val main = Handler(Looper.getMainLooper())
+            val ears = ArrayList<android.location.LocationListener>()
+            fun done(place: android.location.Location?) {
+                ears.forEach { manager.removeUpdates(it) }
+                ears.clear()
+                main.removeCallbacksAndMessages(null)
+                finish { if (place == null) it.error("none", null, null) else it.success(mapOf("lat" to place.latitude, "lng" to place.longitude)) }
+            }
+            for (way in ways) {
+                val ear = object : android.location.LocationListener {
+                    override fun onLocationChanged(place: android.location.Location) = done(place)
+                    override fun onProviderEnabled(name: String) {}
+                    override fun onProviderDisabled(name: String) {}
+                    @Deprecated("Avant Android 10") override fun onStatusChanged(name: String?, status: Int, extras: android.os.Bundle?) {}
+                }
+                ears.add(ear)
+                manager.requestLocationUpdates(way, 0L, 0f, ear, Looper.getMainLooper())
+            }
+            // Dans une maison, le signal manque parfois : un relevé de moins de dix minutes suffit.
+            main.postDelayed({
+                done(ways.mapNotNull { manager.getLastKnownLocation(it) }.filter { System.currentTimeMillis() - it.time < 600_000 }.maxByOrNull { it.time })
+            }, 25_000)
+        } catch (error: Exception) {
+            finish { it.error("none", null, null) }
+        }
+    }
+}
+
 /** Le répertoire, après l'accord de la personne, et le dossier COLOMBE de l'appareil. */
 class MainActivity : FlutterActivity() {
     private val contactsRequest = 7341
@@ -57,6 +154,8 @@ class MainActivity : FlutterActivity() {
     private var waitingScreen: MethodChannel.Result? = null
     private var eye: ScreenEye? = null
     private var waitingFile: Pair<MethodCall, MethodChannel.Result>? = null
+
+    private val help = DeviceHelp(this)
 
     private var videoCall = false
     private var inCall = false
@@ -87,6 +186,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "colombe/appareil").setMethodCallHandler(help::answer)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "colombe/contacts")
             .setMethodCallHandler { call, result ->
                 if (call.method != "read") {
@@ -232,6 +332,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == DeviceHelp.PLACE_REQUEST) return help.allowed(grantResults.any { it == PackageManager.PERMISSION_GRANTED })
         if (requestCode == filesRequest) {
             val (call, answer) = waitingFile ?: return
             waitingFile = null

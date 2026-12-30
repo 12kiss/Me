@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'finger_service.dart';
+
 /// Le verrou de l'application, propre à cet appareil et à ce compte.
 abstract final class LockService {
   static const attempts = 5;
@@ -59,5 +61,6 @@ abstract final class LockService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_key(user));
     await prefs.remove(_missKey(user));
+    await FingerService.set(user, false);
   }
 }

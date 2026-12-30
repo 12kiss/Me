@@ -21,6 +21,12 @@ permissions = [
     '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
     # Lire le répertoire, seulement si la personne accepte.
     '<uses-permission android:name="android.permission.READ_CONTACTS" />',
+    # Ouvrir le verrou avec l'empreinte.
+    '<uses-permission android:name="android.permission.USE_BIOMETRIC" />',
+    # Envoyer sa position une fois, seulement quand la personne le demande.
+    '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+    '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+    '<uses-feature android:name="android.hardware.location.gps" android:required="false" />',
     # Enregistrer une photo dans la galerie, seulement avant Android 10.
     '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />',
     # Garder le partage d'écran et la voix quand on ouvre une autre application.

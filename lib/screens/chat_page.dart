@@ -26,6 +26,7 @@ import '../services/media_service.dart';
 import '../services/message_cache_service.dart';
 import '../services/message_outbox_service.dart';
 import '../services/product_content_service.dart';
+import '../services/place_reader.dart';
 import '../services/read_status_service.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/chat_motion.dart';
@@ -858,6 +859,126 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  /// La position part une seule fois, après une confirmation.
+  Future<void> _sendPlace() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Envoyer où tu es ?'),
+        content: Text(
+          widget.isGroup
+              ? 'Tout le groupe verra l’endroit exact où tu te trouves. COLOMBE l’envoie une seule fois et ne te suit pas.'
+              : 'Cette personne verra l’endroit exact où tu te trouves. Envoie-le seulement à quelqu’un de confiance. COLOMBE l’envoie une seule fois et ne te suit pas.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Envoyer'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    showMsg(context, 'Recherche de ta position…');
+    try {
+      final place = await Place.read();
+      if (!mounted) return;
+      if (place == null) {
+        showMsg(context, 'Autorise la position pour l’envoyer.', isError: true);
+        return;
+      }
+      await _queueText(place.message);
+    } catch (error) {
+      if (!mounted) return;
+      showMsg(
+        context,
+        '$error'.contains('off')
+            ? 'Active la localisation du téléphone, puis réessaie.'
+            : 'Position introuvable. Réessaie dehors ou près d’une fenêtre.',
+        isError: true,
+      );
+    }
+  }
+
+  /// Combien de temps les nouveaux messages restent.
+  Future<void> _chooseVanish() async {
+    int? now;
+    try {
+      final row = await supabase
+          .from('conversations')
+          .select('vanish_days')
+          .eq('id', widget.conversationId)
+          .single();
+      now = row['vanish_days'] as int?;
+    } catch (_) {
+      if (mounted) {
+        showMsg(
+          context,
+          'Action impossible. Vérifiez Internet.',
+          isError: true,
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    final days = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Messages qui disparaissent'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'Les nouveaux messages, photos et vocaux s’effacent pour tout le monde après ce délai. Les documents restent. Quelqu’un peut toujours faire une capture d’écran.',
+              style: TextStyle(color: Nuit.soft, fontSize: 14),
+            ),
+          ),
+          for (final (value, label) in const [
+            (0, 'Jamais'),
+            (1, '24 heures'),
+            (7, '7 jours'),
+            (30, '30 jours'),
+            (90, '90 jours'),
+          ])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, value),
+              child: Row(
+                children: [
+                  Icon(
+                    (now ?? 0) == value
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(label),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (days == null || days == (now ?? 0)) return;
+    try {
+      await supabase.rpc(
+        'colombe_set_vanish',
+        params: {'p_conversation': widget.conversationId, 'p_days': days},
+      );
+    } catch (error) {
+      if (!mounted) return;
+      showMsg(
+        context,
+        '$error'.contains('Forbidden')
+            ? 'Seul un responsable du groupe peut changer ce réglage.'
+            : 'Action impossible. Vérifiez Internet.',
+        isError: true,
+      );
+    }
+  }
+
   Future<void> _attach() async {
     final picker = ImagePicker();
     final callable = widget.isGroup || widget.counterpartId != null;
@@ -868,6 +989,9 @@ class _ChatPageState extends State<ChatPage> {
       ('music', 'Musique', Icons.music_note_rounded, Nuit.orange),
       ('file', 'Document', Icons.description_rounded, Nuit.bleu),
       ('poll', 'Sondage', Icons.bar_chart_rounded, Nuit.orange),
+      // Jamais avec quelqu'un que l'on ne connaît pas encore.
+      if (Place.available && _freshTalk == null)
+        ('place', 'Position', Icons.place_rounded, Nuit.rouge),
       if (callable) ('audio', 'Appel', Icons.call_rounded, Nuit.vert),
       if (callable) ('video', 'Vidéo appel', Icons.videocam_rounded, Nuit.cyan),
     ];
@@ -909,6 +1033,7 @@ class _ChatPageState extends State<ChatPage> {
     );
     if (choice == null || !mounted) return;
     if (choice == 'poll') return _newPoll();
+    if (choice == 'place') return _sendPlace();
     if (choice == 'audio') return _call(audio: true);
     if (choice == 'video') return _call(audio: false);
     if (choice == 'file') {
@@ -1291,6 +1416,11 @@ class _ChatPageState extends State<ChatPage> {
 
     if (_editing != null) return _saveEdit(text);
 
+    await _queueText(text, typed: true);
+  }
+
+  /// [typed] : le texte vient du champ, que l'on vide alors.
+  Future<void> _queueText(String text, {bool typed = false}) async {
     setState(() => _sending = true);
     try {
       final pending = PendingMessage(
@@ -1303,9 +1433,11 @@ class _ChatPageState extends State<ChatPage> {
       );
       await MessageOutboxService.enqueue(pending);
       if (!mounted) return;
-      _inputController.clear();
-      _draftTimer?.cancel();
-      unawaited(_prefs.setDraft(widget.conversationId, ''));
+      if (typed) {
+        _inputController.clear();
+        _draftTimer?.cancel();
+        unawaited(_prefs.setDraft(widget.conversationId, ''));
+      }
       setState(() {
         _pendingMessages = [..._pendingMessages, pending];
         _replyingTo = null;
@@ -1325,9 +1457,17 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  /// Un message arrivé à sa date ne se montre plus, même sans Internet.
+  static bool _expired(Map<String, dynamic> m) =>
+      DateTime.tryParse(m['expires_at']?.toString() ?? '')
+          ?.isBefore(DateTime.now()) ??
+      false;
+
   List<Map<String, dynamic>> get _visibleMessages => [
     for (final m in _allMessages)
-      if (!_prefs.isGone(widget.conversationId, m['id'].toString())) m,
+      if (!_prefs.isGone(widget.conversationId, m['id'].toString()) &&
+          !_expired(m))
+        m,
   ];
 
   List<Map<String, dynamic>> get _allMessages => _deduplicateAndSort([
@@ -1395,6 +1535,7 @@ class _ChatPageState extends State<ChatPage> {
     if (action == 'files') return _showConversationFiles();
     if (action == 'members') return _openProfile();
     if (action == 'later') return _schedule();
+    if (action == 'vanish') return _chooseVanish();
     if (action == 'fond') {
       await Navigator.push(
         context,
@@ -2036,8 +2177,8 @@ class _ChatPageState extends State<ChatPage> {
                               ),
                       ),
                       decoration: BoxDecoration(
-                        gradient: mine ? Nuit.bulle : null,
-                        color: mine ? null : Nuit.raised,
+                        gradient: mine && !isSticker(m) ? Nuit.bulle : null,
+                        color: mine || isSticker(m) ? null : Nuit.raised,
                         borderRadius: BorderRadius.only(
                           topLeft: const Radius.circular(20),
                           topRight: const Radius.circular(20),
@@ -2141,6 +2282,11 @@ class _ChatPageState extends State<ChatPage> {
                 const PopupMenuItem(
                   value: 'later',
                   child: Text('Messages programmés'),
+                ),
+              if (_canPost && _freshTalk == null)
+                const PopupMenuItem(
+                  value: 'vanish',
+                  child: Text('Messages qui disparaissent'),
                 ),
               const PopupMenuItem(
                 value: 'files',

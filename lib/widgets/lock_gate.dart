@@ -3,6 +3,7 @@ import 'dart:async';
 import '../ui.dart';
 
 import '../config/supabase_config.dart';
+import '../services/finger_service.dart';
 import '../services/lock_service.dart';
 import '../utils/ui_helpers.dart';
 import 'nuit.dart';
@@ -106,7 +107,32 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> {
   final _code = TextEditingController();
   String? _error;
-  bool _busy = false;
+  bool _busy = false, _finger = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_offerFinger());
+  }
+
+  Future<void> _offerFinger() async {
+    final can =
+        await FingerService.enabled(widget.user) &&
+        !await LockService.blocked(widget.user) &&
+        await FingerService.available();
+    if (!mounted || !can) return;
+    setState(() => _finger = true);
+    await _useFinger();
+  }
+
+  Future<void> _useFinger() async {
+    if (_busy || await LockService.blocked(widget.user)) return;
+    final good = await FingerService.ask(
+      tr('COLOMBE est verrouillée'),
+      tr('Écrire le code'),
+    );
+    if (good && mounted) widget.onOpen();
+  }
 
   @override
   void dispose() {
@@ -174,6 +200,15 @@ class _LockScreenState extends State<LockScreen> {
                   ),
                 const SizedBox(height: 18),
                 EnvolButton(label: 'Ouvrir', busy: _busy, onPressed: _open),
+                if (_finger)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _useFinger,
+                      icon: const Icon(Icons.fingerprint_rounded),
+                      label: const Text('Ouvrir avec l’empreinte'),
+                    ),
+                  ),
                 TextButton(
                   onPressed: _busy ? null : _forgot,
                   child: const Text('Code oublié ? Se reconnecter'),
@@ -230,6 +265,33 @@ Future<void> manageLock(BuildContext context, String user) async {
       showMsg(context, 'Ce code n’est pas le bon.', isError: true);
       return;
     }
+    if (await FingerService.available()) {
+      final on = await FingerService.enabled(user);
+      if (!context.mounted) return;
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Verrou de l’application'),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'finger'),
+              child: Text(
+                on ? 'Ne plus utiliser l’empreinte' : 'Ouvrir avec l’empreinte',
+              ),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'clear'),
+              child: const Text('Retirer le verrou'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || !context.mounted) return;
+      if (choice == 'finger') {
+        await _setFinger(context, user, !on);
+        return;
+      }
+    }
     await LockService.clear(user);
     if (context.mounted) showMsg(context, 'Verrou retiré.');
     return;
@@ -247,7 +309,55 @@ Future<void> manageLock(BuildContext context, String user) async {
     return;
   }
   await LockService.set(user, code);
-  if (context.mounted) showMsg(context, 'Verrou activé sur cet appareil.');
+  final finger = await FingerService.available();
+  if (!context.mounted) return;
+  if (!finger) {
+    showMsg(context, 'Verrou activé sur cet appareil.');
+    return;
+  }
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Ouvrir aussi avec l’empreinte ?'),
+      content: const Text(
+        'Toutes les empreintes enregistrées dans ce téléphone pourront ouvrir COLOMBE. Le code marche toujours.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Seulement le code'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Utiliser l’empreinte'),
+        ),
+      ],
+    ),
+  );
+  if (!context.mounted) return;
+  if (yes == true) {
+    await _setFinger(context, user, true);
+  } else {
+    showMsg(context, 'Verrou activé sur cet appareil.');
+  }
+}
+
+/// L'empreinte est essayée une fois avant d'être acceptée.
+Future<void> _setFinger(BuildContext context, String user, bool on) async {
+  if (on &&
+      !await FingerService.ask(tr('Ouvrir avec l’empreinte'), tr('Annuler'))) {
+    if (context.mounted) {
+      showMsg(context, 'Empreinte non reconnue. Le code reste actif.');
+    }
+    return;
+  }
+  await FingerService.set(user, on);
+  if (context.mounted) {
+    showMsg(
+      context,
+      on ? 'L’empreinte ouvre COLOMBE.' : 'Seul le code ouvre COLOMBE.',
+    );
+  }
 }
 
 class _CodeDialog extends StatefulWidget {

@@ -36,7 +36,19 @@ class ColombeGif {
     this._prop,
     this._top,
     this._low,
-  );
+  ) : _sign = null;
+
+  /// Un sticker : la colombe seule, avec un objet, sans carte autour.
+  const ColombeGif._sticker(
+    this.id,
+    this.label,
+    this._move,
+    this._top,
+    String this._sign,
+  ) : _prop = _Prop.none,
+      _low = _top;
+  final String? _sign;
+  bool get sticker => _sign != null;
   final String id, label;
   final _Move _move;
   final _Prop _prop;
@@ -255,8 +267,58 @@ class ColombeGif {
     ),
   ];
 
+  /// Dessinés pour COLOMBE, pour la classe et pour la vie de tous les jours.
+  static const stickers = [
+    ColombeGif._sticker('sbravo', 'Bravo !', _Move.jump, 0xFF7C4DFF, '🥇'),
+    ColombeGif._sticker(
+      'scompris',
+      'J’ai compris',
+      _Move.nod,
+      0xFF0E9F6E,
+      '💡',
+    ),
+    ColombeGif._sticker(
+      'squestion',
+      'Une question',
+      _Move.shake,
+      0xFF2F6BFF,
+      '✋',
+    ),
+    ColombeGif._sticker('sdevoir', 'Devoir fini', _Move.jump, 0xFF0891B2, '✅'),
+    ColombeGif._sticker('sexamen', 'J’étudie', _Move.nod, 0xFF4F46E5, '📚'),
+    ColombeGif._sticker(
+      'sretard',
+      'Je suis en retard',
+      _Move.fly,
+      0xFFE8590C,
+      '⏰',
+    ),
+    ColombeGif._sticker('ssilence', 'Silence', _Move.shake, 0xFF475569, '🤫'),
+    ColombeGif._sticker('smerci', 'Merci !', _Move.nod, 0xFFD6336C, '🙏'),
+    ColombeGif._sticker('scoeur', 'Avec amour', _Move.beat, 0xFFE03157, '❤️'),
+    ColombeGif._sticker('srire', 'Trop drôle', _Move.dance, 0xFFF08C00, '😂'),
+    ColombeGif._sticker(
+      'striste',
+      'Je suis triste',
+      _Move.sleep,
+      0xFF3B6FB6,
+      '😢',
+    ),
+    ColombeGif._sticker('scourage', 'Courage !', _Move.beat, 0xFFC2410C, '💪'),
+    ColombeGif._sticker('smange', 'À table !', _Move.dance, 0xFF2B8A3E, '🍲'),
+    ColombeGif._sticker('spluie', 'Il pleut', _Move.sleep, 0xFF1C7ED6, '☔'),
+    ColombeGif._sticker(
+      'sfete',
+      'C’est la fête',
+      _Move.dance,
+      0xFFAE3EC9,
+      '🎉',
+    ),
+    ColombeGif._sticker('snuit', 'Bonne nuit', _Move.sleep, 0xFF364FC7, '🌙'),
+  ];
+
   static ColombeGif? find(String code) =>
-      all.where((gif) => gif.code == code).firstOrNull;
+      [...all, ...stickers].where((gif) => gif.code == code).firstOrNull;
 }
 
 class _Scene extends CustomPainter {
@@ -480,15 +542,17 @@ class _Scene extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final area = Offset.zero & size, w = size.width;
-    canvas.drawRect(
-      area,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(gif._top), Color(gif._low)],
-        ).createShader(area),
-    );
+    if (!gif.sticker) {
+      canvas.drawRect(
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(gif._top), Color(gif._low)],
+          ).createShader(area),
+      );
+    }
     _props(canvas, size);
     var x = 0.0, y = 0.0, turn = 0.0, scale = 1.0, flap = 0.0;
     switch (gif._move) {
@@ -540,12 +604,33 @@ class _Scene extends CustomPainter {
       ..rotate(turn)
       ..scale(scale)
       ..translate(-dove / 2, -dove / 2);
+    final asleep = gif._move == _Move.sleep;
+    if (gif.sticker) {
+      // Un bord blanc : le sticker se voit sur tous les fonds.
+      final edge = w * .022;
+      for (var i = 0; i < 12; i++) {
+        final angle = i / 12 * 2 * math.pi;
+        canvas
+          ..save()
+          ..translate(math.cos(angle) * edge, math.sin(angle) * edge);
+        paintDove(
+          canvas,
+          Size.square(dove),
+          Colors.white,
+          flap: flap,
+          asleep: asleep,
+          branch: Colors.white,
+        );
+        canvas.restore();
+      }
+    }
     paintDove(
       canvas,
       Size.square(dove),
-      Colors.white,
+      gif.sticker ? Color(gif._top) : Colors.white,
       flap: flap,
-      asleep: gif._move == _Move.sleep,
+      asleep: asleep,
+      branch: Color(gif.sticker ? 0xFF2FB36B : 0xFF8FE8AE),
     );
     canvas.restore();
   }
@@ -590,7 +675,8 @@ class _ColombeGifViewState extends State<ColombeGifView>
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '${tr('GIF')} : ${tr(widget.gif.label)}',
+    label:
+        '${tr(widget.gif.sticker ? 'Sticker' : 'GIF')} : ${tr(widget.gif.label)}',
     excludeSemantics: true,
     child: ClipRRect(
       borderRadius: BorderRadius.circular(widget.size * .09),
@@ -606,6 +692,15 @@ class _ColombeGifViewState extends State<ColombeGifView>
                     CustomPaint(painter: _Scene(widget.gif, _clock.value)),
               ),
             ),
+            if (widget.gif._sign case final sign?)
+              Align(
+                alignment: const Alignment(.92, -.86),
+                child: Text.user(
+                  sign,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontSize: widget.size * .25, height: 1.15),
+                ),
+              ),
             Align(
               alignment: const Alignment(0, .88),
               child: FractionallySizedBox(
@@ -614,19 +709,36 @@ class _ColombeGifViewState extends State<ColombeGifView>
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
+                    // Le bord du mot, pour un sticker, vient de ses ombres.
                     widget.gif.label,
                     textScaler: TextScaler.noScaling,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 34,
                       height: 1.1,
                       color: Colors.white,
                       fontWeight: FontWeight.w900,
                       shadows: [
-                        Shadow(
-                          color: Color(0x80000022),
-                          blurRadius: 9,
-                          offset: Offset(0, 2),
-                        ),
+                        if (widget.gif.sticker)
+                          for (final (x, y) in const [
+                            (2.0, 0.0),
+                            (-2.0, 0.0),
+                            (0.0, 2.0),
+                            (0.0, -2.0),
+                            (1.5, 1.5),
+                            (-1.5, -1.5),
+                            (1.5, -1.5),
+                            (-1.5, 1.5),
+                          ])
+                            Shadow(
+                              color: Color(widget.gif._top),
+                              offset: Offset(x, y),
+                            )
+                        else
+                          const Shadow(
+                            color: Color(0x80000022),
+                            blurRadius: 9,
+                            offset: Offset(0, 2),
+                          ),
                       ],
                     ),
                   ),
@@ -723,8 +835,13 @@ class GifContent extends StatelessWidget {
 
 /// Les deux familles de GIF, dans le panneau des emojis.
 class GifGrid extends StatefulWidget {
-  const GifGrid({super.key, required this.world, required this.onPick});
-  final bool world;
+  const GifGrid({
+    super.key,
+    required this.world,
+    required this.onPick,
+    this.stickers = false,
+  });
+  final bool world, stickers;
   final void Function(String code, String label) onPick;
 
   @override
@@ -733,6 +850,8 @@ class GifGrid extends StatefulWidget {
 
 class _GifGridState extends State<GifGrid> {
   List<String> _world = WorldGif.ready ?? const [];
+  List<ColombeGif> get _drawn =>
+      widget.stickers ? ColombeGif.stickers : ColombeGif.all;
 
   @override
   void initState() {
@@ -791,13 +910,10 @@ class _GifGridState extends State<GifGrid> {
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
               ),
-              itemCount: ColombeGif.all.length,
+              itemCount: _drawn.length,
               itemBuilder: (_, i) => GestureDetector(
-                onTap: () => widget.onPick(
-                  ColombeGif.all[i].code,
-                  ColombeGif.all[i].label,
-                ),
-                child: ColombeGifView(ColombeGif.all[i], size: side),
+                onTap: () => widget.onPick(_drawn[i].code, _drawn[i].label),
+                child: ColombeGifView(_drawn[i], size: side),
               ),
             );
           },
