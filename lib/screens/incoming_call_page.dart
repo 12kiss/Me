@@ -42,7 +42,12 @@ class _IncomingCallPageState extends State<IncomingCallPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_sound());
+    NoticeService.answer.addListener(_answered);
+    if (NoticeService.answer.value == widget.callId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _answered());
+    } else {
+      unawaited(_sound());
+    }
     unawaited(RingService.rang(widget.callId));
     // Le salon d'un groupe s'ouvre seulement à ceux qui ont répondu.
     if (!widget.group) _listen();
@@ -51,6 +56,13 @@ class _IncomingCallPageState extends State<IncomingCallPage> {
       (_) => unawaited(_stillThere()),
     );
     _limit = Timer(const Duration(seconds: 72), () => _close(null));
+  }
+
+  /// Déjà accepté sur l'écran verrouillé.
+  void _answered() {
+    if (NoticeService.answer.value != widget.callId) return;
+    NoticeService.answer.value = null;
+    unawaited(_close(true));
   }
 
   Future<void> _sound() async {
@@ -135,6 +147,7 @@ class _IncomingCallPageState extends State<IncomingCallPage> {
 
   @override
   void dispose() {
+    NoticeService.answer.removeListener(_answered);
     _check?.cancel();
     _limit?.cancel();
     if (!_closing) unawaited(CallSounds.stop());

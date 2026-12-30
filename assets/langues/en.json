@@ -3602,5 +3602,8 @@
 "Photos et fichiers": "Photos and files",
 "Record : {0}": "Peak: {0}",
 "Bientôt plein": "Almost full",
-"Limites de l’offre Supabase. COLOMBE t’avertit à 70 % et à 90 %. Le trafic Internet ne se voit que sur Supabase.": "Limits of the Supabase plan. COLOMBE warns you at 70% and 90%. Internet traffic can only be seen on Supabase."
+"Limites de l’offre Supabase. COLOMBE t’avertit à 70 % et à 90 %. Le trafic Internet ne se voit que sur Supabase.": "Limits of the Supabase plan. COLOMBE warns you at 70% and 90%. Internet traffic can only be seen on Supabase.",
+"Voir les appels écran fermé": "See calls when the screen is off",
+"Autorise COLOMBE à afficher les appels en plein écran. Tu verras le nom de la personne, même quand le téléphone est verrouillé.": "Allow COLOMBE to show calls full screen. You will see the person’s name even when the phone is locked.",
+"Autoriser": "Allow"
 }

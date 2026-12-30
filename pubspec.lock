@@ -137,6 +137,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.1"
+  colombe_appel:
+    dependency: "direct main"
+    description:
+      path: "packages/colombe_appel"
+      relative: true
+    source: path
+    version: "1.0.0"
   convert:
     dependency: "direct main"
     description:

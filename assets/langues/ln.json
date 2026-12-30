@@ -3602,5 +3602,8 @@
 "Photos et fichiers": "Bafoto na bafichiers",
 "Record : {0}": "Motango ya likolo: {0}",
 "Bientôt plein": "Etikali moke etonda",
-"Limites de l’offre Supabase. COLOMBE t’avertit à 70 % et à 90 %. Le trafic Internet ne se voit que sur Supabase.": "Bandelo ya offre ya Supabase. COLOMBE ekebisa yo na 70 % mpe na 90 %. Trafic ya Internet emonanaka kaka na Supabase."
+"Limites de l’offre Supabase. COLOMBE t’avertit à 70 % et à 90 %. Le trafic Internet ne se voit que sur Supabase.": "Bandelo ya offre ya Supabase. COLOMBE ekebisa yo na 70 % mpe na 90 %. Trafic ya Internet emonanaka kaka na Supabase.",
+"Voir les appels écran fermé": "Komona babengi ntango ecran ekangami",
+"Autorise COLOMBE à afficher les appels en plein écran. Tu verras le nom de la personne, même quand le téléphone est verrouillé.": "Pesa COLOMBE nzela ya kolakisa babengi na ecran mobimba. Okomona kombo ya moto ata telefone ekangami.",
+"Autoriser": "Kopesa nzela"
 }

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
@@ -133,15 +134,16 @@ List<LocalNotice> remindersOf(NoticeMap feed, DateTime now) => [
 ];
 
 /// Appels qui sonnent encore.
-List<({String id, String title, bool group, Duration left})> callsOf(
-  NoticeMap feed,
-) => [
+List<({String id, String title, bool group, bool? video, Duration left})>
+callsOf(NoticeMap feed) => [
   for (final raw in (feed['calls'] as List?) ?? const [])
     if (raw is Map && ((raw['left'] as num?) ?? 0) > 0)
       (
         id: raw['id'].toString(),
         title: raw['title'].toString(),
         group: raw['group'] == true,
+        // Null : le serveur ne le dit pas.
+        video: raw['video'] as bool?,
         left: Duration(seconds: (raw['left'] as num).ceil()),
       ),
 ];
@@ -177,6 +179,9 @@ abstract final class NoticeService {
   /// Notification touchée par la personne, à ouvrir dans l'application.
   static final opened = ValueNotifier<NoticeMap?>(null);
 
+  /// Appel déjà accepté sur l'écran verrouillé : COLOMBE répond sans redemander.
+  static final answer = ValueNotifier<String?>(null);
+
   /// Discussion affichée en ce moment, par exemple « chat:… ».
   static String? openChat;
 
@@ -186,6 +191,8 @@ abstract final class NoticeService {
   static const _callsKey = 'notice_calls';
   static const _task = 'colombe-notifications';
 
+  /// L'écran d'appel d'Android, dans packages/colombe_appel.
+  static const _screen = MethodChannel('colombe/sonnerie');
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false, _resumed = false;
   static Future<void>? _running;
@@ -242,9 +249,11 @@ abstract final class NoticeService {
     if (user == null) return;
     stop();
     _resumed = true;
+    unawaited(_answered());
     _lifecycle = AppLifecycleListener(
       onStateChange: (state) {
         _resumed = state == AppLifecycleState.resumed;
+        if (_resumed) unawaited(_answered());
         if (_resumed || state == AppLifecycleState.paused) soon();
       },
     );
@@ -513,18 +522,21 @@ abstract final class NoticeService {
   /// Fait sonner les nouveaux appels et arrête ceux qui sont finis.
   static Future<void> _ring(
     SharedPreferences prefs,
-    List<({String id, String title, bool group, Duration left})> calls,
+    List<({String id, String title, bool group, bool? video, Duration left})>
+    calls,
     String token,
   ) async {
     final ringing = (prefs.getStringList(_callsKey) ?? const []).toSet();
     final active = {for (final call in calls) call.id};
     for (final id in ringing.difference(active)) {
-      await _plugin.cancel(id: noticeId('call:$id'));
+      await _stopRing(id);
     }
     await prefs.setStringList(_callsKey, active.toList());
     final fresh = <String>[];
     for (final call in calls) {
       if (ringing.contains(call.id)) continue;
+      fresh.add(call.id);
+      if (await _fullRing(call, token)) continue;
       await _plugin.show(
         id: noticeId('call:${call.id}'),
         title: call.title,
@@ -565,7 +577,6 @@ abstract final class NoticeService {
           windows: const WindowsNotificationDetails(),
         ),
       );
-      fresh.add(call.id);
     }
     if (fresh.isEmpty) return;
     try {
@@ -584,11 +595,84 @@ abstract final class NoticeService {
   /// Réponse ou refus dans l'application : la sonnerie s'arrête tout de suite.
   static void silence(String callId) {
     if (!_ready) return;
-    unawaited(
-      _plugin
-          .cancel(id: noticeId('call:$callId'))
-          .then((_) {}, onError: (Object _) {}),
-    );
+    unawaited(_stopRing(callId).then((_) {}, onError: (Object _) {}));
+  }
+
+  static Future<void> _stopRing(String callId) async {
+    final number = noticeId('call:$callId');
+    await _plugin.cancel(id: number);
+    if (!_android) return;
+    try {
+      await _screen.invokeMethod<void>('stop', {
+        'id': callId,
+        'number': number,
+      });
+    } catch (_) {
+      // L'écran d'appel se ferme seul à la fin de la sonnerie.
+    }
+  }
+
+  /// Le vrai écran d'appel : le nom, « Refuser » et « Répondre », téléphone
+  /// verrouillé compris. Faux si ce téléphone n'en a pas.
+  static Future<bool> _fullRing(
+    ({String id, String title, bool group, bool? video, Duration left}) call,
+    String token,
+  ) async {
+    if (!_android) return false;
+    try {
+      await _screen.invokeMethod<void>('ring', {
+        'id': call.id,
+        'number': noticeId('call:${call.id}'),
+        'title': call.title,
+        'words': tr(
+          call.group
+              ? 'Réunion entrante'
+              : switch (call.video) {
+                  true => 'Appel vidéo entrant',
+                  false => 'Appel audio entrant',
+                  null => 'Appel entrant',
+                },
+        ),
+        'answer': tr('Répondre'),
+        'refuse': tr('Refuser'),
+        'video': call.video == true,
+        'left': call.left.inMilliseconds,
+        'url': '$supabaseUrl/rest/v1/rpc/colombe_device_refuse',
+        'key': supabasePublishableKey,
+        'token': token,
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// La personne a touché « Répondre » sur l'écran d'appel.
+  static Future<void> _answered() async {
+    if (!_android) return;
+    try {
+      final id = await _screen.invokeMethod<String>('answered');
+      if (id == null) return;
+      answer.value = id;
+      opened.value = {'page': 'call', 'call': id};
+    } catch (_) {
+      // Rien n'attend.
+    }
+  }
+
+  /// Vrai une seule fois, si Android empêche l'écran d'appel (Android 14 et plus).
+  static Future<bool> askFullScreen() async {
+    if (!_android) return false;
+    try {
+      if (await _screen.invokeMethod<bool>('canFullScreen') != false) {
+        return false;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('notice_full_asked') == true) return false;
+      return await prefs.setBool('notice_full_asked', true);
+    } catch (_) {
+      return false;
+    }
   }
 
   static Map<String, String> _read(SharedPreferences prefs, String key) {

@@ -3602,5 +3602,8 @@
 "Photos et fichiers": "Picha na faili",
 "Record : {0}": "Kilele: {0}",
 "Bientôt plein": "Karibu kujaa",
-"Limites de l’offre Supabase. COLOMBE t’avertit à 70 % et à 90 %. Le trafic Internet ne se voit que sur Supabase.": "Mipaka ya mpango wa Supabase. COLOMBE inakuonya ikifika 70 % na 90 %. Matumizi ya intaneti yanaonekana kwenye Supabase tu."
+"Limites de l’offre Supabase. COLOMBE t’avertit à 70 % et à 90 %. Le trafic Internet ne se voit que sur Supabase.": "Mipaka ya mpango wa Supabase. COLOMBE inakuonya ikifika 70 % na 90 %. Matumizi ya intaneti yanaonekana kwenye Supabase tu.",
+"Voir les appels écran fermé": "Ona simu skrini ikiwa imezimwa",
+"Autorise COLOMBE à afficher les appels en plein écran. Tu verras le nom de la personne, même quand le téléphone est verrouillé.": "Ruhusu COLOMBE ionyeshe simu kwenye skrini nzima. Utaona jina la mtu hata simu ikiwa imefungwa.",
+"Autoriser": "Ruhusu"
 }

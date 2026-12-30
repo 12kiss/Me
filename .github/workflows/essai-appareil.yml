@@ -19,10 +19,10 @@ jobs:
           flutter-version: '3.50.3'
       - run: flutter create --platforms=android --org com.colombe .
       - run: python tool/configure_android_webrtc.py
-      - run: flutter pub get
+      - run: flutter pub get; pip install -q pillow
       - run: dart run flutter_launcher_icons
       - run: |
-          flutter build apk --release --target-platform android-x64 -t tool/apercu/essai_appareil.dart
+          flutter build apk --release --target-platform android-x64 -t tool/apercu/${{ contains(github.event.head_commit.message, 'appel') && 'essai_appel' || 'essai_appareil' }}.dart
           cp build/app/outputs/flutter-apk/app-release.apk essai.apk
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -34,4 +34,4 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash tool/apercu/android_appareil.sh
+          script: bash tool/apercu/${{ contains(github.event.head_commit.message, 'appel') && 'android_appel' || 'android_appareil' }}.sh
