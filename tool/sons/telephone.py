@@ -11,13 +11,13 @@ def soft(x, a=.008, b=.02):
 def tone(s, level=.32): return soft(level * (np.sin(2 * np.pi * 425 * t(s)) + .12 * np.sin(2 * np.pi * 850 * t(s))))
 def quiet(s): return np.zeros(int(R * s))
 
-def bell(length=2.0, tail=.9):
-    """Un vrai téléphone : un marteau frappe deux cloches, 24 fois par seconde."""
+def bell(length=2.0, tail=.5):
+    """Un vrai téléphone : un marteau frappe deux cloches, 20 fois par seconde."""
     out = np.zeros(int(R * (length + tail)))
     chance = np.random.default_rng(7)
-    parts = [(1, 1, .5), (2.01, .45, .3), (2.76, .35, .22), (4.1, .18, .12), (5.4, .1, .07)]
-    for i in range(int(length * 24)):
-        f, start = (1046.5, 1318.5)[i % 2], int(R * (i / 24 + chance.uniform(0, .0015)))
+    parts = [(1, 1, .13), (2.01, .5, .09), (2.76, .4, .06), (4.1, .22, .035), (5.4, .14, .02)]
+    for i in range(int(length * 20)):
+        f, start = (1046.5, 1318.5)[i % 2], int(R * (i / 20 + chance.uniform(0, .0015)))
         x = t(.8)
         hit = sum(g * np.exp(-x / d) * np.sin(2 * np.pi * f * k * x) for k, g, d in parts)
         hit[:40] *= np.linspace(0, 1, 40)
@@ -26,7 +26,7 @@ def bell(length=2.0, tail=.9):
     return soft(out / np.abs(out).max() * .85, .003, .2)
 
 sounds = {
-    'entrant': [bell(), quiet(1.1)],                                  # dring… dring…
+    'entrant': [bell(), quiet(1.5)],                                  # dring… dring…
     'sonne': [tone(1.5), quiet(3.5)],                                 # ça sonne chez l'autre
     'recherche': [tone(.09, .16), quiet(.11), tone(.09, .16), quiet(2.2)],  # on cherche le téléphone
     'fin': [tone(.22), quiet(.2), tone(.22), quiet(.2), tone(.22), quiet(.1)],
